@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema Clase Mundial</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--ink:#132030;--muted:#5d6d7e;--line:#dde3ea;--chip:#edf2f7;
+  --accent:#0b5cad;--accent2:#00857c;--ok:#16794a;--warn:#a86400;--bad:#c22d45;--hero:#0b2545;--heroInk:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1219;--panel:#141c26;--ink:#e5ecf3;--muted:#91a2b4;
+  --line:#243140;--chip:#1b2633;--accent:#4d9fff;--accent2:#2fc4b2;--ok:#3cbf7c;--warn:#e3a33b;--bad:#ff6b80;--hero:#08182c;--heroInk:#e5ecf3}}
+:root[data-theme="dark"]{--bg:#0c1219;--panel:#141c26;--ink:#e5ecf3;--muted:#91a2b4;--line:#243140;--chip:#1b2633;
+  --accent:#4d9fff;--accent2:#2fc4b2;--ok:#3cbf7c;--warn:#e3a33b;--bad:#ff6b80;--hero:#08182c;--heroInk:#e5ecf3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{background:var(--hero);color:var(--heroInk);padding:18px 16px}
+.wrap{max-width:1320px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:20px;letter-spacing:.01em}h1 small{display:block;font-weight:400;opacity:.75;font-size:12.5px;margin-top:2px}
+.btn{font:inherit;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:inherit;padding:7px 12px;border-radius:8px;cursor:pointer}
+.btn.primary{background:#fff;color:#0b2545;border-color:#fff;font-weight:600}
+main{padding:16px;display:grid;gap:16px}
+.cfg{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:14px}
+.seg{display:inline-flex;border:1px solid rgba(255,255,255,.3);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;background:transparent;color:inherit;border:0;padding:6px 11px;cursor:pointer;opacity:.75}
+.seg button.on{background:#fff;color:#0b2545;opacity:1;font-weight:600}
+.cfg label{font-size:12px;opacity:.8;margin-right:6px}
+.note{padding:10px 14px;border-radius:8px;background:var(--chip);color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi .v{font-size:27px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--muted)}
+.v.bad{color:var(--bad)}.v.ok{color:var(--ok)}
+.grid2{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+@media (max-width:960px){.grid2{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.panel h2{font-size:14.5px;margin:0 0 10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.panel h2 span{font-weight:400;font-size:12px;color:var(--muted)}
+.rec{border-left:4px solid var(--accent);background:var(--chip);border-radius:0 8px 8px 0;padding:8px 12px;margin:8px 0}
+.rec b{display:block}.rec small{color:var(--muted);text-transform:uppercase;font-size:10.5px;letter-spacing:.06em}
+.rec.ALERTA{border-color:var(--bad)}.rec.RECOMENDACION{border-color:var(--ok)}.rec.META{border-color:var(--accent2)}
+.rec.DATO,.rec.RIESGO{border-color:var(--warn)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+th{color:var(--muted);font-size:12px;font-weight:600}
+tr.sel td{background:var(--chip)}tr.click{cursor:pointer}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.tag.ok{background:var(--ok);color:#fff}.tag.bad{background:var(--bad);color:#fff}.tag.rec{background:var(--accent);color:#fff}.tag.meta{background:var(--accent2);color:#fff}.tag.na{background:var(--chip);color:var(--muted)}
+canvas{max-height:340px}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters input,.filters select{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.bar{height:7px;background:var(--chip);border-radius:4px;min-width:70px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.empty{color:var(--muted);padding:24px;text-align:center}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <h1>Sistema de Producción Clase Mundial<small>Torre de Control · Proyecto México · Licitación 28 M de suturas · 1.ª entrega 5 ene 2027</small></h1>
+    <div><label class="btn primary">Cargar gold_scm.xlsx<input id="file" type="file" accept=".xlsx" hidden></label>
+    <button class="btn" id="theme" title="Tema">◐</button></div>
+  </div>
+  <div class="cfg" id="cfg" hidden>
+    <span><label>Días</label><span class="seg" data-k="dias"><button data-v="L-V">L-V</button><button data-v="L-S">L-S</button><button data-v="L-D">L-D</button></span></span>
+    <span><label>Feriados</label><span class="seg" data-k="trabaja_feriados"><button data-v="0">No</button><button data-v="1">Sí</button></span></span>
+    <span><label>Horas extra 17-20 h</label><span class="seg" data-k="horas_extra"><button data-v="0">No</button><button data-v="1">Sí</button></span></span>
+    <span><label>Supuesto</label><span class="seg" data-k="supone_mejora"><button data-v="0">Real (64% / 80%)</button><button data-v="1">Mejora (75% / 90%)</button></span></span>
+    <span><label>Contratación</label><span class="seg" data-k="contratar"><button data-v="1">Con</button><button data-v="0">Sin (actual)</button></span></span>
+  </div>
+</div></header>
+<main class="wrap">
+  <div id="note" class="note">Carga <b>data/gold/gold_scm.xlsx</b> (generado con <code>python -m scm.run</code>) o arrástralo aquí. Se lee en tu navegador: los datos no salen de tu PC.</div>
+  <section class="kpis" id="kpis"></section>
+  <section class="grid2">
+    <div class="panel"><h2>Producción acumulada al 5 de enero <span>meta 8.8 M = 5.5 M licitación + 3.3 M clientes regulares</span></h2><canvas id="burn"></canvas></div>
+    <div class="panel"><h2>Recomendaciones <span>generadas desde el modelo, sin LLM</span></h2><div id="recs"></div></div>
+  </section>
+  <section class="panel"><h2>Comparación de escenarios <span>clic en una fila para verla</span></h2><div class="tw"><table id="esc"></table></div></section>
+  <section class="grid2">
+    <div class="panel"><h2>Personas en engaste por día <span>presentes esperados por turno (máx. 45 máquinas)</span></h2><canvas id="gente"></canvas></div>
+    <div class="panel"><h2>Avance real vs. plan <span>desde produccion_real (BD Power BI / DS_Engaste)</span></h2><div id="realwrap"><canvas id="real"></canvas></div></div>
+  </section>
+  <section class="panel"><h2>Avance simulado por persona <span id="persub"></span></h2>
+    <div class="filters"><input id="q" placeholder="Buscar código o nombre"><select id="ft"><option value="">Todos los turnos</option><option>T1</option><option>T2</option></select>
+    <select id="fy"><option value="">Actuales y nuevos</option><option>ACTUAL</option><option>NUEVO</option></select></div>
+    <div class="tw"><table id="per"></table></div></section>
+  <section class="panel"><h2>Velocidad estándar de engaste por familia y calibre <span>fuente: registros reales (1-7 oct) · amarillo = supuesto</span></h2><div class="tw"><table id="tasas"></table></div></section>
+</main>
+<script>
+const fmt=n=>(n==null||n===""||isNaN(n))?"—":Math.round(n).toLocaleString("es-PE");
+const pct=n=>(n==null||isNaN(n)||!isFinite(n))?"—":(n*100).toFixed(1)+"%";
+const iso=d=>{if(!d)return null;if(typeof d==="string")return d.slice(0,10);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const truthy=v=>v===true||v===1||v==="1"||v==="True"||v==="TRUE"||v==="true";
+let G=null,sel=null,charts={};
+const state={dias:"L-D",trabaja_feriados:"1",horas_extra:"1",supone_mejora:"0",contratar:"1"};
+
+function read(buf){
+  const wb=XLSX.read(buf,{type:"array",cellDates:true});
+  const t=n=>wb.Sheets[n]?XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:null}):[];
+  const g={meta:Object.fromEntries(t("meta").map(r=>[r.clave,r.valor])),esc:t("agg_escenarios"),recs:t("recomendaciones"),
+    dia:t("fact_sim_escenario_dia").map(r=>({...r,fecha:iso(r.fecha)})),per:t("fact_sim_persona_dia").map(r=>({...r,fecha:iso(r.fecha)})),
+    real:t("fact_real_dia").map(r=>({...r,fecha:iso(r.fecha)})),tasas:t("dim_tasa_engaste")};
+  if(!g.esc.length)throw new Error("No encuentro la hoja agg_escenarios: ¿es gold_scm.xlsx?");
+  g.esc.forEach(e=>{e.cumple=truthy(e.cumple);e.recomendado=truthy(e.recomendado);e.supone_mejora=truthy(e.supone_mejora);e.fecha_fin_8_8M=iso(e.fecha_fin_8_8M)});
+  return g;
+}
+const load=f=>{const r=new FileReader();r.onload=()=>{try{G=read(new Uint8Array(r.result));
+  const rec=G.esc.find(e=>e.recomendado);if(rec)Object.assign(state,{dias:rec.dias,trabaja_feriados:String(rec.trabaja_feriados),horas_extra:String(rec.horas_extra),supone_mejora:"0",contratar:"1"});
+  document.getElementById("note").textContent=`${f.name} · generado ${G.meta.generado||""} · escenario recomendado: ${G.meta.escenario_recomendado}`;
+  document.getElementById("cfg").hidden=false;pick();}catch(e){document.getElementById("note").textContent="Error: "+e.message}};r.readAsArrayBuffer(f)};
+document.getElementById("file").onchange=e=>load(e.target.files[0]);
+addEventListener("dragover",e=>e.preventDefault());addEventListener("drop",e=>{e.preventDefault();e.dataTransfer.files[0]&&load(e.dataTransfer.files[0])});
+document.querySelectorAll(".seg").forEach(s=>s.onclick=e=>{const b=e.target.closest("button");if(!b)return;state[s.dataset.k]=b.dataset.v;pick()});
+
+function contratar(e){return e.escenario_id!=="E0"}
+function pick(){
+  sel=G.esc.find(e=>(state.contratar==="0")?e.escenario_id==="E0":(contratar(e)&&e.dias===state.dias&&String(e.trabaja_feriados)===state.trabaja_feriados&&String(e.horas_extra)===state.horas_extra&&String(+e.supone_mejora)===state.supone_mejora))||null;
+  document.querySelectorAll(".seg").forEach(s=>s.querySelectorAll("button").forEach(b=>b.classList.toggle("on",state[s.dataset.k]===b.dataset.v)));
+  render();
+}
+function render(){
+  const k=document.getElementById("kpis");
+  if(!sel){k.innerHTML=`<div class="kpi" style="grid-column:1/-1"><div class="l">Combinación no simulada</div><div class="s">Agrega una fila en <b>cfg_escenarios</b> del Excel de inputs con esa combinación y vuelve a correr <code>python -m scm.run</code>.</div></div>`;}
+  else{const e=sel;k.innerHTML=[
+    ["Escenario",e.escenario_id,e.nombre,""],
+    ["Contratar en engaste",e.escenario_id==="E0"?"0":"+"+fmt(e.nuevos_a_contratar),`total ${fmt(e.engaste_total)} (hoy ${fmt(e.engaste_actuales)})`,""],
+    ["Producido al 5 ene",pct(e.cumplimiento_hito1),`${fmt(e.producido_al_hito1)} de ${fmt(e.meta_hito1)}`,e.cumple?"ok":"bad"],
+    ["Fin de 8.8 M",e.fecha_fin_8_8M||"> jun 2027",e.cumple?"llega a tiempo":"no llega al 5 ene",e.cumple?"ok":"bad"],
+    ["Costo relativo",fmt(e.costo_hora_por_millon),"horas pagadas por millón",""],
+    ["Asignados 2027 / 2028",`${fmt(e.asignados_necesarios_2027)} / ${fmt(e.asignados_necesarios_2028)}`,"engaste para sostener la demanda anual",""],
+  ].map(x=>`<div class="kpi"><div class="l">${x[0]}</div><div class="v ${x[3]}">${x[1]}</div><div class="s">${x[2]}</div></div>`).join("");}
+  document.getElementById("recs").innerHTML=G.recs.map(r=>`<div class="rec ${r.tipo}"><small>${r.tipo}</small><b>${r.titulo}</b>${r.detalle}</div>`).join("");
+  document.getElementById("esc").innerHTML=`<tr><th>Escenario</th><th class="l">Días</th><th>Feriados</th><th>HE</th><th>Efic. / asist.</th><th>Contratar</th><th>Al 5 ene</th><th>Fin 8.8 M</th><th>Horas pagadas/M</th><th>Asig. 2027</th><th>Estado</th></tr>`+
+    G.esc.map(e=>`<tr class="click ${sel&&sel.escenario_id===e.escenario_id?"sel":""}" data-id="${e.escenario_id}"><td>${e.escenario_id} · ${e.nombre}</td><td class="l">${e.dias}</td><td>${+e.trabaja_feriados?"Sí":"No"}</td><td>${+e.horas_extra?"Sí":"No"}</td>
+    <td>${pct(e.eficiencia)} / ${pct(e.asistencia)}</td><td>${e.escenario_id==="E0"?"0":"+"+fmt(e.nuevos_a_contratar)}</td><td>${pct(e.cumplimiento_hito1)}</td><td>${e.fecha_fin_8_8M||"—"}</td><td>${fmt(e.costo_hora_por_millon)}</td><td>${fmt(e.asignados_necesarios_2027)}</td>
+    <td>${e.recomendado?'<span class="tag rec">Recomendado</span>':e.supone_mejora?'<span class="tag meta">Meta</span>':e.cumple?'<span class="tag ok">Cumple</span>':'<span class="tag bad">No cumple</span>'}</td></tr>`).join("");
+  document.querySelectorAll("#esc tr.click").forEach(tr=>tr.onclick=()=>{const e=G.esc.find(x=>x.escenario_id===tr.dataset.id);
+    Object.assign(state,{dias:e.dias,trabaja_feriados:String(e.trabaja_feriados),horas_extra:String(e.horas_extra),supone_mejora:String(+e.supone_mejora),contratar:e.escenario_id==="E0"?"0":"1"});pick()});
+  charts_();personas();tasas();
+}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function charts_(){
+  Chart.defaults.color=css("--muted");Chart.defaults.borderColor=css("--line");
+  const ids=[...new Set(G.dia.map(d=>d.escenario_id))];const fechas=[...new Set(G.dia.map(d=>d.fecha))].sort();
+  const meta=+G.meta.meta_hito1||8800000;
+  const ds=ids.map(id=>{const m=Object.fromEntries(G.dia.filter(d=>d.escenario_id===id).map(d=>[d.fecha,d.acumulado]));const on=sel&&sel.escenario_id===id;
+    return{label:id,data:fechas.map(f=>m[f]??null),borderColor:on?css("--accent"):css("--line"),borderWidth:on?3:1.2,pointRadius:0,order:on?0:2}});
+  ds.push({label:"Meta 8.8 M",data:fechas.map(()=>meta),borderColor:css("--bad"),borderDash:[6,5],pointRadius:0,borderWidth:1.5});
+  if(G.real.length){let a=0;const m=Object.fromEntries(G.real.map(r=>[r.fecha,r.unidades]));ds.push({label:"Real",data:fechas.map(f=>m[f]!=null?(a+=m[f]):null),borderColor:css("--accent2"),borderWidth:3,pointRadius:2,spanGaps:true})}
+  charts.burn?.destroy();charts.burn=new Chart(burn,{type:"line",data:{labels:fechas,datasets:ds},options:{interaction:{mode:"index",intersect:false},
+    plugins:{legend:{labels:{filter:i=>i.text.length>3||(sel&&i.text===sel.escenario_id)}}},scales:{y:{ticks:{callback:v=>(v/1e6).toFixed(1)+"M"}},x:{ticks:{maxTicksLimit:12}}}}});
+  const s=sel?G.dia.filter(d=>d.escenario_id===sel.escenario_id):[];
+  charts.gente?.destroy();charts.gente=new Chart(gente,{type:"bar",data:{labels:s.map(d=>d.fecha),datasets:[
+    {label:"T1 (07-17 h)",data:s.map(d=>d.presentes_t1),backgroundColor:css("--accent"),stack:"p"},
+    {label:"T2 (19-05 h)",data:s.map(d=>d.presentes_t2),backgroundColor:css("--accent2"),stack:"p"},
+    {label:"Tope máquinas (2 × 45)",type:"line",data:s.map(()=>2*(+G.meta.maquinas_engaste||45)),borderColor:css("--bad"),borderDash:[5,4],pointRadius:0}]},
+    options:{scales:{x:{stacked:true,ticks:{maxTicksLimit:10}},y:{stacked:true}}}});
+  const rw=document.getElementById("realwrap");
+  if(!G.real.length){rw.innerHTML='<div class="empty">Aún no hay producción real cargada.<br>Pega el export del BD de Power BI (App Proceso Operaciones) en la hoja <b>produccion_real</b> del Excel de inputs, o conéctalo a DS_Engaste / DS_Acondicionado.</div>';}
+  else{rw.innerHTML='<canvas id="real"></canvas>';const plan=Object.fromEntries(s.map(d=>[d.fecha,d.unidades]));
+    charts.real=new Chart(document.getElementById("real"),{type:"bar",data:{labels:G.real.map(r=>r.fecha),datasets:[
+      {label:"% cumplimiento vs. plan",data:G.real.map(r=>plan[r.fecha]?100*r.unidades/plan[r.fecha]:null),backgroundColor:G.real.map(r=>plan[r.fecha]&&r.unidades>=plan[r.fecha]?css("--ok"):css("--bad"))}]},
+      options:{plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v+"%"}}}}});}
+}
+function personas(){
+  const id=sel&&sel.escenario_id, rows=G.per.filter(p=>p.escenario_id===id);
+  const sub=document.getElementById("persub"),tb=document.getElementById("per");
+  if(!rows.length){sub.textContent="";tb.innerHTML=`<tr><td class="empty">El detalle por persona se genera para el escenario recomendado y el plan propuesto (E6). Elige uno de ellos.</td></tr>`;return}
+  const by={};rows.forEach(r=>{const o=by[r.cod_persona]??={cod:r.cod_persona,nom:r.nombre,turno:r.turno,tipo:r.tipo,u:0,h:0,d:0,ef:0};o.u+=+r.unidades;o.h+=+r.horas_efectivas;if(+r.horas_efectivas>0){o.d++;o.ef=+r.eficiencia}});
+  const q=document.getElementById("q").value.toLowerCase(),ft=document.getElementById("ft").value,fy=document.getElementById("fy").value;
+  let L=Object.values(by).filter(o=>(!q||(o.cod+o.nom).toLowerCase().includes(q))&&(!ft||o.turno===ft)&&(!fy||o.tipo===fy)).sort((a,b)=>b.u-a.u);
+  const max=Math.max(...L.map(o=>o.u),1);
+  sub.textContent=`${Object.keys(by).length} personas · escenario ${id} · simulado hasta el 5 ene`;
+  tb.innerHTML=`<tr><th>Código</th><th class="l">Nombre</th><th>Turno</th><th>Tipo</th><th>Días</th><th>Horas</th><th>Und. promedio/día</th><th>Eficiencia final</th><th class="l">Acumulado al 5 ene</th></tr>`+
+    L.map(o=>`<tr><td>${o.cod}</td><td class="l">${o.nom}</td><td>${o.turno}</td><td>${o.tipo==="NUEVO"?'<span class="tag meta">NUEVO</span>':"ACTUAL"}</td><td>${o.d}</td><td>${fmt(o.h)}</td><td>${fmt(o.d?o.u/o.d:0)}</td><td>${pct(o.ef)}</td>
+    <td class="l"><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${100*o.u/max}%"></i></div>${fmt(o.u)}</div></td></tr>`).join("");
+}
+["q","ft","fy"].forEach(i=>document.getElementById(i).oninput=()=>G&&personas());
+function tasas(){document.getElementById("tasas").innerHTML=`<tr><th>Familia</th><th>Calibre</th><th>Seg/unidad</th><th>Und/hora std</th><th>Eficiencia hist.</th><th>Registros</th><th class="l">Fuente</th></tr>`+
+  G.tasas.map(t=>`<tr ${String(t.fuente).includes("SUPUESTO")||String(t.fuente).includes("CONFIRMAR")?'style="background:rgba(255,200,0,.13)"':""}><td>${t.familia}</td><td>${t.calibre}</td><td>${(+t.seg_por_unidad).toFixed(2)}</td><td>${fmt(t.und_hora_std)}</td><td>${pct(t.eficiencia_hist)}</td><td>${fmt(t.n_registros)}</td><td class="l">${t.fuente}</td></tr>`).join("")}
+document.getElementById("theme").onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark";G&&render()};
+</script>
+</body>
+</html>

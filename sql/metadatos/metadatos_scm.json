@@ -1,0 +1,30 @@
+{
+  "_comentario": "Entradas a agregar en medallion_pipeline (mismo formato que metadatos_origen_silver.json, metadatos_origen_sharepoint.json y metadatos_destino_gold.json).",
+  "origen_silver_existente_reutilizado": [
+    {"servidor": "172.168.60.20", "base_de_datos": "SatelliteCore", "nombre_tabla": "TBMEngasteDigitador", "nombre_tabla_silver": "silver_satellitecore_tbmengastedigitador"},
+    {"servidor": "172.168.60.20", "base_de_datos": "SatelliteCore", "nombre_tabla": "TBDRecordProdDetalle", "nombre_tabla_silver": "silver_satellitecore_tbdrecordproddetalle"},
+    {"servidor": "172.168.60.20", "base_de_datos": "SatelliteCore", "nombre_tabla": "TBMRecordProdCabecera", "nombre_tabla_silver": "silver_satellitecore_tbmrecordprodcabecera"},
+    {"servidor": "172.168.60.20", "base_de_datos": "SatelliteCore", "nombre_tabla": "TBMAsignacionArea", "nombre_tabla_silver": "silver_satellitecore_tbmasignacionarea"},
+    {"servidor": "172.168.60.20", "base_de_datos": "PROD_UNILENE2", "nombre_tabla": "EP_PROGRAMACIONLOTE", "nombre_tabla_silver": "silver_prod_unilene2_ep_programacionlote"},
+    {"servidor": "172.168.60.20", "base_de_datos": "PROD_UNILENE2", "nombre_tabla": "AS_AsistenciaDiaria", "nombre_tabla_silver": "silver_prod_unilene2_as_asistenciadiaria"},
+    {"servidor": "172.168.60.20", "base_de_datos": "PROD_UNILENE2", "nombre_tabla": "PersonaMast", "nombre_tabla_silver": "silver_prod_unilene2_personamast"},
+    {"servidor": "172.168.60.20", "base_de_datos": "PROD_UNILENE2", "nombre_tabla": "PR_CalendarioFeriados", "nombre_tabla_silver": "silver_prod_unilene2_pr_calendarioferiados"}
+  ],
+  "origen_sharepoint_nuevo": [
+    {
+      "sitio": "Proyecto Licitación - México",
+      "canal": "Torre de control",
+      "carpeta": "Seguimiento operativo",
+      "archivo": "inputs_scm.xlsx",
+      "hojas": ["cfg_parametros", "cfg_turnos", "cfg_escenarios", "meta_entregas", "mix_licitacion", "tasa_engaste", "tasa_procesos", "personal", "curva_aprendizaje", "maquinas"],
+      "nombre_tabla_silver_prefijo": "silver_sharepoint_scm_",
+      "frecuencia": "diaria 02:00 + carril intradía 15 min"
+    }
+  ],
+  "destino_gold_nuevo": [
+    {"nombre_tabla": "DS_SCM_ProduccionPersonaDia", "ruta_archivo_sql": "Queries_Poblado_Tablas/load_DS_SCM_ProduccionPersonaDia.sql", "nombre_tabla_gold": "gold_operaciones_scm_produccion_persona_dia", "nombre_archivo_csv_sharepoint": "SCM_ProduccionPersonaDia.csv", "activo": true},
+    {"nombre_tabla": "DS_SCM_PlanDiario", "ruta_archivo_sql": "Queries_Poblado_Tablas/load_DS_SCM_PlanDiario.sql", "nombre_tabla_gold": "gold_operaciones_scm_plan_diario", "nombre_archivo_csv_sharepoint": "SCM_PlanDiario.csv", "activo": true},
+    {"nombre_tabla": "DS_SCM_AvanceDiario", "ruta_archivo_sql": "Queries_Poblado_Tablas/load_DS_SCM_AvanceDiario.sql", "nombre_tabla_gold": "gold_operaciones_scm_avance_diario", "nombre_archivo_csv_sharepoint": "SCM_AvanceDiario.csv", "activo": true},
+    {"nombre_tabla": "DS_SCM_Escenarios", "ruta_archivo_sql": "(lo escribe src/scm/run.py)", "nombre_tabla_gold": "gold_operaciones_scm_escenarios", "nombre_archivo_csv_sharepoint": "SCM_Escenarios.csv", "activo": true}
+  ]
+}
