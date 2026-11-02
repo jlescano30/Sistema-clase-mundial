@@ -14,10 +14,9 @@ import re
 import unicodedata
 from pathlib import Path
 
-import openpyxl
 import pandas as pd
 
-from scm import headcount
+from scm import cuadro, headcount
 from scm.excel import write_tables
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -61,19 +60,6 @@ def personal_desde_asignacion(path) -> pd.DataFrame:
     })
 
 
-def leer_pivot(ws, fila_cal: int, filas: range, col_ini=5, col_fin=15):
-    calibres = [ws.cell(fila_cal, c).value for c in range(col_ini, col_fin)]
-    out, marca = [], None
-    for r in filas:
-        marca = ws.cell(r, 1).value or marca
-        fam = ws.cell(r, 2).value
-        for i, c in enumerate(range(col_ini, col_fin)):
-            v = ws.cell(r, c).value
-            if v:
-                out.append((marca, fam, str(calibres[i]), float(v)))
-    return out
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cuadro", required=True)
@@ -81,38 +67,21 @@ def main():
     ap.add_argument("--eficiencia", required=True)
     a = ap.parse_args()
 
-    wb = openpyxl.load_workbook(a.cuadro, data_only=True)
-    ws = wb["Diseño vista general"]
+    c = cuadro.leer(a.cuadro)  # tablas de 'Diseño vista general' ubicadas por título
+    total_adj = [(f["marca"], f["familia"], cal, v) for f in c["total"]["filas"] for cal, v in zip(c["total"]["calibres"], f["valores"]) if v]
 
-    # ---- mix por entrega (totales por familia x calibre)
-    mix = [("1A_2027-01-05", *x) for x in leer_pivot(ws, 18, range(19, 24))]
-    total_adj = leer_pivot(ws, 4, range(5, 10))
-    p1 = {(m, f, c): u for _, m, f, c, u in mix}
-    # 2027 y 2028: se reparte el pendiente por familia segun el % de cada calibre en el total adjudicado
-    fam_tot = {}
-    for m, f, c, u in total_adj:
-        fam_tot[f] = fam_tot.get(f, 0) + u
-    pend = {"2027": {}, "2028": {}}
-    for r in range(32, 37):
-        pend["2027"][ws.cell(r, 2).value] = float(ws.cell(r, 4).value or 0)
-    for r in range(45, 50):
-        pend["2028"][ws.cell(r, 2).value] = float(ws.cell(r, 4).value or 0)
-    for anio, fams in pend.items():
-        for m, f, c, u in total_adj:
-            if fams.get(f):
-                mix.append((f"{anio}", m, f, c, round(fams[f] * u / fam_tot[f], 1)))
-    mix_df = pd.DataFrame(mix, columns=["entrega", "marca", "familia", "calibre", "unidades"])
+    # ---- mix por entrega (1a entrega tal cual; 2027/2028 = pendiente por familia repartido segun el total adjudicado)
+    mix_df = pd.DataFrame(cuadro.mix_largo(c), columns=["entrega", "marca", "familia", "calibre", "unidades"])
 
-    # ---- metas mensuales (licitacion segun la hoja; normales: nov/dic del Excel, luego parametro)
-    meses_2027 = [ws.cell(31, c).value for c in range(6, 18)]
-    metas = [("2027-01-05", "LICITACION", "1A entrega", 5_500_000, "Diseño vista general O24 (Q25: dato por actualizar)"),
-             ("2026-11-30", "NORMAL", "Clientes regulares nov", 1_600_000, "Diseño vista general B63"),
-             ("2026-12-31", "NORMAL", "Clientes regulares dic", 1_700_000, "Diseño vista general B64")]
+    # ---- metas (licitacion segun la hoja; regulares nov/dic del bloque 'Plan de fabricacion', luego parametro)
+    metas = [("2027-01-05", "LICITACION", "1A entrega", round(c["primera"]["total"]), "Diseño vista general · DISTRIBUCIÓN 1° ENTREGA"),
+             ("2026-11-30", "NORMAL", "Clientes regulares nov", round(c["regulares"]["nov"]), "Diseño vista general · Unidades nov"),
+             ("2026-12-31", "NORMAL", "Clientes regulares dic", round(c["regulares"]["dic"]), "Diseño vista general · Unidades dic")]
     fin_mes = lambda y, m: (dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)).isoformat()
-    for i, c in enumerate(range(6, 18)):
-        metas.append((fin_mes(2027, i + 1), "LICITACION", f"2027 {meses_2027[i]}", round(float(ws.cell(37, c).value)), "Diseño vista general fila 37"))
-    for i, c in enumerate(range(6, 18)):
-        metas.append((fin_mes(2028, i + 1), "LICITACION", f"2028 mes {i + 1}", round(float(ws.cell(50, c).value)), "Diseño vista general fila 50"))
+    for anio in (2027, 2028):
+        r = c[f"r{anio}"]
+        for i, u in enumerate(r["total_mes"]):
+            metas.append((fin_mes(anio, i + 1), "LICITACION", f"{anio} {r['meses'][i]}", round(u), f"Diseño vista general · RESTANTE {anio}"))
     metas_df = pd.DataFrame(metas, columns=["fecha_limite", "tipo", "entrega", "unidades", "fuente"])
 
     # ---- tasas de engaste (registros reales de engaste 1-7 oct 2026)
