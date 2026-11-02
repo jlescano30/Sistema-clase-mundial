@@ -1,0 +1,13 @@
+{
+  "name": "Sistema de Producción Clase Mundial",
+  "short_name": "Clase Mundial",
+  "start_url": "/captura",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b2545",
+  "theme_color": "#0b2545",
+  "lang": "es",
+  "icons": [
+    {"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

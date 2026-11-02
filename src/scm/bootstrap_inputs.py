@@ -17,6 +17,7 @@ from pathlib import Path
 import openpyxl
 import pandas as pd
 
+from scm import headcount
 from scm.excel import write_tables
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,6 +49,16 @@ def calibre_a_codigo(cal: str) -> str:
 def normalizar(nombre: str) -> list[str]:
     s = unicodedata.normalize("NFKD", str(nombre)).encode("ascii", "ignore").decode()
     return re.sub(r"[^A-Z ]", "", s.upper()).split()
+
+
+def personal_desde_asignacion(path) -> pd.DataFrame:
+    """Hoja `personal` del Excel de inputs: una fila por persona con proceso_scm, rol y turno."""
+    p = headcount.leer_reporte_asignacion(path)
+    return pd.DataFrame({
+        "cod_persona": p.cod_persona, "nombre": p.nombre.astype(str).str.strip(),
+        "proceso": p.proceso_scm, "rol": p.rol, "turno": p.turno, "tipo": "ACTUAL",
+        "fecha_ingreso": None, "hace_horas_extra": 0,
+    })
 
 
 def leer_pivot(ws, fila_cal: int, filas: range, col_ini=5, col_fin=15):
@@ -139,30 +150,15 @@ def main():
     ind = ef.groupby("key").agg(cant=("Cantidad", "sum"), esp=("Cantidad esperada", "sum"))
     ind["efic"] = (ind.cant / ind.esp).clip(0.2, 1.3)
 
-    # ---- personal (asignacion del dia, sin datos sensibles)
-    asg = pd.read_excel(a.asignacion, sheet_name="Reporte Asignacion Personal", header=2)
-    lst = pd.read_excel(a.asignacion, sheet_name="Reporte listado Personal", header=2)
-    asg = asg[asg["AREA"].astype(str).str.contains("SUTURAS|ROTULADO|ETO")]
-    asg = asg.merge(lst[["Cod. Persona", "Horario"]].drop_duplicates("Cod. Persona"), left_on="CODIGO", right_on="Cod. Persona", how="left")
-    proc_map = {"SUTURAS - ENGASTE": "ENGASTE", "SUTURAS - ENROLLADO": "ENROLLADO_ENSOBRADO", "PLANTA - ROTULADO": "ETIQUETADO",
-                "SUTURAS - SECADO": "SELLADO", "PLANTA ETO": "ESTERILIZADO", "SUTURAS - ENCAJADO": "ENCAJADO",
-                "SUTURAS - ADM": "ADM", "SUTURAS - SOPORTE": "SOPORTE"}
-    personal = pd.DataFrame({
-        "cod_persona": asg["CODIGO"].astype(str),
-        "nombre": asg["NOMBRE DEL TRABAJADOR"].astype(str).str.strip(),
-        "proceso": asg["CENTRO DE PROCESO"].map(proc_map).fillna(asg["CENTRO DE PROCESO"]),
-        "turno": asg["Horario"].astype(str).str.startswith("18").map({True: "T2", False: "T1"}),
-        "tipo": "ACTUAL",
-        "fecha_ingreso": None,
-        "hace_horas_extra": 0,
-    })
+    # ---- personal (asignacion del dia; proceso, rol y turno segun centro de proceso + centro de costo)
+    personal = personal_desde_asignacion(a.asignacion)
     personal["eficiencia_hist"] = personal.nombre.map(lambda n: ind.efic.get(" ".join(sorted(normalizar(n))))).round(3)
 
     # ---- tablas de configuracion
     parametros = pd.DataFrame([
         ("fecha_inicio", "2026-11-03", "Primer día de simulación"),
         ("fecha_hito_1", "2027-01-05", "Fecha de la 1.ª entrega"),
-        ("maquinas_engaste", 45, "Máquinas de engaste operativas"),
+        ("maquinas_engaste", 45, "Máquinas de engaste instaladas. OJO: el PCP programa 25 máquinas/día: CONFIRMAR cuántas están operativas"),
         ("asistencia_esperada", 0.80, "Hoy engaste 62% (02/11). Meta 90%"),
         ("eficiencia_base", 0.64, "Eficiencia ponderada real de engaste, 1-7 oct (Σcant/Σesperada)"),
         ("und_hora_std_normal", round(und_h_std_normal, 1), "Velocidad estándar media de la producción normal (registros oct)"),
@@ -176,6 +172,7 @@ def main():
         ("recargo_feriado", 1.0, "Trabajo en feriado: +100%: CONFIRMAR RRHH"),
         ("horas_induccion_nuevo", 40, "Horas pagadas de inducción por cada nuevo (costo de contratación)"),
         ("max_nuevos", 200, "Tope de búsqueda de contrataciones"),
+        ("maquinas_pcp", 25, "Máquinas que el PCP programa por día (hoja PROGRAMACIÓN)"),
         ("tolerancia_costo", 0.03, "Si dos escenarios difieren menos de esto en costo, se recomienda el que contrata menos"),
     ], columns=["parametro", "valor", "nota"])
     turnos = pd.DataFrame([
@@ -216,7 +213,7 @@ def main():
                        "cal_feriados": feriados, "meta_entregas": metas_df, "mix_licitacion": mix_df, "tasa_engaste": tasas_df,
                        "tasa_procesos": tasa_proc, "personal": personal, "curva_aprendizaje": curva, "maquinas": maquinas,
                        "produccion_real": prod_real, "asistencia_real": asis_real})
-    print(f"OK {OUT}  personal={len(personal)} engaste={int((personal.proceso == 'ENGASTE').sum())} "
+    print(f"OK {OUT}  personal={len(personal)} engastadores={int(((personal.proceso == 'ENGASTE') & (personal.rol == 'OPERADOR')).sum())} "
           f"con_eficiencia_hist={int(personal.eficiencia_hist.notna().sum())}")
 
 

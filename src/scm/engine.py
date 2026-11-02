@@ -86,13 +86,19 @@ def laborable(d: dt.date, esc, feriados: set) -> bool:
 
 
 # ---------------------------------------------------------------- plantilla
+def engastadores(personal: pd.DataFrame) -> pd.Series:
+    """Operadores de maquina de engaste (excluye probadores, lideres y soporte)."""
+    rol = personal["rol"] if "rol" in personal else pd.Series("OPERADOR", index=personal.index)
+    return (personal.proceso == "ENGASTE") & (rol.fillna("OPERADOR") == "OPERADOR")
+
+
 def plantilla(inp: Inputs, nuevos: int, esc=None) -> pd.DataFrame:
     """Personal de ENGASTE actual + `nuevos` contratados (se reparten para llenar maquinas por turno)."""
     maq = int(inp.p["maquinas_engaste"])
     asis = float(esc.asistencia) if esc is not None else float(inp.p["asistencia_esperada"])
     if esc is not None and esc.dias == "L-D" and int(inp.p.get("descanso_rotativo", 1)):
         asis *= 6 / 7  # 1 de cada 7 asignados esta de descanso cada dia
-    eng = inp.personal[inp.personal.proceso == "ENGASTE"].copy()
+    eng = inp.personal[engastadores(inp.personal)].copy()
     eng["fecha_ingreso"] = pd.NaT
     tope = math.ceil(maq / asis)  # asignados por turno que llenan las maquinas con la presencia esperada
     n = {"T1": int((eng.turno == "T1").sum()), "T2": int((eng.turno == "T2").sum())}
@@ -103,7 +109,7 @@ def plantilla(inp: Inputs, nuevos: int, esc=None) -> pd.DataFrame:
             turno = "T2" if turno == "T1" else "T1"
         n[turno] += 1
         filas.append({"cod_persona": f"NUEVO-{i + 1:03d}", "nombre": f"Operario nuevo {i + 1:03d}", "proceso": "ENGASTE",
-                      "turno": turno, "tipo": "NUEVO", "fecha_ingreso": pd.Timestamp(inp.p["fecha_ingreso_nuevos"]),
+                      "rol": "OPERADOR", "turno": turno, "tipo": "NUEVO", "fecha_ingreso": pd.Timestamp(inp.p["fecha_ingreso_nuevos"]),
                       "hace_horas_extra": 0, "eficiencia_hist": None})
     eng = pd.concat([eng, pd.DataFrame(filas)], ignore_index=True) if filas else eng
     # quienes hacen HE: primero los de mayor eficiencia historica del T1
@@ -129,7 +135,7 @@ def simular(inp: Inputs, esc, nuevos: int, hasta: dt.date, detalle_persona=False
     # mezcla de la fase 1: 5.5M licitacion + 3.3M normal -> hh promedio ponderado
     hh_fase1 = (5.5e6 * hh1 + 3.3e6 * hh_norm) / 8.8e6
     gente = plantilla(inp, nuevos, esc)
-    media_hist = float(inp.personal.loc[inp.personal.proceso == "ENGASTE", "eficiencia_hist"].mean() or efic_base)
+    media_hist = float(inp.personal.loc[engastadores(inp.personal), "eficiencia_hist"].mean() or efic_base)
     h = {t: inp.horas(t) for t in ("T1", "HE", "T2")}
     rotativo = esc.dias == "L-D" and int(inp.p.get("descanso_rotativo", 1))
     dias, personas = [], []
@@ -214,7 +220,7 @@ def requerimiento_anual(inp: Inputs, esc, anio: int) -> dict:
 def evaluar(inp: Inputs) -> dict[str, pd.DataFrame]:
     hito = _d(inp.p["fecha_hito_1"])
     meta = 8_800_000
-    actuales = int((inp.personal.proceso == "ENGASTE").sum())
+    actuales = int(engastadores(inp.personal).sum())
     resumen, series = [], []
     for _, esc in inp.escenarios[inp.escenarios.activo == 1].iterrows():
         n, serie, ok = resolver_escenario(inp, esc, meta)

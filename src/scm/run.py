@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import engine
+from scm import engine, mapping
 from scm.excel import read_tables, write_tables
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +34,81 @@ def avance_real(prod: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     dia = g.groupby("fecha").agg(unidades=("unidades", "sum"), merma=("merma", "sum"), esperada=("esperada", "sum")).reset_index()
     dia["eficiencia"] = (dia.unidades / dia.esperada).round(3)
     return g, dia.drop(columns="esperada")
+
+
+def sensibilidad_maquinas(inp, escenario_id: str, maquinas=(25, 30, 35, 40, 45, 50)) -> pd.DataFrame:
+    """Producción máxima al hito 1 por número de máquinas operativas (contratando hasta el tope)."""
+    hito = engine._d(inp.p["fecha_hito_1"])
+    esc = inp.escenarios.set_index("escenario_id").loc[escenario_id].copy()
+    esc["escenario_id"] = escenario_id
+    original, filas = inp.p["maquinas_engaste"], []
+    for m in maquinas:
+        inp.p["maquinas_engaste"] = m
+        s, _ = engine.simular(inp, esc, int(inp.p["max_nuevos"]), hito)
+        filas.append((escenario_id, m, int(s.acumulado.iloc[-1]), bool(s.acumulado.iloc[-1] >= 8_800_000)))
+    inp.p["maquinas_engaste"] = original
+    return pd.DataFrame(filas, columns=["escenario_id", "maquinas", "max_producible", "llega_con_tope_contratacion"])
+
+
+def seguimiento(t: dict, inp) -> dict[str, pd.DataFrame]:
+    """Tablas de monitoreo diario (personas, plan PCP, real ERP) + alertas por reglas."""
+    vacio = lambda *c: pd.DataFrame(columns=list(c))
+    hc = t.get("headcount_dia", vacio("fecha", "proceso_scm", "turno", "rol", "asignados", "presentes", "injustificados", "vacaciones"))
+    plan = t.get("plan_pcp_dia", vacio("fecha", "concepto", "tipo", "valor"))
+    real = t.get("real_operacion_dia", vacio("fecha", "operacion", "orden_fabricacion", "codsut", "familia", "subfamilia", "calibre", "cantidad"))
+    lotes = t.get("lotes_pcp", vacio("orden_fabricacion"))
+    for df in (hc, plan, real):
+        if len(df):
+            df["fecha"] = pd.to_datetime(df.fecha).dt.date
+
+    real_dia = real.groupby(["fecha", "operacion"], as_index=False).cantidad.sum() if len(real) else vacio("fecha", "operacion", "cantidad")
+    # cumplimiento de engaste: plan PCP (Total Programado) vs ingresos reales de ENGASTE
+    piv = plan.pivot_table(index="fecha", columns="tipo", values="valor", aggfunc="sum") if len(plan) else pd.DataFrame()
+    eng = real_dia[real_dia.operacion == "ENGASTE"].set_index("fecha").cantidad if len(real_dia) else pd.Series(dtype=float)
+    cump = pd.DataFrame({"plan_engaste": piv.get("total"), "horas_programadas": piv.get("horas_programa"),
+                         "horas_instaladas": piv.get("horas_instaladas"), "maquinas_programadas": piv.get("maquinas")}) if len(piv) else pd.DataFrame()
+    if len(cump):
+        cump["real_engaste"] = eng.reindex(cump.index)
+        cump["pct_cumplimiento"] = (cump.real_engaste / cump.plan_engaste).where(cump.plan_engaste > 0)
+        cump["pct_carga_instalada"] = (cump.horas_programadas / cump.horas_instaladas).where(cump.horas_instaladas > 0)
+        cump = cump.reset_index(names="fecha")
+    else:
+        cump = vacio("fecha", "plan_engaste", "real_engaste", "pct_cumplimiento", "horas_programadas", "horas_instaladas", "pct_carga_instalada", "maquinas_programadas")
+
+    alertas = []
+    if len(hc):
+        ult = hc[hc.fecha == hc.fecha.max()]
+        for p in mapping.PROCESOS:
+            if ult[(ult.proceso_scm == p)].asignados.sum() == 0:
+                alertas.append(("ALERTA", f"Nadie asignado a {mapping.ETIQUETAS[p].lower()}",
+                                f"El {ult.fecha.iloc[0]} no hay personas en {p} según SatelliteCore. Confirmar si existe el centro de costo o si lo hace otro proceso."))
+        e = ult[(ult.proceso_scm == "ENGASTE") & (ult.rol == "OPERADOR")]
+        if len(e) and e.presentes.notna().any():
+            asg, pres = int(e.asignados.sum()), int(e.presentes.sum())
+            alertas.append(("ALERTA" if pres / max(asg, 1) < 0.85 else "DATO", f"Engaste: {pres} de {asg} engastadores presentes ({pres / max(asg, 1):.0%})",
+                            f"Faltaron {asg - pres} el {ult.fecha.iloc[0]}. Cada engastador ausente son ~{int(9 * 0.64 * 397):,} suturas/día."))
+    if len(cump.dropna(subset=["pct_carga_instalada"])):
+        c = cump.dropna(subset=["pct_carga_instalada"])
+        c = c[c.plan_engaste > 0]
+        if len(c) and c.pct_carga_instalada.mean() > 1.05:
+            alertas.append(("ALERTA", f"El PCP programa {c.pct_carga_instalada.mean():.0%} de la capacidad instalada de engaste",
+                            f"Promedio {c.horas_programadas.mean():.0f} h programadas vs {c.horas_instaladas.mean():.0f} h instaladas "
+                            f"({c.maquinas_programadas.mean():.0f} máquinas). El programa no es alcanzable sin más máquinas/turnos."))
+    cr = cump.dropna(subset=["pct_cumplimiento"])
+    if len(cr):
+        u = cr.iloc[-1]
+        alertas.append(("ALERTA" if u.pct_cumplimiento < 0.9 else "DATO", f"Cumplimiento engaste {u.fecha}: {u.pct_cumplimiento:.0%}",
+                        f"Real {u.real_engaste:,.0f} vs programado {u.plan_engaste:,.0f}."))
+    if len(real_dia):
+        r = real_dia[real_dia.operacion == "ENGASTE"]
+        r = r[r.fecha >= r.fecha.max() - pd.Timedelta(days=13)]
+        if len(r):
+            alertas.append(("DATO", f"Engaste real últimos 14 días: {r.cantidad.sum() / max(len(r), 1):,.0f} por día laborado",
+                            f"La 1.ª entrega exige ~{8_800_000 / 64:,.0f}/día calendario (8.8 M en 64 días)."))
+    lotes_mx = lotes[lotes.get("licitacion_mexico", pd.Series(False, index=lotes.index)).fillna(False).astype(bool)] if len(lotes) else lotes
+    return {"fact_headcount_proceso_turno": hc, "fact_plan_engaste_dia": plan, "fact_real_operacion_dia": real_dia,
+            "agg_cumplimiento_engaste_dia": cump, "fact_lotes_mexico": lotes_mx,
+            "alertas": pd.DataFrame(alertas, columns=["tipo", "titulo", "detalle"])}
 
 
 def main():
@@ -63,7 +138,7 @@ def main():
     n_rec = int(res.set_index("escenario_id").loc[rec, "nuevos_a_contratar"]) if rec else 0
     esc_rec = inp.escenarios.set_index("escenario_id").loc[rec] if rec else None
     dim_persona = engine.plantilla(inp, n_rec, esc_rec)
-    otros = inp.personal[inp.personal.proceso != "ENGASTE"]
+    otros = inp.personal[~engine.engastadores(inp.personal)]
     dim_persona = pd.concat([dim_persona, otros], ignore_index=True)
 
     demanda = engine.demanda_horas_std(inp)
@@ -72,13 +147,24 @@ def main():
                          ("escenario_recomendado", rec or "NINGUNO"), ("maquinas_engaste", inp.p["maquinas_engaste"]),
                          ("fecha_inicio", str(engine._d(inp.p["fecha_inicio"])))], columns=["clave", "valor"])
 
+    seg = seguimiento(t, inp)
+    sens = sensibilidad_maquinas(inp, rec or "E6")
+    alerta_maq = sens[~sens.llega_con_tope_contratacion]
+    if len(alerta_maq):
+        seg["alertas"] = pd.concat([seg["alertas"], pd.DataFrame([(
+            "ALERTA", f"Con {int(alerta_maq.maquinas.max())} máquinas o menos no se llega al 5/1",
+            f"Escenario {rec}: con {int(alerta_maq.maquinas.max())} máquinas el máximo es {alerta_maq.max_producible.iloc[-1]:,.0f} "
+            f"aunque se contrate sin límite. El PCP programa {inp.p.get('maquinas_pcp', 25)} máquinas/día: confirmar cuántas están operativas.")],
+            columns=["tipo", "titulo", "detalle"])], ignore_index=True)
+    recs = pd.concat([seg.pop("alertas"), engine.recomendaciones(inp, res, rec)], ignore_index=True)
+
     out = Path(a.out)
     write_tables(out, {
-        "meta": meta, "agg_escenarios": res, "recomendaciones": engine.recomendaciones(inp, res, rec),
+        "meta": meta, "agg_escenarios": res, "recomendaciones": recs,
         "fact_sim_escenario_dia": ev["fact_sim_escenario_dia"], "fact_sim_persona_dia": persona_dia,
         "dim_persona": dim_persona,
         "fact_demanda": demanda, "fact_real_persona_dia": real_pd, "fact_real_dia": real_dia,
-        "dim_tasa_engaste": inp.tasas,
+        "dim_tasa_engaste": inp.tasas, "dim_proceso_scm": mapping.tabla_reglas(), "agg_sensibilidad_maquinas": sens, **seg,
     })
     print(f"OK {out}")
     print(res[["escenario_id", "nombre", "nuevos_a_contratar", "producido_al_hito1", "cumple", "fecha_fin_8_8M",

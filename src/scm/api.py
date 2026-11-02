@@ -1,0 +1,153 @@
+"""API + app web/móvil del Sistema de Producción Clase Mundial.
+
+Desarrollo:  cd src && uvicorn scm.api:app --reload --port 8080   ->  http://localhost:8080
+Producción:  contenedor Docker (ver Dockerfile y docs/05_Produccion_Despliegue.md), detrás de Entra ID.
+
+El usuario autenticado lo inyecta el proxy de Entra ID (App Proxy / Easy Auth) en la cabecera
+X-MS-CLIENT-PRINCIPAL-NAME. Sin proxy (desarrollo) las escrituras exigen SCM_API_KEY si está definida.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from scm import mapping
+from scm.store import CaptureStore, GoldStore, asistencia_ajuste, registro_turno, registros
+
+ROOT = Path(__file__).resolve().parents[2]
+WEB = ROOT / "dashboard"
+
+app = FastAPI(title="Sistema de Producción Clase Mundial", version="0.2.0")
+gold = GoldStore()
+_captura: CaptureStore | None = None
+
+
+def captura() -> CaptureStore:
+    global _captura
+    if _captura is None:
+        _captura = CaptureStore()
+    return _captura
+
+
+def usuario(x_ms_client_principal_name: str | None = Header(None), x_api_key: str | None = Header(None)) -> str:
+    if x_ms_client_principal_name:
+        return x_ms_client_principal_name
+    clave = os.environ.get("SCM_API_KEY")
+    if clave and x_api_key != clave:
+        raise HTTPException(401, "No autenticado")
+    return "desarrollo"
+
+
+CAUSAS_MERMA = ["Aguja defectuosa", "Hebra rota", "Engaste flojo", "Sellado defectuoso", "Etiqueta errada", "Contaminación", "Otro"]
+CAUSAS_PARO = ["Sin material", "Falla de máquina", "Cambio de calibre (setup)", "Falta de personal", "Calidad / liberación", "Mantenimiento", "Otro"]
+ESTADOS = ["ASISTENCIA", "TARDANZA", "FALTA", "PERMISO", "DESCANSO_MEDICO", "VACACIONES", "REASIGNADO"]
+
+
+class RegistroTurno(BaseModel):
+    fecha: dt.date
+    turno: str = Field(pattern="^T[12]$")
+    proceso: str
+    orden_fabricacion: str | None = None
+    cod_persona: str | None = None
+    maquina: str | None = None
+    unidades_buenas: float = Field(ge=0)
+    unidades_merma: float = Field(0, ge=0)
+    causa_merma: str | None = None
+    personas: int | None = Field(None, ge=0)
+    minutos_paro: float = Field(0, ge=0)
+    causa_paro: str | None = None
+    comentario: str | None = Field(None, max_length=400)
+
+
+class AjusteAsistencia(BaseModel):
+    fecha: dt.date
+    turno: str = Field(pattern="^T[12]$")
+    proceso: str
+    cod_persona: str
+    estado: str
+    motivo: str | None = Field(None, max_length=200)
+
+
+def _validar_proceso(p: str):
+    if p not in mapping.PROCESOS:
+        raise HTTPException(422, f"proceso debe ser uno de {mapping.PROCESOS}")
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "gold_fuente": gold.fuente, "gold_generado": gold.generado()}
+
+
+@app.get("/api/gold")
+def gold_todo():
+    """Todas las tablas Gold con la misma estructura que el Excel (lo que consume el dashboard)."""
+    return {k: registros(v) for k, v in gold.tablas().items()}
+
+
+@app.get("/api/gold/{tabla}")
+def gold_tabla(tabla: str):
+    t = gold.tablas()
+    if tabla not in t:
+        raise HTTPException(404, f"Tabla {tabla} no existe")
+    return registros(t[tabla])
+
+
+@app.get("/api/headcount")
+def headcount(fecha: dt.date | None = Query(None)):
+    hc = gold.tablas().get("fact_headcount_proceso_turno")
+    if hc is None or hc.empty:
+        return []
+    hc = hc.copy()
+    hc["fecha"] = hc.fecha.astype(str).str[:10]
+    f = str(fecha) if fecha else hc.fecha.max()
+    return registros(hc[hc.fecha == f])
+
+
+@app.get("/api/catalogos")
+def catalogos():
+    return {"procesos": [{"id": p, "nombre": mapping.ETIQUETAS[p].replace("Personas en ", "").capitalize()} for p in mapping.PROCESOS],
+            "turnos": [{"id": "T1", "nombre": "T1 07:00-17:00"}, {"id": "T2", "nombre": "T2 19:00-05:00"}],
+            "causas_merma": CAUSAS_MERMA, "causas_paro": CAUSAS_PARO, "estados_asistencia": ESTADOS}
+
+
+@app.post("/api/captura/produccion", status_code=201)
+def crear_registro(r: RegistroTurno, user: str = Depends(usuario)):
+    _validar_proceso(r.proceso)
+    return {"id": captura().insertar(registro_turno, {**r.model_dump(), "usuario": user})}
+
+
+@app.get("/api/captura/produccion")
+def listar_registros(fecha: dt.date | None = None):
+    return captura().listar(registro_turno, fecha)
+
+
+@app.post("/api/captura/asistencia", status_code=201)
+def crear_ajuste(a: AjusteAsistencia, user: str = Depends(usuario)):
+    _validar_proceso(a.proceso)
+    if a.estado not in ESTADOS:
+        raise HTTPException(422, f"estado debe ser uno de {ESTADOS}")
+    return {"id": captura().insertar(asistencia_ajuste, {**a.model_dump(), "usuario": user})}
+
+
+@app.get("/api/captura/asistencia")
+def listar_ajustes(fecha: dt.date | None = None):
+    return captura().listar(asistencia_ajuste, fecha)
+
+
+@app.get("/")
+def inicio():
+    return FileResponse(WEB / "index.html")
+
+
+@app.get("/captura")
+def pagina_captura():
+    return FileResponse(WEB / "captura.html")
+
+
+app.mount("/static", StaticFiles(directory=WEB), name="static")

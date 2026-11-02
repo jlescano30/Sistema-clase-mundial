@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan Licitación México</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--ink:#132030;--muted:#5d6d7e;--line:#dde3ea;--chip:#edf2f7;--accent:#0b5cad;--accent2:#00857c;
+  --ok:#16794a;--warn:#a86400;--bad:#c22d45;--hero:#0b2545;--heat:11,92,173}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1219;--panel:#141c26;--ink:#e5ecf3;--muted:#91a2b4;--line:#243140;
+  --chip:#1b2633;--accent:#4d9fff;--accent2:#2fc4b2;--ok:#3cbf7c;--warn:#e3a33b;--bad:#ff6b80;--hero:#08182c;--heat:77,159,255}}
+:root[data-theme="dark"]{--bg:#0c1219;--panel:#141c26;--ink:#e5ecf3;--muted:#91a2b4;--line:#243140;--chip:#1b2633;--accent:#4d9fff;
+  --accent2:#2fc4b2;--ok:#3cbf7c;--warn:#e3a33b;--bad:#ff6b80;--hero:#08182c;--heat:77,159,255}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{background:var(--hero);color:#fff;padding:20px 16px}
+.wrap{max-width:1320px;margin:0 auto}
+h1{margin:0;font-size:21px}header p{margin:4px 0 0;opacity:.78;font-size:13px}
+.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.tbtn{font:inherit;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;padding:6px 10px;border-radius:8px;cursor:pointer}
+main{padding:16px;display:grid;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi .v{font-size:26px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--muted)}
+.kpi.hl{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.panel h2{font-size:15px;margin:0 0 4px}.panel .sub{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media (max-width:980px){.grid2{grid-template-columns:1fr}}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th.l,td.l{text-align:left}th{color:var(--muted);font-size:12px;font-weight:600;background:var(--chip)}
+tr.tot td{font-weight:650;border-top:2px solid var(--ink)}
+tr.off td{color:var(--muted);background:repeating-linear-gradient(45deg,transparent,transparent 6px,var(--chip) 6px,var(--chip) 7px)}
+tr.mes td{background:var(--chip);font-weight:600}
+.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin-bottom:12px}
+.controls label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.controls select,.controls input{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.note{font-size:12.5px;color:var(--muted);background:var(--chip);border-radius:8px;padding:10px 12px}
+.note b{color:var(--ink)}
+.gap{border-left:4px solid var(--bad);background:var(--chip);border-radius:0 8px 8px 0;padding:10px 12px}
+.gap.ok{border-color:var(--ok)}
+canvas{max-height:330px}
+.src li{margin:6px 0}.src code{font-size:12px;background:var(--chip);padding:1px 5px;border-radius:4px}
+.tag{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;background:var(--chip);color:var(--muted)}
+.tag.y{background:#ffe9a8;color:#5a4300}
+@media print{header{background:#0b2545 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.controls,.tbtn{display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+  <div><h1>Sistema de Producción Clase Mundial · Plan Licitación México</h1>
+  <p id="hsub"></p></div>
+  <button class="tbtn" id="theme">◐ Tema</button>
+</div></header>
+<main class="wrap">
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel">
+    <h2>Plan diario de producto terminado hasta el 5 de enero de 2027</h2>
+    <p class="sub">Cuánto producto terminado (PT, encajado) hay que entregar cada día para llegar a la 1.ª entrega. Ajusta los supuestos y el plan se recalcula.</p>
+    <div class="controls">
+      <label>Días de trabajo<select id="cDias"><option value="7">Lunes a domingo</option><option value="6">Lunes a sábado</option><option value="5">Lunes a viernes</option></select></label>
+      <label>Feriados<select id="cFer"><option value="1">Se trabaja</option><option value="0">No se trabaja</option></select></label>
+      <label>Inicio de producción<input type="date" id="cIni" value="2026-11-03"></label>
+      <label>Días de engaste a PT<input type="number" id="cLead" min="0" max="20" style="width:80px"></label>
+      <label>Clientes regulares<select id="cReg"><option value="0">No incluir (solo licitación)</option><option value="1">Incluir 1.6 M nov + 1.7 M dic</option></select></label>
+    </div>
+    <section class="kpis" id="pk"></section>
+    <div style="height:14px"></div>
+    <div id="gapbox"></div>
+    <div style="height:14px"></div>
+    <div class="grid2">
+      <div><canvas id="burn"></canvas></div>
+      <div class="tw"><table id="tmes"></table><div style="height:10px"></div><table id="tsem"></table></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Detalle día a día</h2>
+    <p class="sub">PT a entregar por día y por familia (según el mix de la 1.ª entrega). Las filas rayadas no son laborables o están antes de que salga el primer PT.</p>
+    <div class="tw"><table id="tdia"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Distribución 1.ª entrega (5 de enero) · unidades por familia y calibre</h2>
+    <p class="sub" id="s1"></p>
+    <div class="tw"><table id="tprimera"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Distribución total adjudicada · unidades por familia y calibre</h2>
+    <p class="sub">Cantidad promedio adjudicada (24 meses).</p>
+    <div class="tw"><table id="ttotal"></table></div>
+  </section>
+
+  <section class="grid2">
+    <div class="panel"><h2>Distribución restante 2027</h2><p class="sub">Enero solo 15 días (50%); febrero a diciembre parejo.</p><div class="tw"><table id="t2027"></table></div></div>
+    <div class="panel"><h2>Distribución restante 2028</h2><p class="sub">12 meses parejos.</p><div class="tw"><table id="t2028"></table></div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Velocidad estándar de engaste por familia y calibre</h2>
+    <p class="sub">Segundos por sutura según los registros reales de engaste. <span class="tag y">amarillo</span> = sin registros propios del calibre: por confirmar con Ingeniería.</p>
+    <div class="tw"><table id="ttasas"></table></div>
+  </section>
+
+  <section class="panel src">
+    <h2>De dónde sale cada dato</h2>
+    <ul id="fuentes"></ul>
+  </section>
+</main>
+<script id="data" type="application/json">/*__DATA__*/null</script>
+<script>
+const D=JSON.parse(document.getElementById("data").textContent);
+const C=D.cuadro,O=D.operacion;
+const fmt=n=>(n==null||isNaN(n))?"—":Math.round(n).toLocaleString("es-PE");
+const pct=n=>(n==null||isNaN(n))?"—":(n*100).toFixed(1)+"%";
+const $=s=>document.querySelector(s);
+const META=C.primera.total, HITO="2027-01-05";
+const FER=new Set(O.feriados||[]);
+const DOW=["dom","lun","mar","mié","jue","vie","sáb"];
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const parse=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+$("#hsub").textContent=`Fuente: ${D.fuente_cuadro} (hoja Diseño vista general) · generado ${D.generado}`;
+$("#cLead").value=O.lead_p50??3;
+
+$("#kpis").innerHTML=[
+  ["Total adjudicado",fmt(C.total.total),"unidades promedio, 24 meses",""],
+  ["1.ª entrega · 5 ene 2027",fmt(META),"producto terminado","hl"],
+  ["Restante 2027",fmt(C.r2027.total),"ene (15 días) + feb–dic",""],
+  ["Restante 2028",fmt(C.r2028.total),"12 meses",""],
+].map(k=>`<div class="kpi ${k[3]}"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("");
+
+// ---------- tablas de distribución
+function heat(v,max){const a=max?Math.min(.85,v/max*.85):0;return v?`style="background:rgba(var(--heat),${a.toFixed(2)});${a>.45?"color:#fff":""}"`:""}
+function pivot(el,P){
+  const max=Math.max(...P.filas.flatMap(f=>f.valores));
+  const cols=P.calibres.map((c,i)=>({c,i})).filter(x=>P.total_calibre[x.i]>0);
+  $(el).innerHTML=`<tr><th class="l">Marca</th><th class="l">Familia</th>${cols.map(x=>`<th>${x.c}</th>`).join("")}<th>Total</th><th>%</th></tr>`+
+    P.filas.map(f=>`<tr><td class="l">${f.marca}</td><td class="l">${f.familia}</td>${cols.map(x=>`<td ${heat(f.valores[x.i],max)}>${f.valores[x.i]?fmt(f.valores[x.i]):""}</td>`).join("")}<td><b>${fmt(f.total)}</b></td><td>${pct(f.total/P.total)}</td></tr>`).join("")+
+    `<tr class="tot"><td class="l" colspan="2">Total general</td>${cols.map(x=>`<td>${fmt(P.total_calibre[x.i])}</td>`).join("")}<td>${fmt(P.total)}</td><td>100%</td></tr>`;
+}
+function mensual(el,M){
+  $(el).innerHTML=`<tr><th class="l">Familia</th><th>Pendiente</th><th>Peso</th>${M.meses.map(m=>`<th>${m}</th>`).join("")}</tr>`+
+    M.filas.map(f=>`<tr><td class="l">${f.familia}</td><td>${fmt(f.pendiente_anio)}</td><td>${pct(f.peso)}</td>${f.meses.map(v=>`<td>${fmt(v)}</td>`).join("")}</tr>`).join("")+
+    `<tr class="tot"><td class="l">Total</td><td>${fmt(M.total)}</td><td>100%</td>${M.total_mes.map(v=>`<td>${fmt(v)}</td>`).join("")}</tr>`;
+}
+pivot("#tprimera",C.primera);pivot("#ttotal",C.total);mensual("#t2027",C.r2027);mensual("#t2028",C.r2028);
+$("#s1").textContent=`5,500,027 unidades: ${C.primera.filas.map(f=>`${f.familia} ${pct(f.total/META)}`).join(" · ")}.`;
+const mix=C.primera.filas.map(f=>({fam:f.familia,w:f.total/META}));
+
+// ---------- plan diario
+let chart;
+function plan(){
+  const dias=+$("#cDias").value, fer=$("#cFer").value==="1", lead=+$("#cLead").value||0, reg=$("#cReg").value==="1";
+  const ini=parse($("#cIni").value||"2026-11-03"), fin=parse(HITO);
+  const primerPT=new Date(ini);primerPT.setDate(primerPT.getDate()+lead);
+  const lab=d=>{const w=d.getDay();const okDia=dias===7||(dias===6&&w!==0)||(dias===5&&w!==0&&w!==6);return okDia&&(fer||!FER.has(iso(d)))};
+  const rows=[];for(let d=new Date(ini);d<=fin;d.setDate(d.getDate()+1)){const x=new Date(d);rows.push({d:x,f:iso(x),lab:lab(x),pt:x>=primerPT&&lab(x)})}
+  const nPT=rows.filter(r=>r.pt).length;
+  const diaLic=nPT?META/nPT:NaN;
+  const regMes={"2026-11":C.regulares.nov,"2026-12":C.regulares.dic};
+  const nMes={};rows.filter(r=>r.pt).forEach(r=>{const m=r.f.slice(0,7);nMes[m]=(nMes[m]||0)+1});
+  let acc=0;rows.forEach(r=>{r.lic=r.pt?diaLic:0;const m=r.f.slice(0,7);r.reg=reg&&r.pt&&regMes[m]?regMes[m]/nMes[m]:0;r.tot=r.lic+r.reg;acc+=r.tot;r.acc=acc});
+  const metaTot=META+(reg?C.regulares.nov+C.regulares.dic:0);
+  // KPIs del plan
+  const porMes=m=>rows.filter(r=>r.f.startsWith(m)).reduce((s,r)=>s+r.tot,0);
+  const maxDia=Math.max(...rows.map(r=>r.tot));
+  $("#pk").innerHTML=[
+    ["PT por día",fmt(maxDia),reg?"licitación + regulares (día pico)":"solo licitación","hl"],
+    ["Días con salida de PT",nPT,`desde ${iso(primerPT)} (engaste ${lead} días antes)`,""],
+    ["Noviembre",fmt(porMes("2026-11")),reg?"incluye 1.6 M regulares":"licitación",""],
+    ["Diciembre",fmt(porMes("2026-12")),reg?"incluye 1.7 M regulares":"licitación",""],
+    ["Enero 1–5",fmt(porMes("2027-01")),"licitación",""],
+    ["Meta del período",fmt(metaTot),reg?"5.5 M + 3.3 M":"5.5 M licitación",""],
+  ].map(k=>`<div class="kpi ${k[3]}"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("");
+  // brecha contra ritmo real
+  const gb=$("#gapbox");
+  if(O.pt_real_dia){const need=maxDia,real=O.pt_real_dia,ok=real>=need;
+    gb.innerHTML=`<div class="gap ${ok?"ok":""}"><b>Ritmo real de PT de toda la planta (${O.pt_real_desde} a ${O.pt_real_hasta}): ${fmt(real)} por día laborable.</b> `+
+      (ok?`Alcanza el ritmo requerido de ${fmt(need)}/día.`:`El plan exige ${fmt(need)}/día${reg?"":" solo para la licitación"}: hay que multiplicar el ritmo por <b>${(need/real).toFixed(1)}×</b>${reg?"":", y además seguir atendiendo a los clientes regulares"}.`)+
+      ` <span style="color:var(--muted)">(Ingresos "Boleta final" del ERP en UNIFICADO PCP, hoja INGRESOS.)</span></div>`;}
+  else gb.innerHTML="";
+  // gráfico
+  const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  Chart.defaults.color=css("--muted");Chart.defaults.borderColor=css("--line");
+  chart?.destroy();chart=new Chart($("#burn"),{data:{labels:rows.map(r=>r.f.slice(5)),datasets:[
+    {type:"bar",label:"PT del día",data:rows.map(r=>r.tot||null),backgroundColor:css("--accent2"),yAxisID:"y1",order:2},
+    {type:"line",label:"Acumulado",data:rows.map(r=>r.acc),borderColor:css("--accent"),pointRadius:0,borderWidth:3,yAxisID:"y",order:1},
+    {type:"line",label:"Meta",data:rows.map(()=>metaTot),borderColor:css("--bad"),borderDash:[6,5],pointRadius:0,yAxisID:"y",order:0}]},
+    options:{interaction:{mode:"index",intersect:false},scales:{y:{position:"left",ticks:{callback:v=>(v/1e6).toFixed(1)+"M"}},
+      y1:{position:"right",grid:{display:false},ticks:{callback:v=>Math.round(v/1000)+"k"}},x:{ticks:{maxTicksLimit:12}}}}});
+  // resumen mensual y semanal
+  const meses=[["2026-11","Noviembre"],["2026-12","Diciembre"],["2027-01","Enero (1–5)"]];
+  $("#tmes").innerHTML=`<tr><th class="l">Mes</th><th>Días PT</th><th>Licitación</th>${reg?"<th>Regulares</th>":""}<th>Total</th><th>Acum. al cierre</th></tr>`+
+    meses.map(([m,n])=>{const rs=rows.filter(r=>r.f.startsWith(m));return`<tr><td class="l">${n}</td><td>${rs.filter(r=>r.pt).length}</td><td>${fmt(rs.reduce((s,r)=>s+r.lic,0))}</td>${reg?`<td>${fmt(rs.reduce((s,r)=>s+r.reg,0))}</td>`:""}<td><b>${fmt(rs.reduce((s,r)=>s+r.tot,0))}</b></td><td>${fmt(rs.length?rs[rs.length-1].acc:0)}</td></tr>`}).join("")+
+    `<tr class="tot"><td class="l">Total</td><td>${nPT}</td><td>${fmt(META)}</td>${reg?`<td>${fmt(C.regulares.nov+C.regulares.dic)}</td>`:""}<td>${fmt(metaTot)}</td><td></td></tr>`;
+  const sem={};rows.forEach(r=>{const d=new Date(r.d);const lunes=new Date(d);lunes.setDate(d.getDate()-((d.getDay()+6)%7));const k=iso(lunes);(sem[k]??={k,u:0,n:0,acc:0});sem[k].u+=r.tot;sem[k].n+=r.pt?1:0;sem[k].acc=r.acc});
+  $("#tsem").innerHTML=`<tr><th class="l">Semana del</th><th>Días PT</th><th>PT semana</th><th>Acumulado</th><th>% meta</th></tr>`+
+    Object.values(sem).map(s=>`<tr><td class="l">${s.k}</td><td>${s.n}</td><td>${fmt(s.u)}</td><td>${fmt(s.acc)}</td><td>${pct(s.acc/metaTot)}</td></tr>`).join("");
+  // detalle diario
+  let mesAct="";
+  $("#tdia").innerHTML=`<tr><th class="l">Fecha</th><th class="l">Día</th><th>PT licitación</th>${mix.map(m=>`<th>${m.fam}</th>`).join("")}${reg?"<th>Regulares</th>":""}<th>Total día</th><th>Acumulado</th><th>% meta</th></tr>`+
+    rows.map(r=>{let h="";const m=r.f.slice(0,7);if(m!==mesAct){mesAct=m;h=`<tr class="mes"><td class="l" colspan="${7+mix.length}">${({"2026-11":"Noviembre 2026","2026-12":"Diciembre 2026","2027-01":"Enero 2027"})[m]}</td></tr>`}
+      const motivo=!r.lab?(FER.has(r.f)?"feriado":"descanso"):(!r.pt?"engaste en curso":"");
+      return h+`<tr class="${r.pt?"":"off"}"><td class="l">${r.f}</td><td class="l">${DOW[r.d.getDay()]} ${motivo?`<span class="tag">${motivo}</span>`:""}</td><td>${r.lic?fmt(r.lic):"—"}</td>${mix.map(x=>`<td>${r.lic?fmt(r.lic*x.w):""}</td>`).join("")}${reg?`<td>${r.reg?fmt(r.reg):""}</td>`:""}<td><b>${r.tot?fmt(r.tot):"—"}</b></td><td>${fmt(r.acc)}</td><td>${pct(r.acc/metaTot)}</td></tr>`}).join("");
+}
+["#cDias","#cFer","#cIni","#cLead","#cReg"].forEach(s=>$(s).addEventListener("input",plan));
+plan();
+
+// ---------- velocidades y fuentes
+$("#ttasas").innerHTML=`<tr><th class="l">Familia</th><th>Calibre</th><th>Seg/unidad</th><th>Und/hora std</th><th>Eficiencia hist.</th><th>Registros</th><th class="l">Fuente</th></tr>`+
+  (O.tasas||[]).map(t=>{const y=/SUPUESTO|CONFIRMAR/.test(t.fuente||"");return`<tr ${y?'style="background:rgba(255,200,0,.15)"':""}><td class="l">${t.familia}</td><td>${t.calibre}</td><td>${(+t.seg_por_unidad).toFixed(2)}</td><td>${fmt(t.und_hora_std)}</td><td>${t.eficiencia_hist==null?"—":pct(t.eficiencia_hist)}</td><td>${fmt(t.n_registros)}</td><td class="l">${t.fuente}</td></tr>`}).join("");
+$("#fuentes").innerHTML=[
+  `<b>Distribución total, 1.ª entrega, 2027 y 2028:</b> <code>${D.fuente_cuadro}</code>, hoja <i>Diseño vista general</i> (tablas dinámicas de la base adjudicada). La 1.ª entrega figura como "dato por actualizar".`,
+  `<b>Clientes regulares (1.6 M nov, 1.7 M dic):</b> misma hoja, celdas B63 y B64 (bloque "Plan de fabricación"). Backlog declarado: ${fmt(C.regulares.backlog)}.`,
+  `<b>Días de engaste a PT (${O.lead_p50} días, p90 ${O.lead_p90}):</b> mediana de las fechas programadas de engaste → encajado de ${O.lead_n||"—"} lotes en <code>UNIFICADO PCP.xlsm</code>, hoja BD. Son fechas de programa, no reales; confirmar el tiempo de esterilización ETO y cuarentena.`,
+  `<b>Ritmo real de PT:</b> ingresos "Boleta final" del ERP en <code>UNIFICADO PCP.xlsm</code>, hoja INGRESOS, últimas 4 semanas, dividido entre 24 días laborables.`,
+  `<b>Velocidad estándar de engaste:</b> <code>EFICIENCIA CORREGIDA SEPTIEMBRE.xlsx</code> (carpeta Sistema Producción Clase Mundial): 899 tramos de engaste del 1 al 7 de octubre de 2026, 43 engastadores, 44 máquinas, digitados en SatelliteCore (<code>TBMEngasteDigitador</code>, mismo origen que DS_Engaste). La columna <i>Velocidad</i> = segundos por sutura; se tomó la mediana por familia (prefijo del CODSUT: NM/NN nylon, AP ácido poliglicólico, PG poliglecaprone, PP polipropileno, PL/PF poliéster) y calibre. Eficiencia = Σ cantidad ÷ Σ cantidad esperada.`,
+  `<b>Feriados:</b> calendario oficial de Perú (8 y 9 dic, 25 dic, 1 ene).`,
+].map(x=>`<li>${x}</li>`).join("");
+$("#theme").onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark";plan()};
+</script>
+</body>
+</html>
