@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import engine, mapping, monitor
+from scm import asesor, ciclo, engine, mapping, monitor
 from scm.excel import read_tables, write_tables
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,7 +52,9 @@ def sensibilidad_maquinas(inp, escenario_id: str, maquinas=(25, 30, 35, 40, 45, 
 
 def seguimiento(t: dict, inp) -> dict[str, pd.DataFrame]:
     """Tablas de monitoreo diario (personas, plan PCP, real ERP) + alertas por reglas."""
-    vacio = lambda *c: pd.DataFrame(columns=list(c))
+    def vacio(*c):
+        return pd.DataFrame(columns=list(c))
+
     hc = t.get("headcount_dia", vacio("fecha", "proceso_scm", "turno", "rol", "asignados", "presentes", "injustificados", "vacaciones"))
     plan = t.get("plan_pcp_dia", vacio("fecha", "concepto", "tipo", "valor"))
     real = t.get("real_operacion_dia", vacio("fecha", "operacion", "orden_fabricacion", "codsut", "familia", "subfamilia", "calibre", "cantidad"))
@@ -115,6 +117,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--inputs", default=str(ROOT / "data" / "input" / "inputs_scm.xlsx"))
     ap.add_argument("--out", default=str(ROOT / "data" / "gold" / "gold_scm.xlsx"))
+    ap.add_argument("--hoy", help="fecha de corte AAAA-MM-DD (por defecto, hoy)")
     a = ap.parse_args()
 
     t = read_tables(Path(a.inputs))
@@ -159,13 +162,20 @@ def main():
     recs = pd.concat([seg.pop("alertas"), engine.recomendaciones(inp, res, rec)], ignore_index=True)
 
     out = Path(a.out)
-    write_tables(out, {
+    gold = {
         "meta": meta, "agg_escenarios": res, "recomendaciones": recs,
         "fact_sim_escenario_dia": ev["fact_sim_escenario_dia"], "fact_sim_persona_dia": persona_dia,
         "dim_persona": dim_persona,
         "fact_demanda": demanda, "fact_real_persona_dia": real_pd, "fact_real_dia": real_dia,
         "dim_tasa_engaste": inp.tasas, "dim_proceso_scm": mapping.tabla_reglas(), "agg_sensibilidad_maquinas": sens, **seg, **monitor.construir(t),
-    })
+    }
+    hoy = engine._d(a.hoy) if a.hoy else dt.date.today()
+    if "agg_personal_proceso" in gold:  # torre de control: ciclo de vida + asesor
+        gold.update(ciclo.construir(t, hoy))
+        if "plan_pcp_of" in t:
+            gold["plan_pcp_of"] = t["plan_pcp_of"]
+        gold.update(asesor.evaluar(gold, hoy))
+    write_tables(out, gold)
     print(f"OK {out}")
     print(res[["escenario_id", "nombre", "nuevos_a_contratar", "producido_al_hito1", "cumple", "fecha_fin_8_8M",
                "costo_hora_por_millon", "asignados_necesarios_2027", "recomendado"]].to_string(index=False))

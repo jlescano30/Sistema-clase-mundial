@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl gnupg ca-c
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY pyproject.toml ./
-RUN pip install --no-cache-dir "pandas>=2.1" "openpyxl>=3.1" "fastapi>=0.110" "uvicorn[standard]>=0.29" "sqlalchemy>=2" "pyodbc>=5" "msal>=1.28" "requests>=2.31"
+RUN pip install --no-cache-dir "pandas>=2.1" "openpyxl>=3.1" "fastapi>=0.110" "uvicorn[standard]>=0.29" "sqlalchemy>=2" "pyodbc>=5" "msal>=1.28" "requests>=2.31" "anthropic>=1.8"
 COPY src/ src/
 COPY dashboard/ dashboard/
 COPY --from=web /web/dist/scm-web/browser web/dist/scm-web/browser

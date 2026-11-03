@@ -19,6 +19,12 @@
 | `reporte_gerencia.py` | HTML autocontenido para Gerencia (distribución + plan diario de PT) | cuadro + inputs | `data/gold/plan_gerencia.html` | `python -m scm.reporte_gerencia --cuadro …` |
 | `reporte_monitor.py` | Monitor autocontenido (sin servidor) | Gold | `data/gold/monitor_diario.html` | `python -m scm.reporte_monitor` |
 | `mapeo.py` | Excel de mapeo Producción → Bronce → Silver → Gold y hojas SCM_* en el linaje | catálogo interno | `docs/Mapeo_Datos_SCM.xlsx` | `python -m scm.mapeo --linaje …` |
+| `hub.py` | CSV del Hub de Datos → asistencia por proceso, engaste, PT; diagnóstico de vigencia | `Datos e IA/Produccion/*.csv` | `headcount_dia`, `produccion_real`, `fuentes_datos` | `python -m scm.hub` |
+| `control.py` | Excel maestro que llenan los supervisores (sin macros) y su lector | — / `Control_Diario_Produccion.xlsx` | `captura_planta` | `python -m scm.control generar <ruta>` |
+| `ciclo.py` | Ciclo engaste → acondicionado → esterilizado → encajado por día; periodos | inputs + plan PCP | `fact_ciclo_dia`, `agg_periodos` | (lo usa run) |
+| `asesor.py` | Semáforo, planes operativos, recomendaciones y respuestas frecuentes | Gold | `dim_estado_general`, `fact_recomendaciones`, `fact_planes_operativos`, `faq_asistente` | (lo usa run) |
+| `agente.py` | Asistente IA: Claude + herramientas de solo lectura sobre el Gold | Gold | respuesta | `python -m scm.agente "pregunta"` |
+| `reporte_torre.py` | Torre de control autocontenida (logo y datos embebidos) | Gold | `data/gold/torre_control.html` | `python -m scm.reporte_torre --copia …` |
 
 ## Endpoints de la API
 

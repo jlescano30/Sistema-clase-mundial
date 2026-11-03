@@ -1,9 +1,12 @@
 """Ingesta diaria -> actualiza las hojas operativas de data/input/inputs_scm.xlsx.
 
-Sprint 0-1 (archivos):  python -m scm.ingest --asignacion <ReporteAsignacion.xlsx> --pcp <UNIFICADO PCP.xlsm>
+Diario (recomendado):   python -m scm.ingest --hub --pcp <UNIFICADO PCP.xlsm> --control <Control_Diario_Produccion.xlsx>
+                        --hub lee los CSV del Hub de Datos (asistencia, engaste, PT); por defecto SCM_HUB_DIR
+Solo archivos:          python -m scm.ingest --asignacion <ReporteAsignacion.xlsx> --pcp <UNIFICADO PCP.xlsm>
 Producción (Lakehouse): python -m scm.ingest --fuente sql      (lee Gold/Silver en 60.28 y el PCP desde SharePoint)
 
-Hojas que toca: personal, headcount_dia, plan_pcp_dia, real_operacion_dia, lotes_pcp.
+Hojas que toca: personal, headcount_dia, plan_pcp_dia, real_operacion_dia, real_operacion_pcp, lotes_pcp,
+produccion_real, captura_planta, fuentes_datos.
 No toca las hojas de configuración (cfg_*, metas, mix, tasas): esas las mantiene el equipo.
 """
 from __future__ import annotations
@@ -13,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import headcount, pcp
+from scm import control, headcount, hub, pcp
 from scm.excel import read_tables, write_tables
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,6 +59,7 @@ def desde_archivos(asignacion: str | None, pcp_path: str | None) -> dict[str, pd
         out["plan_pcp_dia"] = t["plan_engaste_dia"]
         out["real_operacion_dia"] = t["real_operacion_dia"]
         out["lotes_pcp"] = t["lotes_pcp"]
+        out["plan_pcp_of"] = t["plan_pcp_of"]
     return out
 
 
@@ -63,6 +67,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--asignacion")
     ap.add_argument("--pcp")
+    ap.add_argument("--hub", nargs="?", const=str(hub.HUB_DEFECTO), help="carpeta con los CSV del Hub de Datos")
+    ap.add_argument("--control", help="Control_Diario_Produccion.xlsx que llenan los supervisores")
     ap.add_argument("--fuente", choices=["archivos", "sql"], default="archivos")
     ap.add_argument("--inputs", default=str(INPUTS))
     a = ap.parse_args()
@@ -74,11 +80,23 @@ def main():
         nuevo = desde_archivos(a.asignacion, a.pcp)
 
     t = read_tables(Path(a.inputs))
+    if "real_operacion_pcp" not in t and "real_operacion_dia" in t:
+        t["real_operacion_pcp"] = t["real_operacion_dia"]  # primera vez: lo vigente es solo PCP
+    if "real_operacion_dia" in nuevo:
+        t["real_operacion_pcp"] = nuevo["real_operacion_dia"]  # foto del PCP; el Hub se empalma encima
+    if a.hub:
+        h = hub.leer_hub(a.hub, pcp_real=t.get("real_operacion_pcp", t.get("real_operacion_dia")))
+        nuevo.update(h)
+        t["fuentes_datos"] = hub.diagnostico(a.hub)
+        t["produccion_real"] = h["produccion_real"]
+        t["headcount_dia"] = h["headcount_dia"]  # el Hub trae la historia completa: reemplaza
+    if a.control:
+        nuevo["captura_planta"] = t["captura_planta"] = control.leer(a.control)
     if "personal" in nuevo:
         t["personal"] = actualizar_personal(t.get("personal", pd.DataFrame()), nuevo["personal"])
-    if "headcount_dia" in nuevo:
+    if "headcount_dia" in nuevo and not a.hub:
         t["headcount_dia"] = reemplazar_fechas(t.get("headcount_dia"), nuevo["headcount_dia"])
-    for k in ("plan_pcp_dia", "real_operacion_dia", "lotes_pcp"):
+    for k in ("plan_pcp_dia", "real_operacion_dia", "lotes_pcp", "plan_pcp_of"):
         if k in nuevo:
             t[k] = nuevo[k]  # el PCP es la foto completa vigente
     write_tables(Path(a.inputs), t)

@@ -1,0 +1,29 @@
+# Verificaciones antes de cada commit (husky). Saltar solo en emergencias: git commit --no-verify
+# husky ejecuta este script con sh -e: toda búsqueda sin resultados lleva "|| true"
+PY=$(command -v python || command -v python3)
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+
+# 1) Nunca datos reales, nombres de personas ni secretos
+bloqueados=$(printf '%s\n' "$staged" | grep -E '^data/|(^|/)\.env$|\.(xlsx|xlsm|xls|csv|pbix|pem|db)$' \
+  | grep -v -E '^docs/Mapeo_Datos_SCM\.xlsx$|^tests/fixtures/' || true)
+if [ -n "$bloqueados" ]; then
+  echo "pre-commit: archivos de datos o secretos en el commit (deben quedar fuera de git):"
+  printf '  %s\n' $bloqueados
+  exit 1
+fi
+if git diff --cached -U0 | grep -E -q '^\+.*(sk-ant-[A-Za-z0-9_-]{16,}|(PASSWORD|SECRET|API_KEY)=[^$[:space:]]{4,})'; then
+  echo "pre-commit: el diff parece contener una clave o contraseña. Muévela a .env"
+  exit 1
+fi
+
+# 2) Lint de los .py modificados
+py=$(printf '%s\n' "$staged" | grep -E '\.py$' || true)
+if [ -n "$py" ]; then
+  if command -v ruff >/dev/null 2>&1; then ruff check $py || exit 1
+  else "$PY" -m ruff check $py || exit 1; fi
+fi
+
+# 3) Pruebas (datos sintéticos, sin red, ~10 s)
+if printf '%s\n' "$staged" | grep -q -E '^(src|tests)/|^pyproject\.toml$'; then
+  "$PY" -m pytest -q || exit 1
+fi

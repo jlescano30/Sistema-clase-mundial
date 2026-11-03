@@ -3,7 +3,15 @@
 Extrae tres tablas:
   - plan_engaste_dia   (hoja PROGRAMACIÓN): programa diario de engaste por canal y por familia, horas y máquinas
   - real_operacion_dia (hoja INGRESOS):     ingresos diarios del ERP por operación (ENGASTE, ACONDICIONADO, BOLETA FINAL=PT) y OF
-  - lotes              (hoja BD):           órdenes de fabricación/lotes con cantidades y fechas por proceso
+  - lotes              (hoja BD):           órdenes de fabricación/lotes con cantidades y fechas por proceso (foto antigua)
+  - plan_of            (hoja PCP):          plan vivo por OF: pendiente por etapa (CANT. E/A/EN), fecha de engaste,
+                                            acondicionado, encajado y PT, y horas estándar (columna ACTIVO LOTEO)
+
+Reglas de la hoja PCP (fórmulas leídas el 03/11/2026):
+  CANT. E / CANT. A / CANT. EN = cantidad pedida − lo ya ingresado en INGRESOS (ENGASTE / Acondicionado / BOLETA FINAL)
+  ENGASTE  = fecha que digita PCP;  ACOND = ENGASTE + 1 día hábil L-V;  ENCAJADO = ACOND + 1 (ácidos + 2);
+  PT = ENCAJADO (exportación + 3 días hábiles).  Esterilizado no tiene fecha propia: ocurre entre ACOND y ENCAJADO.
+  ACTIVO LOTEO (horas) = s/und del 'ESTUDIO DE TIEMPOS 13.01.2026.xlsx' (hoja NYLON Y ST, col. AK) × cantidad / 3600
 
 Uso: python -m scm.pcp "<UNIFICADO PCP.xlsm>"
 """
@@ -88,6 +96,45 @@ def lotes(ws) -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
+PLAN_OF = ["orden_fabricacion", "fecha_produccion", "item", "codsut", "descripcion", "lote", "cliente", "protocolo", "canal",
+           "cant_programada", "cant_pedida", "cant_ingresada", "cant_pendiente", "transf", "pedido", "fecha_entrega", "estado",
+           "comentarios", "periodo", "condicion", "fecha_activacion", "rotados", "familia", "subfamilia", "calibre", "familia_cod",
+           "horas_std", "fecha_mp", "lotear", "cant_engaste", "fecha_engaste", "cant_acond", "fecha_acond", "asig_a",
+           "cant_encajado", "fecha_encajado", "fecha_pt"]
+
+
+def plan_of(ws) -> pd.DataFrame:
+    """Hoja PCP (encabezados en la fila 10): una fila por orden de fabricación con su plan por etapa."""
+    filas = ws.iter_rows(min_row=11, max_col=len(PLAN_OF), values_only=True)
+    df = pd.DataFrame([f for f in filas if f[0] not in (None, "")], columns=PLAN_OF)
+    df["orden_fabricacion"] = df.orden_fabricacion.astype(str).str.strip()
+    for c in [c for c in df.columns if c.startswith(("cant_", "horas"))]:
+        df[c] = pd.to_numeric(df[c], errors="coerce")
+    for c in ("fecha_engaste", "fecha_acond", "fecha_encajado", "fecha_pt", "fecha_produccion"):
+        df[c] = pd.to_datetime(df[c], errors="coerce").dt.date
+    df["condicion"] = df.condicion.astype(str).str.strip().str.upper()
+    df["s_und_std"] = (df.horas_std * 3600 / df.cant_pedida).where(df.cant_pedida > 0)
+    df["licitacion_mexico"] = df.cliente.astype(str).str.upper().str.contains("BIRMEX|INSOMED|IMPOEXPO", regex=True)
+    keep = ["orden_fabricacion", "fecha_produccion", "item", "codsut", "descripcion", "cliente", "canal", "pedido", "condicion",
+            "familia_cod", "lotear", "cant_pedida", "horas_std", "s_und_std", "cant_engaste", "fecha_engaste", "cant_acond",
+            "fecha_acond", "cant_encajado", "fecha_encajado", "fecha_pt", "licitacion_mexico"]
+    return df[df.condicion != "ANULADO"][keep].reset_index(drop=True)
+
+
+def plan_etapa_dia(of: pd.DataFrame) -> pd.DataFrame:
+    """Pendiente programado por día y etapa (lo que PCP espera que salga ese día y aún no ingresó)."""
+    partes = []
+    for etapa, cant, fecha in (("ENGASTE", "cant_engaste", "fecha_engaste"), ("ACONDICIONADO", "cant_acond", "fecha_acond"),
+                               ("ENCAJADO", "cant_encajado", "fecha_encajado")):
+        x = of[of[fecha].notna() & (of[cant] > 0)]
+        g = x.groupby(fecha).agg(cantidad=(cant, "sum"), ordenes=("orden_fabricacion", "nunique"),
+                                 licitacion=(cant, lambda s: s[x.loc[s.index, "licitacion_mexico"]].sum())).reset_index()
+        if etapa == "ENGASTE":  # horas estándar de lo programado en engaste ese día
+            g["horas_std"] = x.groupby(fecha).apply(lambda d: (d.s_und_std * d[cant]).sum() / 3600, include_groups=False).values
+        partes.append(g.rename(columns={fecha: "fecha"}).assign(etapa=etapa))
+    return pd.concat(partes, ignore_index=True)[["fecha", "etapa", "cantidad", "ordenes", "licitacion", "horas_std"]]
+
+
 def leer_pcp(path) -> dict[str, pd.DataFrame]:
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     nombres = {_txt(n): n for n in wb.sheetnames}
@@ -95,6 +142,7 @@ def leer_pcp(path) -> dict[str, pd.DataFrame]:
         "plan_engaste_dia": plan_engaste(wb[nombres["PROGRAMACION"]]),
         "real_operacion_dia": real_operacion(wb[nombres["INGRESOS"]]),
         "lotes_pcp": lotes(wb[nombres["BD"]]),
+        "plan_pcp_of": plan_of(wb[nombres["PCP"]]),
     }
 
 
@@ -105,5 +153,5 @@ if __name__ == "__main__":
     print(p.pivot_table(index="concepto", columns="fecha", values="valor", aggfunc="sum").to_string())
     r = t["real_operacion_dia"]
     print(r[r.fecha >= dt.date(2026, 10, 20)].pivot_table(index="fecha", columns="operacion", values="cantidad", aggfunc="sum").to_string())
-    l = t["lotes_pcp"]
-    print(len(l), "lotes;", l.condicion.value_counts().head(6).to_dict())
+    lt = t["lotes_pcp"]
+    print(len(lt), "lotes;", lt.condicion.value_counts().head(6).to_dict())

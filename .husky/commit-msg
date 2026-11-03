@@ -1,0 +1,11 @@
+# Mensaje de commit: primera línea entre 10 y 100 caracteres, sin "wip"
+primera=$(head -n1 "$1")
+largo=${#primera}
+if [ "$largo" -lt 10 ] || [ "$largo" -gt 100 ]; then
+  echo "commit-msg: la primera línea debe tener entre 10 y 100 caracteres (tiene $largo)."
+  exit 1
+fi
+if printf '%s' "$primera" | grep -q -i -E '^(wip|tmp|test)\b'; then
+  echo "commit-msg: describe el cambio en lugar de \"$primera\"."
+  exit 1
+fi

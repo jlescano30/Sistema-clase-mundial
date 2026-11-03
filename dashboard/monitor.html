@@ -60,6 +60,13 @@ tr.off td{color:var(--muted)}tr.hoy td{box-shadow:inset 0 2px 0 var(--accent),in
   </section>
 
   <section class="panel">
+    <h2>Control por proceso: asistencia, producción, eficiencia y brecha</h2>
+    <p class="sub">Manda lo que registra el supervisor en el Control diario (Teams › Torre de control); si no registró, se usa el sistema (Hub de Datos / PCP). "sin registro" = nadie lo mide todavía.</p>
+    <div class="filters"><select id="fctl"></select></div>
+    <div class="tw" style="max-height:none"><table id="tctl"></table></div>
+  </section>
+
+  <section class="panel">
     <h2>Matriz diaria de seguimiento</h2>
     <p class="sub">Meta = licitación + clientes regulares del mes repartidos en sus días laborables. La producción real es el producto terminado del ERP o lo que planta registra en la app. La brecha se acumula día a día.</p>
     <div class="tw"><table id="tdia"></table></div>
@@ -74,6 +81,12 @@ tr.off td{color:var(--muted)}tr.hoy td{box-shadow:inset 0 2px 0 var(--accent),in
       <select id="fmx"><option value="">Todos los clientes</option><option value="1">Solo licitación México (Impoexpo)</option></select>
     </div>
     <div class="tw"><table id="tped"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Fuentes de datos y vigencia</h2>
+    <p class="sub">Qué dataset alimenta cada número, hasta qué fecha llega y qué falta.</p>
+    <div class="tw" style="max-height:none"><table id="tfue"></table></div>
   </section>
 </main>
 <script id="data" type="application/json">/*__DATA__*/null</script>
@@ -102,25 +115,44 @@ function render(){
   const conReal=D.filter(d=>d.produccion_real!=null);const ult=conReal[conReal.length-1];
   const hoy=D.find(d=>d.fecha>=hoyISO&&d.laborable)||D.find(d=>d.laborable);
   const brecha=ult?ult.brecha_acumulada:null;
+  const sinMarcar=P.every(p=>p.presentes_hoy==null);
+  const C=(M.control||[]).map(c=>({...c,fecha:String(c.fecha).slice(0,10)}));
+  const ayer=[...new Set(C.filter(c=>c.asistieron!=null).map(c=>c.fecha))].sort().pop();
+  const ay=C.filter(c=>c.fecha===ayer),ayA=ay.reduce((s,c)=>s+(+c.asistieron||0),0),ayP=ay.reduce((s,c)=>s+(+c.programados||0),0);
+  const subOp=sinMarcar?`asistencia de hoy aún sin marcar (Hub 06:00)${ayer?` · ${ayer.slice(5)}: ${fmt(ayA)} de ${fmt(ayP)} (${pct(ayA/ayP)})`:""}`
+    :`${fmt(pres)} presentes (${pct(pres/asg)}) · ${P[0]?.fecha_hoy?.slice?.(0,10)||""}`;
   $("#kpis").innerHTML=[
-    ["Operadores hoy",fmt(asg),`${fmt(pres)} presentes (${pct(pres/asg)}) · ${P[0]?.fecha_hoy?.slice?.(0,10)||""}`,""],
+    ["Operadores hoy",fmt(asg),subOp,""],
     ["Requeridos para la meta",fmt(req),"suma de los 7 procesos",""],
     ["Faltan",fmt(falt),"personas a contratar o reasignar","bad"],
     ["Meta del día",fmt(hoy?.meta_dia),hoy?`${hoy.fecha} · eficiencia plan ${pct(hoy.eficiencia_plan)}`:"",""],
-    ["Último real",fmt(ult?.produccion_real),ult?`${ult.fecha} · ${pct(ult.cumplimiento)} de la meta`:"sin datos de noviembre aún",ult&&ult.cumplimiento<1?"bad":"ok"],
+    (()=>{if(ult)return["Último real (PT)",fmt(ult.produccion_real),`${ult.fecha} · ${pct(ult.cumplimiento)} de la meta`,ult.cumplimiento<1?"bad":"ok"];
+      const e=C.filter(c=>c.proceso_scm==="ENCAJADO"&&c.producido!=null).pop();
+      return["Último real (PT)",fmt(e?.producido),e?`${e.fecha} · antes del inicio de la meta (3/11)`:"sin datos aún",""]})(),
     ["Brecha acumulada",fmt(brecha),"meta − real desde el 3/11",brecha>0?"bad":"ok"],
   ].map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="v ${k[3]}">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("");
 
   // personas por proceso
-  $("#psub").textContent=`Meta de referencia: ${fmt(P[0]?.meta_dia)} productos terminados por día. Requeridos = meta ÷ productividad real por persona asignada (octubre, ERP).`;
+  $("#psub").textContent=`Meta de referencia: ${fmt(P[0]?.meta_dia)} productos terminados por día. Requeridos = meta ÷ productividad real por persona asignada (octubre: producción ERP ÷ asignados promedio del Hub, mismos días).`;
   $("#tper").innerHTML=`<tr><th class="l">Proceso</th><th>Asignados hoy</th><th>Presentes</th><th>Asistencia</th><th>Und/persona·día</th><th>Capacidad hoy</th><th>Requeridos</th><th>Faltan</th><th class="l">Cobertura de la meta</th></tr>`+
     P.map(p=>{const c=p.cobertura;return`<tr><td>${String(p.concepto).replace("Personas en ","")}</td><td><b>${fmt(p.asignados_hoy)}</b></td><td>${fmt(p.presentes_hoy)}</td><td>${pct(p.pct_asistencia)}</td><td>${fmt(p.und_persona_dia)}</td><td>${fmt(p.capacidad_hoy)}</td><td>${fmt(p.requeridos)}</td>
       <td class="${(+p.faltan>0)?"neg":"pos"}">${p.faltan==null?"—":(+p.faltan>0?"+"+fmt(p.faltan):"0")}</td>
       <td class="l">${c==null?'<span class="pill na">sin dato</span>':`<div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${Math.min(100,c*100)}%;background:${c>=1?"var(--ok)":c>=.7?"var(--warn)":"var(--bad)"}"></i></div>${pct(c)}</div>`}</td></tr>`}).join("")+
-    `<tr class="mes"><td>Total</td><td>${fmt(asg)}</td><td>${fmt(pres)}</td><td>${pct(pres/asg)}</td><td></td><td></td><td>${fmt(req)}</td><td class="neg">+${fmt(falt)}</td><td></td></tr>`;
+    `<tr class="mes"><td>Total</td><td>${fmt(asg)}</td><td>${sinMarcar?"—":fmt(pres)}</td><td>${sinMarcar?"—":pct(pres/asg)}</td><td></td><td></td><td>${fmt(req)}</td><td class="neg">+${fmt(falt)}</td><td></td></tr>`;
   $("#pnote").innerHTML=`<b>Cómo leerlo:</b> todos los procesos deben pasar las mismas unidades por día (flujo en serie). El de menor cobertura es el cuello de botella. `+
     `<b>Sellado SQG</b> no tiene personas ni centro de costo en SatelliteCore: hay que definir quién lo hace. `+
-    `La productividad de engaste es real (ERP); la teórica con velocidades estándar es ~2,286 por persona presente, así que también hay margen de mejora en eficiencia.`;
+    `La productividad es real (incluye ausentismo y la semana del 15 al 21/10 en que engaste casi no operó), así que también hay margen de mejora en eficiencia.`;
+
+  // control por proceso
+  const fechasC=[...new Set(C.map(c=>c.fecha))].sort().reverse(),fs=$("#fctl");
+  if(!fs.options.length){fs.innerHTML=fechasC.map(f=>`<option value="${f}">${f} ${DOW[new Date(f+"T00:00").getDay()]}</option>`).join("");
+    const conDato=fechasC.find(f=>C.some(c=>c.fecha===f&&c.asistieron!=null));if(conDato)fs.value=conDato;}
+  control();
+
+  // fuentes
+  $("#tfue").innerHTML=`<tr><th class="l">Dataset</th><th>Filas</th><th>Desde</th><th>Hasta</th><th class="l">Sirve para</th><th class="l">Estado</th></tr>`+
+    (M.fuentes||[]).map(f=>`<tr><td class="l">${f.dataset}</td><td>${fmt(f.filas)}</td><td>${f.desde?String(f.desde).slice(0,10):"—"}</td><td>${f.hasta?String(f.hasta).slice(0,10):"—"}</td><td class="l">${f.sirve_para||""}</td>
+      <td class="l">${/^OK/.test(f.estado)?'<span class="pill ok">OK</span>':/FALTA/.test(f.estado)?`<span class="pill bad">${f.estado}</span>`:`<span class="pill warn">${f.estado}</span>`}</td></tr>`).join("");
 
   // matriz diaria
   let mes="";
@@ -136,6 +168,15 @@ function render(){
   const fc=$("#fcanal");if(fc.options.length===1)fc.insertAdjacentHTML("beforeend",canales.map(c=>`<option>${c}</option>`).join(""));
   pedidos();
 }
+function control(){
+  const f=$("#fctl").value,L=(M.control||[]).filter(c=>String(c.fecha).slice(0,10)===f);
+  const s=k=>L.reduce((a,c)=>a+(c[k]==null?0:+c[k]),0),src=v=>v==="sin registro"?'<span class="pill na">sin registro</span>':`<small>${v}</small>`;
+  $("#tctl").innerHTML=`<tr><th class="l">Proceso</th><th>Programados</th><th>Asistieron</th><th>Faltaron</th><th>Asistencia</th><th>Meta (und)</th><th>Producido</th><th>Eficiencia</th><th>Brecha</th><th>Und/persona</th><th class="l">Fuente producción</th></tr>`+
+    L.map(c=>`<tr><td>${c.concepto}</td><td>${fmt(c.programados)}</td><td>${fmt(c.asistieron)}</td><td class="${+c.faltaron>0?"neg":""}">${fmt(c.faltaron)}</td><td>${pct(c.pct_asistencia)}</td>
+      <td>${fmt(c.meta)}</td><td><b>${fmt(c.producido)}</b></td><td>${c.eficiencia==null?"—":pill(c.eficiencia)}</td><td class="${c.brecha>0?"neg":c.brecha<0?"pos":""}">${fmt(c.brecha)}</td><td>${fmt(c.und_persona)}</td><td class="l">${src(c.fuente_produccion)}</td></tr>`).join("")+
+    `<tr class="mes"><td>Total personas</td><td>${fmt(s("programados"))}</td><td>${fmt(s("asistieron"))}</td><td class="neg">${fmt(s("faltaron"))}</td><td>${pct(s("asistieron")/s("programados"))}</td><td colspan="6"></td></tr>`;
+}
+$("#fctl").addEventListener("change",()=>M&&control());
 function pedidos(){
   const q=$("#q").value.toLowerCase(),c=$("#fcanal").value,mx=$("#fmx").value;
   const L=(M.pedidos||[]).filter(p=>(!q||(String(p.pedido)+p.cliente).toLowerCase().includes(q))&&(!c||p.canal===c)&&(!mx||p.licitacion_mexico));

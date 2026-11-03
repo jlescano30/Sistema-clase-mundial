@@ -22,6 +22,6 @@ services:
     command:
       - |
         while true; do
-          python -m scm.ingest --fuente sql && python -m scm.run || echo "job falló $(date)";
+          python -m scm.ingest --fuente sql && python -m scm.run && python -m scm.reporte_torre || echo "job falló $(date)";
           sleep 3600;
         done

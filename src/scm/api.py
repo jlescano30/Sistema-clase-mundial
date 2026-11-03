@@ -130,7 +130,35 @@ def monitor_vivo():
         m["brecha"] = (m.meta_dia - m.produccion_real).where(m.produccion_real.notna())
         m["brecha_acumulada"] = m.brecha.fillna(0).cumsum().where(m.produccion_real.notna())
     return {"dias": registros(m), "personal": registros(t.get("agg_personal_proceso", pd.DataFrame())),
-            "pedidos": registros(t.get("fact_pedidos", pd.DataFrame())), "generado": gold.generado()}
+            "pedidos": registros(t.get("fact_pedidos", pd.DataFrame())),
+            "control": registros(t.get("fact_control_proceso_dia", pd.DataFrame())),
+            "fuentes": registros(t.get("dim_fuentes_datos", pd.DataFrame())), "generado": gold.generado()}
+
+
+class Pregunta(BaseModel):
+    pregunta: str = Field(min_length=2, max_length=1000)
+    historial: list[dict] = Field(default_factory=list, max_length=20)
+
+
+@app.get("/api/torre")
+def torre():
+    """Torre de control: estado, ciclo de vida, periodos, recomendaciones, planes, personas, pedidos México, fuentes."""
+    from scm.reporte_torre import datos_torre
+    return datos_torre(gold.tablas(), gold.generado())
+
+
+@app.post("/api/asistente")
+def asistente(p: Pregunta, user: str = Depends(usuario)):
+    """Asistente IA (Claude con herramientas sobre el Gold); sin API key responde el asesor determinista."""
+    from scm import agente
+    g = dict(gold.tablas())
+    g["_generado"] = gold.generado()
+    return agente.responder(p.pregunta, p.historial, g)
+
+
+@app.get("/torre")
+def pagina_torre():
+    return FileResponse(WEB / "torre.html")
 
 
 @app.get("/monitor")

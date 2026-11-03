@@ -1,0 +1,11 @@
+{
+  "name": "sistema-clase-mundial-tooling",
+  "private": true,
+  "description": "Herramientas de desarrollo del repo (hooks de git con husky). La app Python vive en src/ y la Angular en web/.",
+  "scripts": {
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
+}

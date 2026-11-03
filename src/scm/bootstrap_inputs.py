@@ -77,7 +77,9 @@ def main():
     metas = [("2027-01-05", "LICITACION", "1A entrega", round(c["primera"]["total"]), "Diseño vista general · DISTRIBUCIÓN 1° ENTREGA"),
              ("2026-11-30", "NORMAL", "Clientes regulares nov", round(c["regulares"]["nov"]), "Diseño vista general · Unidades nov"),
              ("2026-12-31", "NORMAL", "Clientes regulares dic", round(c["regulares"]["dic"]), "Diseño vista general · Unidades dic")]
-    fin_mes = lambda y, m: (dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)).isoformat()
+    def fin_mes(y, m):
+        return (dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)).isoformat()
+
     for anio in (2027, 2028):
         r = c[f"r{anio}"]
         for i, u in enumerate(r["total_mes"]):

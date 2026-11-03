@@ -28,3 +28,6 @@ Thumbs.db
 web/node_modules/
 web/dist/
 web/.angular/
+
+# herramientas (husky)
+node_modules/

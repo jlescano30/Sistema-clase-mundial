@@ -23,7 +23,9 @@ def main():
     g = GoldStore()
     t = g.tablas()
     datos = {"dias": registros(t.get("fact_monitor_dia", pd.DataFrame())), "personal": registros(t.get("agg_personal_proceso", pd.DataFrame())),
-             "pedidos": registros(t.get("fact_pedidos", pd.DataFrame())), "generado": g.generado()}
+             "pedidos": registros(t.get("fact_pedidos", pd.DataFrame())),
+             "control": registros(t.get("fact_control_proceso_dia", pd.DataFrame())),
+             "fuentes": registros(t.get("dim_fuentes_datos", pd.DataFrame())), "generado": g.generado()}
     html = (ROOT / "dashboard" / "monitor.html").read_text(encoding="utf-8")
     html = html.replace("/*__DATA__*/null", json.dumps(datos, ensure_ascii=False, allow_nan=False, default=str))
     out = ROOT / "data" / "gold" / "monitor_diario.html"

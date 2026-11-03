@@ -39,18 +39,21 @@ def productividad(real: pd.DataFrame, hc: pd.DataFrame, desde="2026-10-01", hast
     r = real.copy()
     r["fecha"] = pd.to_datetime(r.fecha)
     r = r[(r.fecha >= desde) & (r.fecha <= hasta) & (r.fecha.dt.dayofweek < 6)]
-    dias = r.fecha.dt.date.nunique() or 1
-    salida = r.groupby("operacion").cantidad.sum() / dias
     h = hc.copy()
     h["fecha"] = pd.to_datetime(h.fecha)
     ref = h[(h.fecha >= desde) & (h.fecha <= hasta)]
     ref = ref if len(ref) else h[h.fecha == h.fecha.min()]
-    op = ref[ref.rol == "OPERADOR"].groupby("proceso_scm").asignados.sum()
+    if ref.fecha.nunique() > 1:  # asistencia diaria (Hub): producción y personas sobre los mismos días
+        r = r[r.fecha.isin(set(ref.fecha))]
+    dias = r.fecha.dt.date.nunique() or 1
+    salida = r.groupby("operacion").cantidad.sum() / dias
+    # promedio diario de asignados (con el Hub hay asistencia de todos los días, no una sola foto)
+    op = ref[ref.rol == "OPERADOR"].groupby(["fecha", "proceso_scm"]).asignados.sum().groupby("proceso_scm").mean().round()
     out = []
     for p in mapping.PROCESOS:
         und, pers = float(salida.get(SALIDA[p], 0)), float(op.get(p, 0))
         out.append((p, SALIDA[p], round(und), int(pers), round(und / pers) if pers else None, dias,
-                    f"INGRESOS {SALIDA[p]} {desde}..{hasta} / asignados {ref.fecha.dt.date.min()}"))
+                    f"ERP {SALIDA[p]} {desde}..{hasta} / asignados promedio {ref.fecha.dt.date.nunique()} días"))
     return pd.DataFrame(out, columns=["proceso_scm", "operacion_erp", "salida_dia", "asignados_ref", "und_persona_dia", "dias", "fuente"])
 
 
@@ -126,9 +129,9 @@ def monitor_dia(meta: pd.DataFrame, real: pd.DataFrame, hc: pd.DataFrame, req_to
 def pedidos(lotes: pd.DataFrame) -> pd.DataFrame:
     if lotes is None or lotes.empty:
         return pd.DataFrame()
-    l = lotes.copy()
-    l["pedido"] = l.pedido.astype(str).str.strip()
-    g = l.groupby(["pedido", "cliente", "canal"], dropna=False).agg(
+    lt = lotes.copy()
+    lt["pedido"] = lt.pedido.astype(str).str.strip()
+    g = lt.groupby(["pedido", "cliente", "canal"], dropna=False).agg(
         ordenes=("orden_fabricacion", "nunique"), cant_pedida=("cant_pedida", "sum"), cant_ingresada=("cant_ingresada", "sum"),
         cant_pendiente=("cant_pendiente", "sum"), fecha_entrega=("fecha_entrega", "max"),
         condicion=("condicion", lambda s: ", ".join(sorted({str(x) for x in s if pd.notna(x)}))),
@@ -137,11 +140,69 @@ def pedidos(lotes: pd.DataFrame) -> pd.DataFrame:
     return g.sort_values(["licitacion_mexico", "cant_pendiente"], ascending=[False, False])
 
 
+# de dónde sale el producido de cada proceso cuando el supervisor no lo registró en el Control diario
+PRODUCIDO_SISTEMA = {"ENGASTE": ("ENGASTE", "Hub Engaste"), "ENROLLADO_ENSOBRADO": ("ACONDICIONADO", "PCP INGRESOS acondicionado"),
+                     "ENCAJADO": ("PT", "PT ingresado (PCP / Hub Pedidos)")}
+
+
+def control_proceso_dia(meta: pd.DataFrame, hc: pd.DataFrame, real: pd.DataFrame, captura: pd.DataFrame | None,
+                        desde="2026-11-02") -> pd.DataFrame:
+    """Matriz día x proceso: programados, asistieron, faltaron, meta, producido, eficiencia y brecha.
+    Manda lo que registró el supervisor (Control diario); si no hay, el sistema (Hub/PCP); si tampoco, queda vacío."""
+    d0 = _d(desde)
+    h = hc.copy()
+    h["fecha"] = pd.to_datetime(h.fecha).dt.date
+    h = h[(h.rol == "OPERADOR") & (h.fecha >= d0)].groupby(["fecha", "proceso_scm"])[["asignados", "presentes"]].sum(min_count=1)
+    r = real.copy()
+    r["fecha"] = pd.to_datetime(r.fecha).dt.date
+    r = r[r.fecha >= d0].groupby(["fecha", "operacion"]).cantidad.sum()
+    c = pd.DataFrame()
+    if captura is not None and len(captura):
+        c = captura.copy()
+        c["fecha"] = pd.to_datetime(c.fecha).dt.date
+        c = c.groupby(["fecha", "proceso"])[[k for k in ("programados", "personas", "unidades_buenas", "unidades_merma", "minutos_paro") if k in c]].sum(min_count=1)
+    metas = meta.set_index("fecha").meta_dia.to_dict()
+    fechas = sorted({f for f, _ in h.index} | {f for f, _ in r.index} | ({f for f, _ in c.index} if len(c) else set()))
+    def val(df, k, col):
+        return df[col].get(k) if len(df) and col in df and k in df.index else None
+
+    def nn(v):
+        return None if v is None or (isinstance(v, float) and math.isnan(v)) else v
+
+    out = []
+    for f in fechas:
+        for p in mapping.PROCESOS:
+            prog, asis = nn(val(c, (f, p), "programados")), nn(val(c, (f, p), "personas"))
+            fp = "Control diario" if prog is not None or asis is not None else "Hub AsistenciaOperaciones"
+            prog = prog if prog is not None else nn(val(h, (f, p), "asignados"))
+            asis = asis if asis is not None else nn(val(h, (f, p), "presentes"))
+            prod, fprod = nn(val(c, (f, p), "unidades_buenas")), "Control diario"
+            if prod is None and p in PRODUCIDO_SISTEMA:
+                op, fprod = PRODUCIDO_SISTEMA[p]
+                prod = nn(r.get((f, op)))
+            if prod is None:
+                fprod = "sin registro"
+            m = metas.get(f) or None
+            out.append({"fecha": f, "proceso_scm": p, "concepto": mapping.ETIQUETAS[p].replace("Personas en ", ""),
+                        "programados": prog, "asistieron": asis,
+                        "faltaron": (prog - asis) if prog is not None and asis is not None else None,
+                        "pct_asistencia": (asis / prog) if prog and asis is not None else None,
+                        "meta": round(m) if m else None, "producido": prod,
+                        "eficiencia": (prod / m) if prod is not None and m else None,
+                        "brecha": (m - prod) if prod is not None and m else None,
+                        "und_persona": (prod / asis) if prod is not None and asis else None,
+                        "merma": nn(val(c, (f, p), "unidades_merma")), "minutos_paro": nn(val(c, (f, p), "minutos_paro")),
+                        "fuente_personas": fp, "fuente_produccion": fprod})
+    return pd.DataFrame(out)
+
+
 def construir(t: dict, captura: pd.DataFrame | None = None) -> dict[str, pd.DataFrame]:
     hc = t.get("headcount_dia", pd.DataFrame())
     real = t.get("real_operacion_dia", pd.DataFrame())
     if hc.empty or real.empty:
         return {}
+    if captura is None:
+        captura = t.get("captura_planta")
     meta = meta_diaria(t.get("cfg_monitor_meta"))
     prod = productividad(real, hc)
     meta_hoy = float(meta[meta.laborable].meta_dia.iloc[0])
@@ -149,4 +210,6 @@ def construir(t: dict, captura: pd.DataFrame | None = None) -> dict[str, pd.Data
     req_total = int(pers.requeridos.dropna().sum())
     return {"agg_personal_proceso": pers, "dim_productividad_proceso": prod,
             "fact_monitor_dia": monitor_dia(meta, real, hc, req_total, t.get("produccion_real"), captura),
-            "fact_pedidos": pedidos(t.get("lotes_pcp"))}
+            "fact_control_proceso_dia": control_proceso_dia(meta, hc, real, captura),
+            "fact_pedidos": pedidos(t.get("lotes_pcp")),
+            **({"dim_fuentes_datos": t["fuentes_datos"]} if "fuentes_datos" in t else {})}

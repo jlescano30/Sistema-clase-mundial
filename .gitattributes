@@ -1,0 +1,4 @@
+# Scripts de shell y hooks siempre con LF (con CRLF fallan en WSL/Linux y en el contenedor)
+.husky/* text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf

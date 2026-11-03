@@ -33,8 +33,8 @@ def contexto_operativo(inputs: Path) -> dict:
         return out
     t = pd.read_excel(inputs, sheet_name=None)
     if "lotes_pcp" in t:
-        l = t["lotes_pcp"]
-        e, n = pd.to_datetime(l.fecha_engaste, errors="coerce"), pd.to_datetime(l.fecha_encajado, errors="coerce")
+        lt = t["lotes_pcp"]
+        e, n = pd.to_datetime(lt.fecha_engaste, errors="coerce"), pd.to_datetime(lt.fecha_encajado, errors="coerce")
         d = (n - e).dt.days
         d = d[(d >= 0) & (d < 60) & (e >= "2026-06-01")]
         if len(d):
