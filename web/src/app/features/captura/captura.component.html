@@ -1,0 +1,32 @@
+<section class="panel captura">
+  <h2>Registrar producción del turno</h2>
+  @if (mensaje(); as m) { <div class="msg" [class.ok]="m.ok" [class.bad]="!m.ok">{{ m.texto }}</div> }
+  <form [formGroup]="form" (ngSubmit)="guardar()">
+    <div class="row">
+      <label>Fecha<input type="date" formControlName="fecha" (change)="cargar()"></label>
+      <label>Turno<select formControlName="turno">@for (t of catalogos()?.turnos ?? []; track t.id) { <option [value]="t.id">{{ t.nombre }}</option> }</select></label>
+    </div>
+    <label>Proceso<select formControlName="proceso">@for (p of catalogos()?.procesos ?? []; track p.id) { <option [value]="p.id">{{ p.nombre }}</option> }</select></label>
+    <div class="row">
+      <label>Unidades buenas<input type="number" inputmode="numeric" formControlName="unidades_buenas"></label>
+      <label>Merma<input type="number" inputmode="numeric" formControlName="unidades_merma"></label>
+    </div>
+    <label>Causa de merma<select formControlName="causa_merma"><option value="">—</option>@for (c of catalogos()?.causas_merma ?? []; track c) { <option [value]="c">{{ c }}</option> }</select></label>
+    <div class="row">
+      <label>Personas trabajando<input type="number" inputmode="numeric" formControlName="personas"></label>
+      <label>Máquina / mesa<input formControlName="maquina" placeholder="PREE-12"></label>
+    </div>
+    <div class="row">
+      <label>Minutos de paro<input type="number" inputmode="numeric" formControlName="minutos_paro"></label>
+      <label>Causa de paro<select formControlName="causa_paro"><option value="">—</option>@for (c of catalogos()?.causas_paro ?? []; track c) { <option [value]="c">{{ c }}</option> }</select></label>
+    </div>
+    <label>Orden de fabricación (opcional)<input formControlName="orden_fabricacion" inputmode="numeric"></label>
+    <label>Comentario<textarea rows="2" formControlName="comentario"></textarea></label>
+    <button class="go" type="submit" [disabled]="form.invalid || enviando()">{{ enviando() ? 'Guardando…' : 'Guardar registro' }}</button>
+  </form>
+  <h2 class="mt">Registros del día</h2>
+  @for (r of registros(); track r.ts_registro) {
+    <div class="item"><b>{{ r.proceso }} · {{ r.turno }}</b> — {{ r.unidades_buenas | number:'1.0-0' }} buenas, {{ r.unidades_merma | number:'1.0-0' }} merma
+      <br><span>{{ r.personas ?? '?' }} personas · paro {{ r.minutos_paro }} min {{ r.causa_paro ?? '' }} · {{ r.usuario }}</span></div>
+  } @empty { <div class="item"><span>Sin registros.</span></div> }
+</section>

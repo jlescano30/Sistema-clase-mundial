@@ -1,0 +1,27 @@
+# Servidor ETL 172.168.20.34 (ya corre Docker para medallion_pipeline).
+# Secretos en .env (no se versiona). Publicado a celulares vía Microsoft Entra Application Proxy (ver docs/05).
+services:
+  api:
+    build: .
+    image: scm:latest
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    env_file: .env
+    environment:
+      SCM_GOLD_SOURCE: ${SCM_GOLD_SOURCE:-excel}     # excel (sprint 0-1) | sql (gold_scm en 60.28)
+      SCM_PRD_URL: ${SCM_PRD_URL:-sqlite:////app/data/prd_scm.db}
+    volumes:
+      - ./data:/app/data                              # Gold en Excel y SQLite de desarrollo
+
+  job:                                                # recalcula el Gold: 06:30 y cada hora de 07 a 22
+    image: scm:latest
+    restart: unless-stopped
+    env_file: .env
+    volumes: ["./data:/app/data"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          python -m scm.ingest --fuente sql && python -m scm.run || echo "job falló $(date)";
+          sleep 3600;
+        done

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2545">
+<title>Monitor Diario</title>
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--ink:#132030;--muted:#5d6d7e;--line:#dde3ea;--chip:#edf2f7;--accent:#0b5cad;--accent2:#00857c;--ok:#16794a;--warn:#a86400;--bad:#c22d45;--hero:#0b2545}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1219;--panel:#141c26;--ink:#e5ecf3;--muted:#91a2b4;--line:#243140;--chip:#1b2633;--accent:#4d9fff;--accent2:#2fc4b2;--ok:#3cbf7c;--warn:#e3a33b;--bad:#ff6b80;--hero:#08182c}}
+:root[data-theme="dark"]{--bg:#0c1219;--panel:#141c26;--ink:#e5ecf3;--muted:#91a2b4;--line:#243140;--chip:#1b2633;--accent:#4d9fff;--accent2:#2fc4b2;--ok:#3cbf7c;--warn:#e3a33b;--bad:#ff6b80;--hero:#08182c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{background:var(--hero);color:#fff;padding:16px}
+.wrap{max-width:1360px;margin:0 auto}
+.top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+h1{margin:0;font-size:19px}header small{opacity:.75}
+nav a,nav button{color:#fff;font:inherit;font-size:13px;margin-left:12px;opacity:.9;background:none;border:0;cursor:pointer;text-decoration:underline}
+main{padding:16px;display:grid;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi .v{font-size:25px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}.kpi .s{font-size:12px;color:var(--muted)}
+.v.bad{color:var(--bad)}.v.ok{color:var(--ok)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.panel h2{font-size:15px;margin:0 0 2px}.panel .sub{color:var(--muted);font-size:12.5px;margin:0 0 10px}
+.tw{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--chip);color:var(--muted);font-size:12px;font-weight:600;z-index:1}
+th:first-child,td:first-child{position:sticky;left:0;background:var(--panel);text-align:left;z-index:2}
+th:first-child{z-index:3;background:var(--chip)}
+td.l,th.l{text-align:left}
+tr.mes td{background:var(--chip);font-weight:650}tr.mes td:first-child{background:var(--chip)}
+tr.off td{color:var(--muted)}tr.hoy td{box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+.pill{display:inline-block;min-width:54px;padding:2px 8px;border-radius:10px;font-weight:650;font-size:12px;text-align:center}
+.pill.ok{background:var(--ok);color:#fff}.pill.warn{background:var(--warn);color:#fff}.pill.bad{background:var(--bad);color:#fff}.pill.na{background:var(--chip);color:var(--muted)}
+.bar{height:8px;background:var(--chip);border-radius:4px;min-width:90px;overflow:hidden}.bar i{display:block;height:100%}
+.neg{color:var(--bad);font-weight:600}.pos{color:var(--ok);font-weight:600}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.filters input,.filters select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.note{font-size:12.5px;color:var(--muted);background:var(--chip);border-radius:8px;padding:9px 12px;margin-top:10px}
+.empty{color:var(--muted);text-align:center;padding:22px}
+@media (max-width:640px){.kpi .v{font-size:21px}main{padding:10px}h1{font-size:16px}}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+  <div><h1>Sistema de Producción Clase Mundial · Monitor diario</h1><small id="gen">Licitación México + clientes regulares · meta al 5 de enero</small></div>
+  <nav><a href="/">Escenarios</a><a href="/captura">Registrar turno</a><button id="theme">◐</button></nav>
+</div></header>
+<main class="wrap">
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel">
+    <h2>Personas por proceso: hoy vs. lo que pide la meta</h2>
+    <p class="sub" id="psub"></p>
+    <div class="tw" style="max-height:none"><table id="tper"></table></div>
+    <div class="note" id="pnote"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Matriz diaria de seguimiento</h2>
+    <p class="sub">Meta = licitación + clientes regulares del mes repartidos en sus días laborables. La producción real es el producto terminado del ERP o lo que planta registra en la app. La brecha se acumula día a día.</p>
+    <div class="tw"><table id="tdia"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Pedidos en producción</h2>
+    <p class="sub" id="pedsub"></p>
+    <div class="filters">
+      <input id="q" placeholder="Buscar pedido o cliente">
+      <select id="fcanal"><option value="">Todos los canales</option></select>
+      <select id="fmx"><option value="">Todos los clientes</option><option value="1">Solo licitación México (Impoexpo)</option></select>
+    </div>
+    <div class="tw"><table id="tped"></table></div>
+  </section>
+</main>
+<script id="data" type="application/json">/*__DATA__*/null</script>
+<script>
+const fmt=n=>(n==null||n===""||isNaN(n))?"—":Math.round(n).toLocaleString("es-PE");
+const pct=n=>(n==null||n===""||isNaN(n))?"—":(n*100).toFixed(0)+"%";
+const $=s=>document.querySelector(s);
+const DOW=["dom","lun","mar","mié","jue","vie","sáb"];
+const MES={"2026-11":"Noviembre 2026","2026-12":"Diciembre 2026","2027-01":"Enero 2027 (1–5)"};
+const hoyISO=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const pill=v=>v==null||isNaN(v)?'<span class="pill na">—</span>':`<span class="pill ${v>=1?"ok":v>=.85?"warn":"bad"}">${pct(v)}</span>`;
+let M=null;
+
+async function cargar(){
+  const emb=JSON.parse(document.getElementById("data").textContent);
+  if(emb){M=emb}else{
+    try{M=await fetch("/api/monitor").then(r=>{if(!r.ok)throw 0;return r.json()})}
+    catch(e){document.querySelector("main").innerHTML='<div class="panel empty">No se pudo leer /api/monitor. Abre esta página desde la app (uvicorn scm.api:app) o usa la versión generada con datos.</div>';return}}
+  $("#gen").textContent=`Licitación México + clientes regulares · datos generados ${M.generado||""}`;
+  render();
+}
+function render(){
+  const P=M.personal||[],D=(M.dias||[]).map(d=>({...d,fecha:String(d.fecha).slice(0,10)}));
+  const asg=P.reduce((s,p)=>s+(+p.asignados_hoy||0),0),pres=P.reduce((s,p)=>s+(+p.presentes_hoy||0),0);
+  const req=P.reduce((s,p)=>s+(+p.requeridos||0),0),falt=P.reduce((s,p)=>s+Math.max(0,+p.faltan||0),0);
+  const conReal=D.filter(d=>d.produccion_real!=null);const ult=conReal[conReal.length-1];
+  const hoy=D.find(d=>d.fecha>=hoyISO&&d.laborable)||D.find(d=>d.laborable);
+  const brecha=ult?ult.brecha_acumulada:null;
+  $("#kpis").innerHTML=[
+    ["Operadores hoy",fmt(asg),`${fmt(pres)} presentes (${pct(pres/asg)}) · ${P[0]?.fecha_hoy?.slice?.(0,10)||""}`,""],
+    ["Requeridos para la meta",fmt(req),"suma de los 7 procesos",""],
+    ["Faltan",fmt(falt),"personas a contratar o reasignar","bad"],
+    ["Meta del día",fmt(hoy?.meta_dia),hoy?`${hoy.fecha} · eficiencia plan ${pct(hoy.eficiencia_plan)}`:"",""],
+    ["Último real",fmt(ult?.produccion_real),ult?`${ult.fecha} · ${pct(ult.cumplimiento)} de la meta`:"sin datos de noviembre aún",ult&&ult.cumplimiento<1?"bad":"ok"],
+    ["Brecha acumulada",fmt(brecha),"meta − real desde el 3/11",brecha>0?"bad":"ok"],
+  ].map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="v ${k[3]}">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("");
+
+  // personas por proceso
+  $("#psub").textContent=`Meta de referencia: ${fmt(P[0]?.meta_dia)} productos terminados por día. Requeridos = meta ÷ productividad real por persona asignada (octubre, ERP).`;
+  $("#tper").innerHTML=`<tr><th class="l">Proceso</th><th>Asignados hoy</th><th>Presentes</th><th>Asistencia</th><th>Und/persona·día</th><th>Capacidad hoy</th><th>Requeridos</th><th>Faltan</th><th class="l">Cobertura de la meta</th></tr>`+
+    P.map(p=>{const c=p.cobertura;return`<tr><td>${String(p.concepto).replace("Personas en ","")}</td><td><b>${fmt(p.asignados_hoy)}</b></td><td>${fmt(p.presentes_hoy)}</td><td>${pct(p.pct_asistencia)}</td><td>${fmt(p.und_persona_dia)}</td><td>${fmt(p.capacidad_hoy)}</td><td>${fmt(p.requeridos)}</td>
+      <td class="${(+p.faltan>0)?"neg":"pos"}">${p.faltan==null?"—":(+p.faltan>0?"+"+fmt(p.faltan):"0")}</td>
+      <td class="l">${c==null?'<span class="pill na">sin dato</span>':`<div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${Math.min(100,c*100)}%;background:${c>=1?"var(--ok)":c>=.7?"var(--warn)":"var(--bad)"}"></i></div>${pct(c)}</div>`}</td></tr>`}).join("")+
+    `<tr class="mes"><td>Total</td><td>${fmt(asg)}</td><td>${fmt(pres)}</td><td>${pct(pres/asg)}</td><td></td><td></td><td>${fmt(req)}</td><td class="neg">+${fmt(falt)}</td><td></td></tr>`;
+  $("#pnote").innerHTML=`<b>Cómo leerlo:</b> todos los procesos deben pasar las mismas unidades por día (flujo en serie). El de menor cobertura es el cuello de botella. `+
+    `<b>Sellado SQG</b> no tiene personas ni centro de costo en SatelliteCore: hay que definir quién lo hace. `+
+    `La productividad de engaste es real (ERP); la teórica con velocidades estándar es ~2,286 por persona presente, así que también hay margen de mejora en eficiencia.`;
+
+  // matriz diaria
+  let mes="";
+  $("#tdia").innerHTML=`<tr><th class="l">Fecha</th><th>Meta</th><th>Licitación</th><th>Regulares</th><th>Efic. plan</th><th>Personas req.</th><th>Personas</th><th>Asistieron</th><th>Producción real</th><th>Efic. real</th><th>Cumplimiento</th><th>Brecha</th><th>Brecha acum.</th><th>Meta acum.</th></tr>`+
+    D.map(d=>{let h="";const m=d.fecha.slice(0,7);if(m!==mes){mes=m;h=`<tr class="mes"><td>${MES[m]||m}</td><td colspan="13"></td></tr>`}
+      const dt=new Date(d.fecha+"T00:00");
+      return h+`<tr class="${d.laborable?"":"off"} ${d.fecha===hoyISO?"hoy":""}"><td>${d.fecha.slice(5)} ${DOW[dt.getDay()]}</td><td><b>${d.laborable?fmt(d.meta_dia):"no laborable"}</b></td><td>${fmt(d.meta_licitacion)}</td><td>${fmt(d.meta_regulares)}</td><td>${pct(d.eficiencia_plan)}</td>
+      <td>${fmt(d.personas_requeridas)}</td><td>${fmt(d.personas)}</td><td>${fmt(d.asistieron)}</td><td>${fmt(d.produccion_real)}</td><td>${pct(d.eficiencia_real)}</td><td>${d.laborable?pill(d.cumplimiento):""}</td>
+      <td class="${d.brecha>0?"neg":d.brecha<0?"pos":""}">${fmt(d.brecha)}</td><td class="${d.brecha_acumulada>0?"neg":""}">${fmt(d.brecha_acumulada)}</td><td>${fmt(d.meta_acumulada)}</td></tr>`}).join("");
+
+  // pedidos
+  const canales=[...new Set((M.pedidos||[]).map(p=>p.canal).filter(Boolean))].sort();
+  const fc=$("#fcanal");if(fc.options.length===1)fc.insertAdjacentHTML("beforeend",canales.map(c=>`<option>${c}</option>`).join(""));
+  pedidos();
+}
+function pedidos(){
+  const q=$("#q").value.toLowerCase(),c=$("#fcanal").value,mx=$("#fmx").value;
+  const L=(M.pedidos||[]).filter(p=>(!q||(String(p.pedido)+p.cliente).toLowerCase().includes(q))&&(!c||p.canal===c)&&(!mx||p.licitacion_mexico));
+  const tot=k=>L.reduce((s,p)=>s+(+p[k]||0),0);
+  $("#pedsub").textContent=`${L.length} pedidos · pedido ${fmt(tot("cant_pedida"))} · ingresado ${fmt(tot("cant_ingresada"))} · pendiente ${fmt(tot("cant_pendiente"))} (fuente: UNIFICADO PCP, hoja BD).`;
+  $("#tped").innerHTML=`<tr><th class="l">Pedido</th><th class="l">Cliente</th><th class="l">Canal</th><th>OF</th><th>Pedida</th><th>Ingresada</th><th>Pendiente</th><th>Avance</th><th class="l">Condición</th><th class="l">Entrega</th></tr>`+
+    L.slice(0,400).map(p=>`<tr><td>${p.pedido}${p.licitacion_mexico?' <span class="pill warn">MX</span>':""}</td><td class="l">${p.cliente||""}</td><td class="l">${p.canal||""}</td><td>${fmt(p.ordenes)}</td><td>${fmt(p.cant_pedida)}</td><td>${fmt(p.cant_ingresada)}</td><td><b>${fmt(p.cant_pendiente)}</b></td><td>${pill(p.pct_avance)}</td><td class="l">${p.condicion||""}</td><td class="l">${p.fecha_entrega?String(p.fecha_entrega).slice(0,10):"—"}</td></tr>`).join("")+
+    (L.length>400?`<tr><td colspan="10" class="empty">Mostrando 400 de ${L.length}: usa el buscador.</td></tr>`:"");
+}
+["#q","#fcanal","#fmx"].forEach(s=>$(s).addEventListener("input",()=>M&&pedidos()));
+$("#theme").onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark"};
+cargar();
+</script>
+</body>
+</html>

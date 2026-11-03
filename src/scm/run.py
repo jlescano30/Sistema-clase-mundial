@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import engine, mapping
+from scm import engine, mapping, monitor
 from scm.excel import read_tables, write_tables
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -164,7 +164,7 @@ def main():
         "fact_sim_escenario_dia": ev["fact_sim_escenario_dia"], "fact_sim_persona_dia": persona_dia,
         "dim_persona": dim_persona,
         "fact_demanda": demanda, "fact_real_persona_dia": real_pd, "fact_real_dia": real_dia,
-        "dim_tasa_engaste": inp.tasas, "dim_proceso_scm": mapping.tabla_reglas(), "agg_sensibilidad_maquinas": sens, **seg,
+        "dim_tasa_engaste": inp.tasas, "dim_proceso_scm": mapping.tabla_reglas(), "agg_sensibilidad_maquinas": sens, **seg, **monitor.construir(t),
     })
     print(f"OK {out}")
     print(res[["escenario_id", "nombre", "nuevos_a_contratar", "producido_al_hito1", "cumple", "fecha_fin_8_8M",

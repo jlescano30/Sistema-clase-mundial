@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 GOLD_TABLAS = ["meta", "agg_escenarios", "recomendaciones", "fact_sim_escenario_dia", "fact_sim_persona_dia", "dim_persona",
                "fact_demanda", "fact_real_persona_dia", "fact_real_dia", "dim_tasa_engaste", "dim_proceso_scm",
                "fact_headcount_proceso_turno", "fact_plan_engaste_dia", "fact_real_operacion_dia",
-               "agg_cumplimiento_engaste_dia", "fact_lotes_mexico"]
+               "agg_cumplimiento_engaste_dia", "fact_lotes_mexico", "agg_sensibilidad_maquinas",
+               "agg_personal_proceso", "dim_productividad_proceso", "fact_monitor_dia", "fact_pedidos"]
 
 
 def _json(v):

@@ -1,0 +1,107 @@
+@if (error()) {
+  <div class="panel empty">No se pudo leer <code>/api/monitor</code>. Verifica que la API esté corriendo.</div>
+} @else if (!data()) {
+  <div class="panel empty">Cargando…</div>
+} @else {
+  <section class="kpis">
+    <div class="kpi"><div class="l">Operadores hoy</div><div class="v">{{ totales().asignados | number:'1.0-0' }}</div>
+      <div class="s">{{ totales().presentes | number:'1.0-0' }} presentes · {{ fechaHoy() }}</div></div>
+    <div class="kpi"><div class="l">Requeridos para la meta</div><div class="v">{{ totales().requeridos | number:'1.0-0' }}</div><div class="s">7 procesos</div></div>
+    <div class="kpi"><div class="l">Faltan</div><div class="v bad">{{ totales().faltan | number:'1.0-0' }}</div><div class="s">contratar o reasignar</div></div>
+    <div class="kpi"><div class="l">Meta del día</div><div class="v">{{ metaHoy()?.meta_dia | number:'1.0-0' }}</div>
+      <div class="s">{{ metaHoy()?.fecha }} · eficiencia plan {{ metaHoy()?.eficiencia_plan | percent }}</div></div>
+    <div class="kpi"><div class="l">Último real</div><div class="v">{{ ultimoReal()?.produccion_real ?? '—' }}</div>
+      <div class="s">{{ ultimoReal() ? ultimoReal()!.fecha : 'sin datos de noviembre aún' }}</div></div>
+    <div class="kpi"><div class="l">Brecha acumulada</div><div class="v" [class.bad]="(ultimoReal()?.brecha_acumulada ?? 0) > 0">
+      {{ ultimoReal()?.brecha_acumulada != null ? (ultimoReal()!.brecha_acumulada | number:'1.0-0') : '—' }}</div><div class="s">meta − real</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Personas por proceso: hoy vs. lo que pide la meta</h2>
+    <p class="sub">Requeridos = meta del día ÷ productividad real por persona asignada (ERP, octubre).</p>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Proceso</th><th>Asignados</th><th>Presentes</th><th>Asistencia</th><th>Und/persona·día</th><th>Capacidad</th><th>Requeridos</th><th>Faltan</th><th class="l">Cobertura</th></tr></thead>
+        <tbody>
+          @for (p of personal(); track p.proceso_scm) {
+            <tr>
+              <td>{{ p.concepto.replace('Personas en ', '') }}</td>
+              <td><b>{{ p.asignados_hoy }}</b></td>
+              <td>{{ p.presentes_hoy ?? '—' }}</td>
+              <td>{{ p.pct_asistencia != null ? (p.pct_asistencia | percent) : '—' }}</td>
+              <td>{{ p.und_persona_dia != null ? (p.und_persona_dia | number:'1.0-0') : '—' }}</td>
+              <td>{{ p.capacidad_hoy != null ? (p.capacidad_hoy | number:'1.0-0') : '—' }}</td>
+              <td>{{ p.requeridos ?? '—' }}</td>
+              <td [class.neg]="(p.faltan ?? 0) > 0">{{ p.faltan != null ? (p.faltan > 0 ? '+' + p.faltan : 0) : '—' }}</td>
+              <td class="l">
+                @if (p.cobertura != null) {
+                  <div class="barrow"><div class="bar"><i [style.width.%]="p.cobertura * 100 > 100 ? 100 : p.cobertura * 100" [class]="nivel(p.cobertura)"></i></div>{{ p.cobertura | percent }}</div>
+                } @else { <span class="pill na">sin dato</span> }
+              </td>
+            </tr>
+          }
+          <tr class="mes"><td>Total</td><td>{{ totales().asignados }}</td><td>{{ totales().presentes }}</td><td></td><td></td><td></td><td>{{ totales().requeridos }}</td><td class="neg">+{{ totales().faltan }}</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Matriz diaria de seguimiento</h2>
+    <p class="sub">Meta = licitación + regulares del mes repartidos en sus días laborables. Real = PT del ERP o lo registrado en la app.</p>
+    <div class="tw alto">
+      <table>
+        <thead><tr><th>Fecha</th><th>Meta</th><th>Licitación</th><th>Regulares</th><th>Efic. plan</th><th>Pers. req.</th><th>Personas</th><th>Asistieron</th><th>Real</th><th>Efic. real</th><th>Cumpl.</th><th>Brecha</th><th>Brecha acum.</th></tr></thead>
+        <tbody>
+          @for (g of meses(); track g.mes) {
+            <tr class="mes"><td>{{ g.nombre }}</td><td colspan="12"></td></tr>
+            @for (d of g.dias; track d.fecha) {
+              <tr [class.off]="!d.laborable" [class.hoy]="d.fecha === hoy">
+                <td>{{ d.fecha.slice(5) }} {{ d.dow }}</td>
+                <td><b>{{ d.laborable ? (d.meta_dia | number:'1.0-0') : 'no laborable' }}</b></td>
+                <td>{{ d.meta_licitacion | number:'1.0-0' }}</td>
+                <td>{{ d.meta_regulares | number:'1.0-0' }}</td>
+                <td>{{ d.eficiencia_plan | percent }}</td>
+                <td>{{ d.personas_requeridas ?? '—' }}</td>
+                <td>{{ d.personas ?? '—' }}</td>
+                <td>{{ d.asistieron ?? '—' }}</td>
+                <td>{{ d.produccion_real != null ? (d.produccion_real | number:'1.0-0') : '—' }}</td>
+                <td>{{ d.eficiencia_real != null ? (d.eficiencia_real | percent) : '—' }}</td>
+                <td><span class="pill" [class]="nivel(d.cumplimiento)">{{ d.cumplimiento != null ? (d.cumplimiento | percent) : '—' }}</span></td>
+                <td [class.neg]="(d.brecha ?? 0) > 0">{{ d.brecha != null ? (d.brecha | number:'1.0-0') : '—' }}</td>
+                <td [class.neg]="(d.brecha_acumulada ?? 0) > 0">{{ d.brecha_acumulada != null ? (d.brecha_acumulada | number:'1.0-0') : '—' }}</td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Pedidos en producción</h2>
+    <p class="sub">{{ pedidos().length }} pedidos · pendiente {{ pendientePedidos() | number:'1.0-0' }} unidades</p>
+    <div class="filters">
+      <input placeholder="Buscar pedido o cliente" (input)="filtro.set(valor($event))">
+      <select (change)="canal.set(valor($event))"><option value="">Todos los canales</option>
+        @for (c of canales(); track c) { <option [value]="c">{{ c }}</option> }</select>
+      <label><input type="checkbox" (change)="soloMexico.set($any($event.target).checked)"> Solo licitación México</label>
+    </div>
+    <div class="tw alto">
+      <table>
+        <thead><tr><th>Pedido</th><th class="l">Cliente</th><th class="l">Canal</th><th>Pedida</th><th>Ingresada</th><th>Pendiente</th><th>Avance</th><th class="l">Condición</th></tr></thead>
+        <tbody>
+          @for (p of pedidos().slice(0, 400); track p.pedido + p.cliente) {
+            <tr>
+              <td>{{ p.pedido }} @if (p.licitacion_mexico) { <span class="pill warn">MX</span> }</td>
+              <td class="l">{{ p.cliente }}</td><td class="l">{{ p.canal }}</td>
+              <td>{{ p.cant_pedida | number:'1.0-0' }}</td><td>{{ p.cant_ingresada | number:'1.0-0' }}</td><td><b>{{ p.cant_pendiente | number:'1.0-0' }}</b></td>
+              <td><span class="pill" [class]="nivel(p.pct_avance)">{{ p.pct_avance != null ? (p.pct_avance | percent) : '—' }}</span></td>
+              <td class="l">{{ p.condicion }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

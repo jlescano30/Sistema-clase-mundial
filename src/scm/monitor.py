@@ -1,0 +1,152 @@
+"""Monitoreo diario (la 'matriz' para Gerencia y planta).
+
+Tablas Gold que produce:
+  agg_personal_proceso   proceso x (asignados hoy, presentes, productividad real, requeridos, faltan)
+  fact_monitor_dia       día x (meta, eficiencia plan, personas, asistieron, producción real, cumplimiento, brecha)
+  fact_pedidos           pedido x (cliente, canal, pedida, ingresada, pendiente, condición, fecha de entrega)
+
+Productividad por proceso = producción real del ERP (hoja INGRESOS del PCP) por día laborable / personas asignadas
+en la misma época. Todos los procesos procesan las mismas unidades (flujo en serie), así que
+requeridos_p = meta_día / productividad_p. Es real (incluye ausentismo y pérdidas), no teórica.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import math
+
+import pandas as pd
+
+from scm import mapping
+
+# operación del ERP que mide la salida de cada proceso
+SALIDA = {"ENGASTE": "ENGASTE", "ENROLLADO_ENSOBRADO": "ACONDICIONADO", "ETIQUETADO": "ACONDICIONADO",
+          "SELLADO_SQG": "ACONDICIONADO", "ESTERILIZADO": "ACONDICIONADO", "SELLADO_SINT_ABS": "ACONDICIONADO",
+          "ENCAJADO": "PT"}
+
+META_DEFECTO = pd.DataFrame([  # editable en la hoja cfg_monitor_meta del Excel de inputs
+    ("2026-11", "2026-11-03", "2026-11-30", 2_254_109, 1_600_000, 0.65, ""),
+    ("2026-12", "2026-12-01", "2026-12-31", 2_795_096, 1_700_000, 0.68, "2026-12-25"),
+    ("2027-01", "2027-01-01", "2027-01-05", 450_822, 0, 0.68, "2027-01-01"),
+], columns=["mes", "desde", "hasta", "licitacion", "regulares", "eficiencia_plan", "no_laborables"])
+
+
+def _d(x) -> dt.date:
+    return pd.to_datetime(x).date()
+
+
+def productividad(real: pd.DataFrame, hc: pd.DataFrame, desde="2026-10-01", hasta="2026-10-31") -> pd.DataFrame:
+    """Unidades por persona asignada y día laborable (L-S), por proceso."""
+    r = real.copy()
+    r["fecha"] = pd.to_datetime(r.fecha)
+    r = r[(r.fecha >= desde) & (r.fecha <= hasta) & (r.fecha.dt.dayofweek < 6)]
+    dias = r.fecha.dt.date.nunique() or 1
+    salida = r.groupby("operacion").cantidad.sum() / dias
+    h = hc.copy()
+    h["fecha"] = pd.to_datetime(h.fecha)
+    ref = h[(h.fecha >= desde) & (h.fecha <= hasta)]
+    ref = ref if len(ref) else h[h.fecha == h.fecha.min()]
+    op = ref[ref.rol == "OPERADOR"].groupby("proceso_scm").asignados.sum()
+    out = []
+    for p in mapping.PROCESOS:
+        und, pers = float(salida.get(SALIDA[p], 0)), float(op.get(p, 0))
+        out.append((p, SALIDA[p], round(und), int(pers), round(und / pers) if pers else None, dias,
+                    f"INGRESOS {SALIDA[p]} {desde}..{hasta} / asignados {ref.fecha.dt.date.min()}"))
+    return pd.DataFrame(out, columns=["proceso_scm", "operacion_erp", "salida_dia", "asignados_ref", "und_persona_dia", "dias", "fuente"])
+
+
+def meta_diaria(cfg: pd.DataFrame | None = None) -> pd.DataFrame:
+    cfg = META_DEFECTO if cfg is None or cfg.empty else cfg
+    filas = []
+    for _, m in cfg.iterrows():
+        no_lab = {_d(x) for x in str(m.no_laborables or "").replace(";", ",").split(",") if x.strip()}
+        dias = [d.date() for d in pd.date_range(m.desde, m.hasta) if d.date() not in no_lab]
+        n = len(dias) or 1
+        for d in pd.date_range(m.desde, m.hasta):
+            lab = d.date() not in no_lab
+            filas.append((d.date(), str(m.mes), lab, m.licitacion / n if lab else 0.0, m.regulares / n if lab else 0.0, float(m.eficiencia_plan)))
+    df = pd.DataFrame(filas, columns=["fecha", "mes", "laborable", "meta_licitacion", "meta_regulares", "eficiencia_plan"])
+    df["meta_dia"] = df.meta_licitacion + df.meta_regulares
+    return df
+
+
+def personal_proceso(hc: pd.DataFrame, prod: pd.DataFrame, meta_dia: float) -> pd.DataFrame:
+    h = hc.copy()
+    h["fecha"] = pd.to_datetime(h.fecha).dt.date
+    hoy = h.fecha.max()
+    u = h[(h.fecha == hoy) & (h.rol == "OPERADOR")].groupby("proceso_scm")[["asignados", "presentes"]].sum(min_count=1)
+    out = []
+    for _, p in prod.iterrows():
+        ok = pd.notna(p.und_persona_dia) and p.und_persona_dia > 0
+        asg = int(u.asignados.get(p.proceso_scm, 0) or 0) if len(u) else 0
+        pres = u.presentes.get(p.proceso_scm) if len(u) else None
+        pres = None if pres is None or (isinstance(pres, float) and math.isnan(pres)) else int(pres)
+        req = math.ceil(meta_dia / p.und_persona_dia) if ok else None
+        out.append({"proceso_scm": p.proceso_scm, "concepto": mapping.ETIQUETAS[p.proceso_scm], "fecha_hoy": hoy,
+                    "asignados_hoy": asg, "presentes_hoy": pres, "pct_asistencia": (pres / asg) if (pres is not None and asg) else None,
+                    "und_persona_dia": p.und_persona_dia, "meta_dia": round(meta_dia),
+                    "capacidad_hoy": round(asg * p.und_persona_dia) if ok else None,
+                    "requeridos": req, "faltan": (req - asg) if req is not None else None,
+                    "cobertura": (asg * p.und_persona_dia / meta_dia) if ok else None,
+                    "nota": p.fuente if ok else "Sin personal asignado ni histórico: definir centro de costo"})
+    return pd.DataFrame(out)
+
+
+def monitor_dia(meta: pd.DataFrame, real: pd.DataFrame, hc: pd.DataFrame, req_total: int | None,
+                prod_real: pd.DataFrame | None = None, captura: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Matriz diaria. Producción real = PT del ERP; si planta registró ENCAJADO en la app ese día, se usa lo registrado."""
+    m = meta.copy()
+    r = real.copy()
+    r["fecha"] = pd.to_datetime(r.fecha).dt.date
+    pt = r[r.operacion == "PT"].groupby("fecha").cantidad.sum()
+    if captura is not None and len(captura):
+        c = captura[captura.proceso == "ENCAJADO"].copy()
+        c["fecha"] = pd.to_datetime(c.fecha).dt.date
+        pt = c.groupby("fecha").unidades_buenas.sum().combine_first(pt)
+    h = hc.copy()
+    h["fecha"] = pd.to_datetime(h.fecha).dt.date
+    op = h[h.rol == "OPERADOR"].groupby("fecha")[["asignados", "presentes"]].sum(min_count=1)
+    efic = {}
+    if prod_real is not None and len(prod_real) and "CantidadEsperada" in prod_real:
+        p = prod_real.copy()
+        p["fecha"] = pd.to_datetime(p.Fecha).dt.date
+        g = p.groupby("fecha")[["Cantidad", "CantidadEsperada"]].sum()
+        efic = (g.Cantidad / g.CantidadEsperada).to_dict()
+    m["personas_requeridas"] = req_total
+    m["personas"] = m.fecha.map(op.asignados.to_dict()) if len(op) else None
+    m["asistieron"] = m.fecha.map(op.presentes.to_dict()) if len(op) else None
+    m["produccion_real"] = m.fecha.map(pt.to_dict())
+    m["eficiencia_real"] = m.fecha.map(efic)
+    m["cumplimiento"] = (m.produccion_real / m.meta_dia).where(m.meta_dia > 0)
+    m["brecha"] = (m.meta_dia - m.produccion_real).where(m.produccion_real.notna())
+    m["brecha_acumulada"] = m.brecha.fillna(0).cumsum().where(m.produccion_real.notna())
+    m["meta_acumulada"] = m.meta_dia.cumsum()
+    return m
+
+
+def pedidos(lotes: pd.DataFrame) -> pd.DataFrame:
+    if lotes is None or lotes.empty:
+        return pd.DataFrame()
+    l = lotes.copy()
+    l["pedido"] = l.pedido.astype(str).str.strip()
+    g = l.groupby(["pedido", "cliente", "canal"], dropna=False).agg(
+        ordenes=("orden_fabricacion", "nunique"), cant_pedida=("cant_pedida", "sum"), cant_ingresada=("cant_ingresada", "sum"),
+        cant_pendiente=("cant_pendiente", "sum"), fecha_entrega=("fecha_entrega", "max"),
+        condicion=("condicion", lambda s: ", ".join(sorted({str(x) for x in s if pd.notna(x)}))),
+        licitacion_mexico=("licitacion_mexico", "max")).reset_index()
+    g["pct_avance"] = (g.cant_ingresada.fillna(0) / g.cant_pedida).where(g.cant_pedida > 0)
+    return g.sort_values(["licitacion_mexico", "cant_pendiente"], ascending=[False, False])
+
+
+def construir(t: dict, captura: pd.DataFrame | None = None) -> dict[str, pd.DataFrame]:
+    hc = t.get("headcount_dia", pd.DataFrame())
+    real = t.get("real_operacion_dia", pd.DataFrame())
+    if hc.empty or real.empty:
+        return {}
+    meta = meta_diaria(t.get("cfg_monitor_meta"))
+    prod = productividad(real, hc)
+    meta_hoy = float(meta[meta.laborable].meta_dia.iloc[0])
+    pers = personal_proceso(hc, prod, meta_hoy)
+    req_total = int(pers.requeridos.dropna().sum())
+    return {"agg_personal_proceso": pers, "dim_productividad_proceso": prod,
+            "fact_monitor_dia": monitor_dia(meta, real, hc, req_total, t.get("produccion_real"), captura),
+            "fact_pedidos": pedidos(t.get("lotes_pcp"))}

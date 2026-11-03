@@ -12,6 +12,7 @@ import datetime as dt
 import os
 from pathlib import Path
 
+import pandas as pd
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -109,6 +110,34 @@ def headcount(fecha: dt.date | None = Query(None)):
     return registros(hc[hc.fecha == f])
 
 
+@app.get("/api/monitor")
+def monitor_vivo():
+    """Matriz diaria del Gold + lo que planta registró hoy desde la app (ENCAJADO = producto terminado)."""
+    t = gold.tablas()
+    m = t.get("fact_monitor_dia")
+    if m is None or m.empty:
+        return {"dias": [], "personal": [], "pedidos": []}
+    m = m.copy()
+    m["fecha"] = pd.to_datetime(m.fecha).dt.date
+    cap = pd.DataFrame(captura().listar(registro_turno))
+    if len(cap):
+        cap = cap[cap.proceso == "ENCAJADO"]
+        cap["fecha"] = pd.to_datetime(cap.fecha).dt.date
+        reg = cap.groupby("fecha").unidades_buenas.sum()
+        m["produccion_registrada_app"] = m.fecha.map(reg)
+        m["produccion_real"] = m.produccion_registrada_app.combine_first(m.produccion_real)
+        m["cumplimiento"] = (m.produccion_real / m.meta_dia).where(m.meta_dia > 0)
+        m["brecha"] = (m.meta_dia - m.produccion_real).where(m.produccion_real.notna())
+        m["brecha_acumulada"] = m.brecha.fillna(0).cumsum().where(m.produccion_real.notna())
+    return {"dias": registros(m), "personal": registros(t.get("agg_personal_proceso", pd.DataFrame())),
+            "pedidos": registros(t.get("fact_pedidos", pd.DataFrame())), "generado": gold.generado()}
+
+
+@app.get("/monitor")
+def pagina_monitor():
+    return FileResponse(WEB / "monitor.html")
+
+
 @app.get("/api/catalogos")
 def catalogos():
     return {"procesos": [{"id": p, "nombre": mapping.ETIQUETAS[p].replace("Personas en ", "").capitalize()} for p in mapping.PROCESOS],
@@ -151,3 +180,11 @@ def pagina_captura():
 
 
 app.mount("/static", StaticFiles(directory=WEB), name="static")
+
+# App Angular compilada (web/dist/scm-web/browser), servida en /app con fallback de SPA
+ANGULAR = Path(os.environ.get("SCM_WEB_DIST", ROOT / "web" / "dist" / "scm-web" / "browser"))
+if ANGULAR.exists():
+    @app.get("/app/{ruta:path}")
+    def angular(ruta: str = ""):
+        f = ANGULAR / ruta
+        return FileResponse(f if ruta and f.is_file() else ANGULAR / "index.html")

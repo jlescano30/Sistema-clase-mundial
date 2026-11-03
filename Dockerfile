@@ -1,0 +1,31 @@
+# Imagen única: compila la app Angular y la sirve junto con la API FastAPI.
+# docker build -t scm:latest .   |   docker compose up -d
+
+# ---- 1) Angular
+FROM node:20-alpine AS web
+WORKDIR /web
+COPY web/package*.json ./
+RUN npm ci
+COPY web/ ./
+RUN npx ng build --configuration production --base-href /app/
+
+# ---- 2) API (Python) + ODBC para SQL Server
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ACCEPT_EULA=Y
+RUN apt-get update && apt-get install -y --no-install-recommends curl gnupg ca-certificates unixodbc \
+ && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/ms.gpg \
+ && echo "deb [signed-by=/usr/share/keyrings/ms.gpg] https://packages.microsoft.com/debian/12/prod bookworm main" > /etc/apt/sources.list.d/mssql.list \
+ && apt-get update && apt-get install -y --no-install-recommends msodbcsql18 \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY pyproject.toml ./
+RUN pip install --no-cache-dir "pandas>=2.1" "openpyxl>=3.1" "fastapi>=0.110" "uvicorn[standard]>=0.29" "sqlalchemy>=2" "pyodbc>=5" "msal>=1.28" "requests>=2.31"
+COPY src/ src/
+COPY dashboard/ dashboard/
+COPY --from=web /web/dist/scm-web/browser web/dist/scm-web/browser
+RUN useradd -m scm && mkdir -p data/gold data/input && chown -R scm /app
+USER scm
+ENV SCM_SQL_DRIVER="ODBC Driver 18 for SQL Server" PYTHONPATH=/app/src
+EXPOSE 8080
+HEALTHCHECK CMD curl -fs http://localhost:8080/api/health || exit 1
+CMD ["uvicorn", "scm.api:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "2"]

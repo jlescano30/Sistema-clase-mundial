@@ -9,6 +9,18 @@ Seguimiento y simulación del plan de fabricación de la **licitación México (
 
 > Para el comité: [docs/00_Resumen_Comite.md](docs/00_Resumen_Comite.md)
 
+
+## Novedades (rama feat/produccion)
+
+| Qué | Dónde |
+|---|---|
+| Monitor diario (matriz meta / personas / real / brecha, personas que faltan por proceso, pedidos) | `/app/monitor` (Angular) · `dashboard/monitor.html` |
+| Registro de turno desde el celular | `/app/captura` |
+| Plan para Gerencia (distribución de la licitación + PT diario al 5/1) | `python -m scm.reporte_gerencia` |
+| Mapeo Producción → Bronce → Silver → Gold | `docs/Mapeo_Datos_SCM.xlsx` |
+| Producción y despliegue (Docker + Entra ID) | [docs/05_Produccion_Despliegue.md](docs/05_Produccion_Despliegue.md) |
+| Manual del código | [docs/06_Manual_Codigo.md](docs/06_Manual_Codigo.md) |
+
 ## Estructura
 
 ```

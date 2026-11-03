@@ -20,3 +20,11 @@ __pycache__/
 .DS_Store
 Thumbs.db
 ~$*
+
+# mapeo de datos (sin datos personales)
+!docs/Mapeo_Datos_SCM.xlsx
+
+# angular
+web/node_modules/
+web/dist/
+web/.angular/
