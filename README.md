@@ -67,6 +67,8 @@ uvicorn scm.api:app --port 8080                     # http://localhost:8080/torr
 
 El asistente IA necesita `ANTHROPIC_API_KEY` en `.env` (`pip install -e ".[ia]"`). Sin la clave, responde el asesor con reglas.
 
+Servidor Ubuntu (Docker, api + job cada hora): `BRANCH=feat/produccion bash scripts/deploy_ubuntu.sh` · ver [docs/10_Despliegue_Ubuntu.md](docs/10_Despliegue_Ubuntu.md)
+
 Pruebas: `python -m pytest -q` · con uv: `uv sync --all-extras && uv run pytest`
 
 Hooks de git (husky): después de clonar, `npm install` una vez.

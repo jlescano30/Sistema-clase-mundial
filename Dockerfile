@@ -11,8 +11,8 @@ RUN npx ng build --configuration production --base-href /app/
 
 # ---- 2) API (Python) + ODBC para SQL Server
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ACCEPT_EULA=Y
-RUN apt-get update && apt-get install -y --no-install-recommends curl gnupg ca-certificates unixodbc \
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ACCEPT_EULA=Y TZ=America/Lima
+RUN apt-get update && apt-get install -y --no-install-recommends curl gnupg ca-certificates unixodbc tzdata \
  && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/ms.gpg \
  && echo "deb [signed-by=/usr/share/keyrings/ms.gpg] https://packages.microsoft.com/debian/12/prod bookworm main" > /etc/apt/sources.list.d/mssql.list \
  && apt-get update && apt-get install -y --no-install-recommends msodbcsql18 \
@@ -22,6 +22,7 @@ COPY pyproject.toml ./
 RUN pip install --no-cache-dir "pandas>=2.1" "openpyxl>=3.1" "fastapi>=0.110" "uvicorn[standard]>=0.29" "sqlalchemy>=2" "pyodbc>=5" "msal>=1.28" "requests>=2.31" "anthropic>=1.8"
 COPY src/ src/
 COPY dashboard/ dashboard/
+COPY scripts/ scripts/
 COPY --from=web /web/dist/scm-web/browser web/dist/scm-web/browser
 RUN useradd -m scm && mkdir -p data/gold data/input && chown -R scm /app
 USER scm
