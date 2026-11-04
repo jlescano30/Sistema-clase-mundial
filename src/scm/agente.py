@@ -31,7 +31,11 @@ Cómo respondes:
 - Luego 2 a 4 acciones concretas y cuantificadas (personas, horas extra, turno noche, domingos, máquinas, prioridad de OF).
 - Todas las cifras salen de las herramientas. Nunca calcules ni inventes números; si un dato no está, dilo y di quién debe
   proporcionarlo (p. ej. Producción debe llenar el Control diario; TI debe agregar la fecha a Acondicionado).
-- Si la pregunta es sobre un periodo (ayer, semana pasada, hoy), usa la herramienta de periodos.
+- Si la pregunta es sobre un periodo (ayer, semana pasada, hoy), usa la herramienta de periodos; para "¿por qué no cumplimos?",
+  porque_ayer; para noviembre/diciembre o licitación vs regulares, plan_mensual.
+- Para "¿qué hago para cumplir?", "¿cuántas personas necesito?", horas extra, sábados, domingos o feriados, usa simular_plan
+  (varias veces si hace falta comparar) y recomienda la combinación más barata que cumple: primero eficiencia y asistencia,
+  luego horas extra y sábados, luego domingos/feriados, y por último contratar. Di cuántas personas por proceso.
 - Español claro, sin jerga técnica, máximo ~150 palabras salvo que pidan detalle. Indica la fecha de los datos.
 - Advierte cuando un dato es preliminar (asistencia de hoy antes de las marcaciones, engaste digitado con retraso,
   producto terminado registrado por lote)."""
@@ -52,6 +56,23 @@ HERRAMIENTAS = [
     {"name": "planes_operativos", "description": "Qué pasa si trabajamos L-V, L-S o L-D, con o sin horas extra y con o sin contratar: "
      "producción semanal vs requerida. Incluye los escenarios del motor de simulación.",
      "input_schema": {"type": "object", "properties": {}}},
+    {"name": "porque_ayer", "description": "Ayer por etapa: real vs meta y vs plan PCP, asignados, presentes, faltaron, und por persona, "
+     "y la explicación de por qué no se cumplió. Úsala para '¿cumplimos ayer?' o '¿por qué no cumplimos?'.",
+     "input_schema": {"type": "object", "properties": {}}},
+    {"name": "plan_mensual", "description": "Noviembre, diciembre y enero (hasta el 05/01): meta de licitación + regulares, PT y engaste "
+     "real, avance, requerido por día y proyección al cierre al ritmo actual. También el resumen de pedidos licitación vs regulares.",
+     "input_schema": {"type": "object", "properties": {}}},
+    {"name": "simular_plan", "description": "Simula qué se produce al 05/01 con un calendario (L-V, L-S, L-D), trabajando o no feriados, "
+     "con horas extra diarias (0-4 h, solo turno día), contratando N personas (se asignan al cuello de botella) y con una mejora de "
+     "eficiencia (0.1 = +10%). Devuelve producción/día, días, total vs lo que falta, si cumple, cuántas personas faltan por proceso "
+     "para cumplir y si se necesitan más máquinas de engaste. Úsala para '¿qué pasa si...?', '¿cuántas personas necesito?', "
+     "'¿con horas extra llegamos?', '¿si trabajo sábados/feriados?', '¿con 2 o 3 turnos cumplimos?'.",
+     "input_schema": {"type": "object", "properties": {
+         "calendario": {"type": "string", "enum": ["L-V", "L-S", "L-D"]}, "feriados": {"type": "boolean"},
+         "horas_extra": {"type": "number", "minimum": 0, "maximum": 4}, "contratar": {"type": "integer", "minimum": 0, "maximum": 400},
+         "mejora_eficiencia": {"type": "number", "minimum": 0, "maximum": 0.5},
+         "turnos": {"type": "integer", "enum": [1, 2, 3], "description": "1: T1 07-17 (+HE 17-20); 2: T1 + T2 21-05; "
+                    "3: 3 x 8 h sin HE. Engaste tiene 45 máquinas: puestos = 45 x turnos."}}}},
     {"name": "recomendaciones", "description": "Recomendaciones priorizadas del asesor con su impacto en und/día.",
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "pedidos", "description": "Pedidos en producción con avance. Filtra por texto (cliente o número de pedido) o solo México.",
@@ -90,6 +111,26 @@ def ejecutar(nombre: str, args: dict, g: dict) -> object:
                 "escenarios_motor_velocidades_estandar": registros(esc[cols]) if len(esc) else []}
     if nombre == "recomendaciones":
         return registros(_tabla(g, "fact_recomendaciones"))
+    if nombre == "porque_ayer":
+        e = _tabla(g, "dim_estado_general")
+        return {"explicacion": e.porque_ayer.iloc[0] if len(e) and "porque_ayer" in e else None,
+                "por_etapa": registros(_tabla(g, "fact_ayer_etapa"))}
+    if nombre == "plan_mensual":
+        pr = registros(_tabla(g, "dim_pedidos_resumen"))
+        return {"meses": registros(_tabla(g, "agg_plan_mensual")), "pedidos": pr[0] if pr else None}
+    if nombre == "simular_plan":
+        from scm import asesor
+        e = _tabla(g, "dim_estado_general")
+        if e.empty:
+            return {"error": "sin estado general"}
+        e = e.iloc[0]
+        hoy = pd.to_datetime(e.fecha).date()
+        return asesor.simular(_tabla(g, "agg_personal_proceso"), _tabla(g, "fact_monitor_dia"), hoy, float(e.falta_producir),
+                              float(e.get("share_t1_cuello", 0.7) or 0.7), calendario=args.get("calendario", "L-S"),
+                              horas_extra=float(args.get("horas_extra", 0) or 0), feriados=bool(args.get("feriados", False)),
+                              contratar=int(args.get("contratar", 0) or 0),
+                              mejora_eficiencia=float(args.get("mejora_eficiencia", 0) or 0),
+                              turnos=int(args.get("turnos", 2) or 2))
     if nombre == "pedidos":
         p = _tabla(g, "fact_pedidos")
         if p.empty:

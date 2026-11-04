@@ -33,6 +33,16 @@ def avance_real(prod: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     g = g.rename(columns={"CodPersona": "cod_persona", "Persona": "persona", "Actividad": "actividad"})[cols]
     dia = g.groupby("fecha").agg(unidades=("unidades", "sum"), merma=("merma", "sum"), esperada=("esperada", "sum")).reset_index()
     dia["eficiencia"] = (dia.unidades / dia.esperada).round(3)
+    # máquinas de engaste en uso y engastadores por día y turno (T2 = inicio 19:00-05:59)
+    if "Maquina" in p:
+        p = p[p.Actividad.astype(str).str.upper().eq("ENGASTE")].copy()
+        hora = pd.to_datetime(p.get("HoraInicioProceso"), errors="coerce").dt.hour
+        p["turno"] = ((hora >= 19) | (hora < 6)).map({True: "T2", False: "T1"})
+        m = p.groupby("fecha").agg(maquinas=("Maquina", "nunique"), engastadores=("CodPersona", "nunique")).reset_index()
+        for t_ in ("T1", "T2"):
+            mt = p[p.turno == t_].groupby("fecha").Maquina.nunique().rename(f"maquinas_{t_.lower()}")
+            m = m.merge(mt, on="fecha", how="left")
+        dia = dia.merge(m, on="fecha", how="left")
     return g, dia.drop(columns="esperada")
 
 
@@ -174,6 +184,12 @@ def main():
         gold.update(ciclo.construir(t, hoy))
         if "plan_pcp_of" in t:
             gold["plan_pcp_of"] = t["plan_pcp_of"]
+        if "mix_licitacion" in t:
+            gold["dim_licitacion_mix"] = t["mix_licitacion"]
+        if "reales_validados" in t:
+            gold["dim_reales_validados"] = t["reales_validados"]
+        if "archivos_entrada" in t:
+            gold["dim_archivos_entrada"] = t["archivos_entrada"]
         gold.update(asesor.evaluar(gold, hoy))
     write_tables(out, gold)
     print(f"OK {out}")

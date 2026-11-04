@@ -6,6 +6,7 @@ Tablas Gold:
 
 Fuentes: real = INGRESOS del PCP + Hub (engaste, PT); plan = hoja PCP (plan_pcp_of); personas = Hub AsistenciaOperaciones;
 ESTERILIZADO solo tiene real si planta lo registra en el Control diario (no existe en ningún sistema).
+reales_validados (Reales_Validados.csv) corrige un día puntual con la cifra validada (Grafana/SatelliteCore) y manda sobre todo.
 """
 from __future__ import annotations
 
@@ -38,7 +39,15 @@ def meta_referencia(meta: pd.DataFrame, desde: dt.date, hasta: dt.date) -> pd.Se
 def ciclo_dia(t: dict, meta: pd.DataFrame, desde: dt.date, hasta: dt.date, captura: pd.DataFrame | None = None) -> pd.DataFrame:
     real = t.get("real_operacion_dia", pd.DataFrame(columns=["fecha", "operacion", "cantidad"])).copy()
     real["fecha"] = _fecha(real.fecha)
-    r = real.groupby(["fecha", "operacion"]).cantidad.sum()
+    r = real.groupby(["fecha", "operacion"]).cantidad.sum().to_dict()
+    fuente = {}
+    val = t.get("reales_validados")
+    if val is not None and len(val):
+        v = val.copy()
+        v["fecha"] = _fecha(v.fecha)
+        for x in v.itertuples():
+            r[(x.fecha, x.operacion)] = float(x.cantidad)
+            fuente[(x.fecha, x.operacion)] = str(getattr(x, "fuente", "") or "validado")
     of = t.get("plan_pcp_of")
     plan = pcp.plan_etapa_dia(of) if of is not None and len(of) else pd.DataFrame(columns=["fecha", "etapa", "cantidad", "horas_std"])
     plan["fecha"] = _fecha(plan.fecha)
@@ -65,7 +74,7 @@ def ciclo_dia(t: dict, meta: pd.DataFrame, desde: dt.date, hasta: dt.date, captu
             filas.append({"fecha": d, "etapa": e, "etiqueta": ETIQUETA[e], "meta": round(mref[d]) or None,
                           "plan_pcp": p.cantidad.get((d, e)) if len(p) else None,
                           "horas_std_plan": p.horas_std.get((d, e)) if (len(p) and e == "ENGASTE") else None,
-                          "real": real_v, "asignados": h.asignados.sum() if len(h) else None,
+                          "real": real_v, "fuente_real": fuente.get((d, op)) if op else None, "asignados": h.asignados.sum() if len(h) else None,
                           "presentes": h.presentes.sum(min_count=1) if len(h) else None})
     df = pd.DataFrame(filas)
     df["cumplimiento_meta"] = (df.real / df.meta).where(df.meta > 0)

@@ -241,12 +241,52 @@ def evaluar(g: dict, hoy: dt.date | None = None) -> dict[str, pd.DataFrame]:
         "fecha_ayer": ayer.desde.iloc[0] if len(ayer) else None,
         "escenario_motor": (esc[esc.recomendado.astype(bool)].nombre.iloc[0] if len(esc) and esc.recomendado.astype(bool).any() else None),
     }])
+    estado["share_t1_cuello"] = share_t1
+    estado["falta_producir"] = round(max(0.0, meta_total - real_acum))
+
+    # --- MVP Gerencia: por qué no se cumplió ayer, meses, pedidos, simulaciones, eficiencia ---------------------------
+    t_ayer, txt_ayer = porque_ayer(cd, pers, estado.fecha_ayer.iloc[0])
+    pm = plan_mensual(md, cd, hoy, base)
+    ped = g.get("fact_pedidos", pd.DataFrame())
+    lic = ped[ped.licitacion_mexico.astype(bool)] if len(ped) else ped
+    reg = ped[~ped.licitacion_mexico.astype(bool)] if len(ped) else ped
+    pedidos = {"meta_licitacion": round(float(md.meta_licitacion.sum())), "meta_regulares": round(float(md.meta_regulares.sum())),
+               "pedidos_licitacion": int(len(lic)), "pedida_licitacion": float(lic.cant_pedida.sum()) if len(lic) else 0.0,
+               "pendiente_licitacion": float(lic.cant_pendiente.sum()) if len(lic) else 0.0,
+               "pedidos_regulares": int(len(reg)), "pedida_regulares": float(reg.cant_pedida.sum()) if len(reg) else 0.0,
+               "pendiente_regulares": float(reg.cant_pendiente.sum()) if len(reg) else 0.0}
+    sims = {}
+    if ok.any():
+        falta = float(estado.falta_producir.iloc[0])
+
+        def sim(**kw):
+            return simular(pers, md, hoy, falta, share_t1, **kw)
+        sims = {"lv": sim(calendario="L-V"), "base": sim(calendario="L-S"), "ld": sim(calendario="L-D", feriados=True),
+                "he": sim(calendario="L-S", horas_extra=HORAS_EXTRA),
+                "max": sim(calendario="L-D", feriados=True, horas_extra=HORAS_EXTRA)}
+        sims["minimo"] = sims["he"]
+        sims["t1"] = sim(calendario="L-S", horas_extra=HORAS_EXTRA, turnos=1)
+        sims["t3"] = sim(calendario="L-D", feriados=True, turnos=3)
+    ef = eficiencia_engaste(g, hoy)
+    if ef and ef["ganancia_und_dia"] > 0:
+        rec.append({"orden": len(rec) + 1, "nivel": "MEDIA", "tema": "eficiencia",
+                    "titulo": f"Subir la eficiencia de engaste: {ef['bajo_70']} de {ef['personas']} engastadores bajo 70%",
+                    "detalle": f"Eficiencia últimos {ef['dias']} días {_pct(ef['eficiencia_global'])}, mediana {_pct(ef['mediana'])}. "
+                               f"Llevar a la mediana a quienes están debajo suma ≈{_n(ef['ganancia_und_dia'])} und/día sin contratar.",
+                    "accion": "Entrenamiento uno a uno con los mejores engastadores, registrar causas de paro y asignar OF por dominio.",
+                    "impacto_und_dia": round(ef["ganancia_und_dia"])})
+    aus = t_ayer.set_index("etapa").pct_ausentismo.get("ENGASTE") if len(t_ayer) else None
+    estado["porque_ayer"] = txt_ayer
+    extra = {"porque_ayer": txt_ayer, "plan_mensual": pm, "pedidos": pedidos, "sims": sims, "eficiencia": ef, "ausentismo_engaste": aus}
     recs = pd.DataFrame(rec)
     return {"dim_estado_general": estado, "fact_recomendaciones": recs, "fact_planes_operativos": planes,
-            "faq_asistente": faq(estado.iloc[0], recs, per, pers, planes, faltan)}
+            "fact_ayer_etapa": t_ayer, "agg_plan_mensual": pm,
+            "dim_pedidos_resumen": pd.DataFrame([pedidos]),
+            "faq_asistente": faq(estado.iloc[0], recs, per, pers, planes, faltan, extra)}
 
 
-def faq(e, recs: pd.DataFrame, per: pd.DataFrame, pers: pd.DataFrame, planes: pd.DataFrame, faltan: pd.DataFrame) -> pd.DataFrame:
+def faq(e, recs: pd.DataFrame, per: pd.DataFrame, pers: pd.DataFrame, planes: pd.DataFrame, faltan: pd.DataFrame,
+        extra: dict | None = None) -> pd.DataFrame:
     """Respuestas listas (sin IA) a las preguntas típicas de Gerencia."""
     def p(periodo, etapa):
         x = per[(per.periodo == periodo) & (per.etapa == etapa)] if len(per) else pd.DataFrame()
@@ -282,6 +322,261 @@ def faq(e, recs: pd.DataFrame, per: pd.DataFrame, pers: pd.DataFrame, planes: pd
     if len(planes):
         out.append(("¿Si trabajamos de lunes a viernes llegamos?",
                     " ".join(f"{r.plan}: {_pct(r.cobertura)} ({'sí' if r.cumple else 'no'})." for r in planes[~planes.contratar].itertuples())))
+    out += faq_mvp(e, pers, extra or {})
     if len(faltan):
         out.append(("¿Qué datos faltan?", "; ".join(f"{r.dataset}: {r.estado}" for r in faltan.itertuples())))
     return pd.DataFrame(out, columns=["pregunta", "respuesta"])
+
+
+def _sim_txt(s: dict) -> str:
+    plan = [s["calendario"]]
+    if s.get("turnos", 2) != 2:
+        plan.append(f"{s['turnos']} turno{'s' if s['turnos'] > 1 else ''}")
+    if s["feriados"]:
+        plan.append("feriados")
+    if s["horas_extra"]:
+        plan.append(f"{s['horas_extra']:g} h extra")
+    if s["contratar"]:
+        plan.append(f"{s['contratar']} contratados")
+    if s["mejora_eficiencia"]:
+        plan.append(f"+{s['mejora_eficiencia']:.0%} eficiencia")
+    return (f"{' + '.join(plan)}: {_n(s['produccion_dia'])} und/día × {s['dias_trabajo']} días = {_n(s['producible_al_hito'])} "
+            f"de {_n(s['falta_producir'])} ({_pct(s['cobertura'])}, {'cumple' if s['cumple'] else 'no cumple'})")
+
+
+def faq_mvp(e, pers: pd.DataFrame, x: dict) -> list[tuple[str, str]]:
+    """Preguntas de Gerencia sobre el porqué de ayer, el mes, los pedidos, horas extra, sábados/feriados, personas y eficiencia."""
+    out = []
+    if x.get("porque_ayer"):
+        out.append(("¿Por qué no cumplimos ayer?", x["porque_ayer"]))
+    pm = x.get("plan_mensual")
+    if pm is not None and len(pm):
+        txt = []
+        for r in pm.itertuples():
+            txt.append(f"{r.mes}: meta {_n(r.meta_total)} (licitación {_n(r.meta_licitacion)} + regulares {_n(r.meta_regulares)}); "
+                       f"PT real {_n(r.real_pt)} ({_pct(r.avance)}); al ritmo actual cerraría en {_n(r.proyeccion_cierre)} "
+                       f"({_pct(r.cumplimiento_proyectado)})" + (f"; hay que hacer {_n(r.requerido_dia_resto)} por día laborable"
+                                                                if r.estado != "cerrado" and _f(r.requerido_dia_resto) else ""))
+        out.append(("¿Cómo vamos en noviembre y diciembre?", ". ".join(txt) + "."))
+    pd_ = x.get("pedidos")
+    if pd_:
+        out.append(("¿Cuánto falta de la licitación y de los pedidos regulares?",
+                    f"Meta al 05/01: licitación {_n(pd_['meta_licitacion'])} + regulares {_n(pd_['meta_regulares'])} (nov 1.6 M, dic 1.7 M). "
+                    f"En el ERP hay {pd_['pedidos_licitacion']} pedidos de la licitación con {_n(pd_['pendiente_licitacion'])} und pendientes y "
+                    f"{pd_['pedidos_regulares']} pedidos regulares con {_n(pd_['pendiente_regulares'])} pendientes. "
+                    f"Falta cargar en el ERP/PCP ~{_n(max(0, pd_['meta_licitacion'] - pd_['pedida_licitacion']))} und de la 1.ª entrega."))
+    S = x.get("sims", {})
+    if S:
+        b = S.get("base")
+        if b:
+            out.append(("¿Si hacemos horas extra llegamos?",
+                        f"Con el personal de hoy: {_sim_txt(S['he'])}. Sin horas extra: {_sim_txt(b)}. "
+                        "Las horas extra solas no alcanzan si el cuello de botella no tiene gente: hay que sumar personas."
+                        if not S["he"]["cumple"] else f"Sí: {_sim_txt(S['he'])}."))
+            out.append(("¿Si trabajamos sábados, domingos y feriados llegamos?",
+                        f"{_sim_txt(S['lv'])}. {_sim_txt(b)}. {_sim_txt(S['ld'])}. Cada día extra trabajado suma ≈{_n(b['produccion_dia'])} und."))
+        m = S.get("minimo")
+        if m:
+            out.append(("¿Cuántas personas necesito para cumplir?",
+                        f"Con L-S + 3 h extra hay que tener {m['faltan_personas_total']} personas más: "
+                        + ", ".join(f"{k} +{v}" for k, v in m["faltan_personas_para_cumplir"].items())
+                        + f". Con L-D + feriados + 3 h extra: {S['max']['faltan_personas_total']} más."
+                        + (f" Engaste necesitaría {m['engastadores_necesarios']} engastadores y hay {m['puestos_engaste_2_turnos']} puestos "
+                           "(45 máquinas × 2 turnos): hay que comprar máquinas o abrir 3.er turno." if m["faltan_maquinas"] else
+                           f" Engaste: {m['engastadores_necesarios']} engastadores caben en {m['puestos_engaste_2_turnos']} puestos (45 máquinas × 2 turnos)"
+                           ": no hace falta comprar máquinas, hace falta completar el turno noche.")))
+        if S.get("t1") and S.get("t3"):
+            t1, t2, t3 = S["t1"], S["he"], S["t3"]
+            out.append(("¿Si trabajamos en 2 o 3 turnos cumplimos la meta?",
+                        "Los turnos por sí solos no producen más: reparten a la misma gente. Lo que cambian es cuántas personas "
+                        f"pueden engastar a la vez (45 máquinas × turnos). 1 turno (L-S + 3 h extra): {_sim_txt(t1)}; tope {t1['puestos_engaste']} "
+                        f"engastadores. 2 turnos (L-S + 3 h extra en T1): {_sim_txt(t2)}; tope {t2['puestos_engaste']}. "
+                        f"3 turnos L-D (sin horas extra): {_sim_txt(t3)}; tope {t3['puestos_engaste']}. Para cumplir hay que contratar: "
+                        f"con 2 turnos faltan {t2['faltan_personas_total']} personas y con 3 turnos L-D {t3['faltan_personas_total']}. "
+                        f"Engaste necesita {t2['engastadores_necesarios']} engastadores: con 1 turno no caben (45 puestos)"
+                        + (", con 2 turnos sí." if not t2["faltan_maquinas"] else "; con 2 turnos tampoco: abrir 3.er turno o comprar máquinas.")))
+    ef = x.get("eficiencia")
+    if ef:
+        out.append(("¿Cómo mejoramos la eficiencia de los trabajadores?",
+                    f"Eficiencia de engaste últimos {ef['dias']} días: {_pct(ef['eficiencia_global'])} (mediana por persona {_pct(ef['mediana'])}); "
+                    f"{ef['bajo_70']} de {ef['personas']} engastadores están bajo 70%. Si quienes están bajo la mediana llegan a la mediana se ganan "
+                    f"≈{_n(ef['ganancia_und_dia'])} und/día sin contratar. Acciones: 1) entrenamiento uno a uno con los engastadores de mejor "
+                    "eficiencia; 2) bajar paros por agujas/MP y máquina (registrar causa en el Control diario); 3) bajar el ausentismo: "
+                    + (f"ayer faltó el {_pct(x['ausentismo_engaste'])} en engaste; " if _f(x.get("ausentismo_engaste")) else "")
+                    + "4) asignar las OF de calibre/familia que cada persona domina."))
+    return out
+
+
+# --- simulador "¿qué hago para cumplir?" (misma fórmula que el simulador del HTML) -------------------------------------
+def dias_trabajo(md: pd.DataFrame, hoy: dt.date, calendario: str = "L-S", feriados: bool = False, hasta: dt.date = FIN_HITO) -> int:
+    """Días que se trabajan desde hoy hasta el hito con ese calendario (feriados = días no laborables del plan)."""
+    m = md.copy()
+    m["fecha"] = pd.to_datetime(m.fecha).dt.date
+    m = m[(m.fecha >= hoy) & (m.fecha <= hasta)]
+    n = DIAS.get(calendario, 6)
+    return int(sum(1 for r in m.itertuples() if r.fecha.weekday() < n and (feriados or r.laborable)))
+
+
+TURNOS = {1: "1 turno: T1 07:00-17:00 + horas extra 17:00-20:00",
+          2: "2 turnos: T1 07:00-17:00 (+HE 17:00-20:00) y T2 21:00-05:00",
+          3: "3 turnos de 8 h: 06:00-14:00, 14:00-22:00, 22:00-06:00 (sin horas extra)"}
+
+
+def simular(pers: pd.DataFrame, md: pd.DataFrame, hoy: dt.date, falta: float, share_t1: float = 0.7, calendario: str = "L-S",
+            horas_extra: float = 0.0, feriados: bool = False, contratar: int = 0, mejora_eficiencia: float = 0.0,
+            turnos: int = 2, maquinas: int = MAQUINAS_ENGASTE) -> dict:
+    """Producción de la planta al hito con un calendario, turnos, horas extra, contratación y mejora de eficiencia.
+
+    Capacidad del proceso = personas x und/persona·día real (octubre) x (1 + mejora) x factor HE x factor turno.
+    - Turnos: 1 = todos en T1 (todos pueden hacer HE); 2 = T1 + T2 (HE solo la parte de T1); 3 = 3 x 8 h (sin HE, x 8/9).
+    - Engaste no puede tener más personas trabajando que puestos = máquinas x turnos.
+    La planta produce lo que permite el proceso más lento (flujo en serie). Cada contratado va al proceso que en ese
+    momento es el cuello de botella; si el cuello es engaste y ya no hay puestos, contratar más no sirve (faltan máquinas o turnos).
+    """
+    p = pers[pers.und_persona_dia.notna() & (pers.und_persona_dia > 0)].copy()
+    if p.empty:
+        return {"error": "sin productividad por proceso"}
+    turnos = min(3, max(1, int(turnos or 2)))
+    share = 1.0 if turnos == 1 else 0.0 if turnos == 3 else float(share_t1)
+    he = 0.0 if turnos == 3 else float(horas_extra)
+    f_turno = 8 / HORAS_TURNO if turnos == 3 else 1.0
+    f_he = 1 + share * he / HORAS_TURNO
+    upd = p.set_index("proceso_scm").und_persona_dia * (1 + float(mejora_eficiencia)) * f_he * f_turno
+    gente = p.set_index("proceso_scm").asignados_hoy.astype(float)
+    puestos = int(maquinas) * turnos
+
+    def capacidad(g):
+        efectivos = g.copy()
+        if "ENGASTE" in efectivos:
+            efectivos["ENGASTE"] = min(efectivos["ENGASTE"], puestos)
+        return efectivos * upd
+
+    extra = pd.Series(0, index=gente.index)
+    sin_uso = 0
+    for i in range(max(0, int(contratar))):
+        c = capacidad(gente).idxmin()
+        if c == "ENGASTE" and gente[c] >= puestos:
+            sin_uso = int(contratar) - i
+            break
+        gente[c] += 1
+        extra[c] += 1
+    cap = capacidad(gente)
+    dias = dias_trabajo(md, hoy, calendario, feriados)
+    dia = float(cap.min())
+    producible = dia * dias
+    req_dia = falta / dias if dias else None
+    necesarias = (req_dia / upd).apply(math.ceil) if dias else gente
+    falt = (necesarias - gente).clip(lower=0).astype(int)
+    eng_total = int(max(gente.get("ENGASTE", 0), necesarias.get("ENGASTE", 0)))
+    etq = p.set_index("proceso_scm").concepto.str.replace("Personas en ", "", regex=False)
+    return {
+        "calendario": calendario, "turnos": turnos, "horario": TURNOS[turnos], "horas_extra": he, "feriados": feriados,
+        "contratar": int(contratar), "contratados_sin_uso": sin_uso,
+        "mejora_eficiencia": mejora_eficiencia, "dias_trabajo": dias, "produccion_dia": round(dia),
+        "cuello_botella": str(cap.idxmin()), "producible_al_hito": round(producible), "falta_producir": round(falta),
+        "requerido_por_dia_trabajado": round(req_dia) if req_dia else None,
+        "cobertura": producible / falta if falta else None, "cumple": bool(producible >= falta),
+        "contratados_por_proceso": {etq[k]: int(v) for k, v in extra.items() if v},
+        "faltan_personas_para_cumplir": {etq[k]: int(v) for k, v in falt.items() if v},
+        "faltan_personas_total": int(falt.sum()), "engastadores_necesarios": eng_total,
+        "puestos_engaste": puestos, "puestos_engaste_2_turnos": int(maquinas) * 2,
+        "maquinas_necesarias": math.ceil(eng_total / turnos), "faltan_maquinas": eng_total > puestos,
+    }
+
+
+def plan_mensual(md: pd.DataFrame, cd: pd.DataFrame, hoy: dt.date, ritmo_cal: float | None) -> pd.DataFrame:
+    """Noviembre, diciembre y enero: meta licitación + regulares, real de PT y engaste, proyección al cierre al ritmo actual."""
+    m = md.copy()
+    m["fecha"] = pd.to_datetime(m.fecha).dt.date
+    c = cd.copy()
+    c["fecha"] = pd.to_datetime(c.fecha).dt.date
+    out = []
+    for mes, x in m.groupby("mes", sort=True):
+        ini, fin = x.fecha.min().replace(day=1), x.fecha.max()
+        rng = (c.fecha >= ini) & (c.fecha <= fin) & (c.fecha < hoy)
+        real_pt = float(c[rng & (c.etapa == "ENCAJADO")].real.sum())
+        real_eng = float(c[rng & (c.etapa == "ENGASTE")].real.sum())
+        meta = float(x.meta_dia.sum())
+        resto = x[x.fecha >= hoy]
+        dias_rest = int(resto.laborable.sum())
+        proy = real_pt + (ritmo_cal or 0) * len(resto)
+        out.append({"mes": mes, "desde": ini, "hasta": fin, "meta_licitacion": round(x.meta_licitacion.sum()),
+                    "meta_regulares": round(x.meta_regulares.sum()), "meta_total": round(meta),
+                    "meta_a_la_fecha": round(float(x[x.fecha < hoy].meta_dia.sum())),
+                    "real_pt": round(real_pt), "real_engaste": round(real_eng), "avance": real_pt / meta if meta else None,
+                    "dias_laborables_restantes": dias_rest,
+                    "requerido_dia_resto": round(max(0.0, meta - real_pt) / dias_rest) if dias_rest else None,
+                    "proyeccion_cierre": round(proy), "cumplimiento_proyectado": proy / meta if meta else None,
+                    "estado": "cerrado" if fin < hoy else "en curso" if ini <= hoy else "por venir"})
+    return pd.DataFrame(out)
+
+
+def porque_ayer(cd: pd.DataFrame, pers: pd.DataFrame, fecha) -> tuple[pd.DataFrame, str]:
+    """Ayer por etapa (real vs meta, personas, faltas) y la explicación de por qué no se cumplió."""
+    if fecha is None or (isinstance(fecha, float) and math.isnan(fecha)):
+        return pd.DataFrame(), ""
+    fecha = _d(fecha)
+    c = cd.copy()
+    c["fecha"] = pd.to_datetime(c.fecha).dt.date
+    ref = _f(pers.set_index("proceso_scm").und_persona_dia.get("ENGASTE")) if len(pers) else None
+    filas = []
+    for r in c[c.fecha == fecha].itertuples():
+        asg, pres, real = _f(r.asignados), _f(r.presentes), _f(r.real)
+        faltaron = (asg - pres) if asg is not None and pres is not None else None
+        filas.append({"fecha": fecha, "etapa": r.etapa, "real": real, "meta": _f(r.meta), "plan_pcp": _f(r.plan_pcp),
+                      "cumplimiento_meta": _f(r.cumplimiento_meta), "cumplimiento_plan": _f(r.cumplimiento_plan),
+                      "asignados": asg, "presentes": pres, "faltaron": faltaron,
+                      "pct_ausentismo": (faltaron / asg) if faltaron is not None and asg else None,
+                      "und_por_presente": (real / pres) if real and pres else None,
+                      "und_por_asignado": (real / asg) if real and asg else None,
+                      "und_por_asignado_ref": ref if r.etapa == "ENGASTE" else None,
+                      "fuente_real": getattr(r, "fuente_real", None)})
+    t = pd.DataFrame(filas)
+    if t.empty:
+        return t, ""
+    e = t.set_index("etapa")
+    partes = [f"{nom} {_n(e.real[et])} de {_n(e.meta[et])} ({_pct(e.cumplimiento_meta[et])})"
+              for et, nom in (("ENGASTE", "engaste"), ("ACONDICIONADO", "acondicionado"), ("ENCAJADO", "producto terminado"))
+              if et in e.index and _f(e.real.get(et)) is not None]
+    cumple = bool(len(e.cumplimiento_meta.dropna())) and all(v >= 1 for v in e.cumplimiento_meta.dropna())
+    texto = f"El {fecha:%d/%m} {'SÍ' if cumple else 'NO'} se cumplió la meta del día ({_n(e.meta.dropna().max())} und): " + "; ".join(partes) + "."
+    causas = []
+    if "ENGASTE" in e.index:
+        g = e.loc["ENGASTE"]
+        if _f(g.plan_pcp) and _f(g.real):
+            causas.append(f"engaste hizo el {_pct(g.cumplimiento_plan)} de lo que PCP programó ({_n(g.plan_pcp)})")
+        if _f(g.faltaron):
+            causas.append(f"faltaron {int(g.faltaron)} de {int(g.asignados)} engastadores ({_pct(g.pct_ausentismo)})")
+        if _f(g.und_por_presente) and _f(g.asignados) and _f(g.meta) and g.und_por_presente * g.asignados < g.meta:
+            causas.append(f"aun con los {int(g.asignados)} presentes se habría llegado a ~{_n(g.und_por_presente * g.asignados)}: la dotación "
+                          f"no alcanza (a ese ritmo se necesitan ~{_n(math.ceil(g.meta / g.und_por_presente))} engastadores)")
+        if _f(g.und_por_asignado) and _f(g.und_por_asignado_ref):
+            causas.append(f"la productividad {'no fue el problema' if g.und_por_asignado >= g.und_por_asignado_ref else 'también bajó'}: "
+                          f"{_n(g.und_por_asignado)} und por asignado vs {_n(g.und_por_asignado_ref)} promedio de octubre")
+    if "ACONDICIONADO" in e.index and _f(e.faltaron.get("ACONDICIONADO")):
+        a = e.loc["ACONDICIONADO"]
+        causas.append(f"en acondicionado faltaron {int(a.faltaron)} de {int(a.asignados)} ({_pct(a.pct_ausentismo)})")
+    if "ENCAJADO" in e.index and _f(e.real.get("ENCAJADO")):
+        causas.append("el producto terminado se registra al cerrar cada lote: un día bajo no siempre es un día malo, mire la semana")
+    if causas and not cumple:
+        texto += " Por qué: " + "; ".join(causas) + "."
+    return t, texto
+
+
+def eficiencia_engaste(g: dict, hoy: dt.date, dias: int = 14) -> dict | None:
+    """Eficiencia por engastador (cantidad / esperada) y lo que se gana si quienes están bajo la mediana suben a la mediana."""
+    r = g.get("fact_real_persona_dia")
+    if r is None or r.empty or "esperada" not in r:
+        return None
+    r = r.copy()
+    r["fecha"] = pd.to_datetime(r.fecha).dt.date
+    r = r[(r.fecha < hoy) & (r.fecha >= hoy - dt.timedelta(days=dias)) & (r.esperada > 0)]
+    p = r.groupby("cod_persona").agg(u=("unidades", "sum"), e=("esperada", "sum"), d=("fecha", "nunique"))
+    p = p[p.d >= 2]
+    if len(p) < 5:
+        return None
+    p["ef"] = p.u / p.e
+    med = float(p.ef.median())
+    bajo = p[p.ef < med]
+    return {"personas": int(len(p)), "eficiencia_global": float(p.u.sum() / p.e.sum()), "mediana": med,
+            "bajo_70": int((p.ef < 0.7).sum()), "ganancia_und_dia": float(((med - bajo.ef) * bajo.e / bajo.d).sum()), "dias": dias}

@@ -83,3 +83,39 @@ def test_agente_bucle_de_herramientas(monkeypatch):
     r = agente.responder("¿Vamos a cumplir?", g=g)
     assert r == {"respuesta": "No llegamos; contratar.", "modo": "ia", "herramientas": ["estado_general"]}
     assert llamadas[0]["model"] == agente.MODELO and llamadas[0]["fallbacks"] == "default"
+
+
+def test_simulador_mas_dias_y_personas_suben_la_produccion():
+    g = _gold(real_pt=40_000)
+    pers, md = g["agg_personal_proceso"], g["fact_monitor_dia"]
+    base = asesor.simular(pers, md, HOY, 8_000_000, calendario="L-S")
+    ld = asesor.simular(pers, md, HOY, 8_000_000, calendario="L-D", feriados=True)
+    he = asesor.simular(pers, md, HOY, 8_000_000, calendario="L-S", horas_extra=3)
+    con = asesor.simular(pers, md, HOY, 8_000_000, calendario="L-S", contratar=50)
+    assert ld["dias_trabajo"] > base["dias_trabajo"] and ld["producible_al_hito"] > base["producible_al_hito"]
+    assert he["produccion_dia"] > base["produccion_dia"] and con["produccion_dia"] > base["produccion_dia"]
+    assert con["faltan_personas_total"] < base["faltan_personas_total"]
+    assert sum(con["contratados_por_proceso"].values()) == 50
+
+
+def test_simulador_turnos_y_tope_de_maquinas():
+    g = _gold(real_pt=40_000)
+    pers, md = g["agg_personal_proceso"], g["fact_monitor_dia"]
+    t1 = asesor.simular(pers, md, HOY, 8_000_000, horas_extra=3, contratar=400, turnos=1, maquinas=10)
+    t2 = asesor.simular(pers, md, HOY, 8_000_000, horas_extra=3, contratar=400, turnos=2, maquinas=10)
+    t3 = asesor.simular(pers, md, HOY, 8_000_000, horas_extra=3, turnos=3)
+    assert t1["puestos_engaste"] == 10 and t2["puestos_engaste"] == 20
+    assert t1["contratados_sin_uso"] > 0 and t1["produccion_dia"] <= t2["produccion_dia"]
+    assert t3["horas_extra"] == 0 and t3["turnos"] == 3
+
+
+def test_plan_mensual_y_porque_ayer():
+    out = asesor.evaluar(_gold(real_pt=40_000), HOY)
+    pm = out["agg_plan_mensual"]
+    assert list(pm.mes) == ["2026-11", "2026-12", "2027-01"]
+    assert round(pm.meta_regulares.iloc[0]) == 1_600_000 and pm.real_pt.iloc[0] > 0
+    e = out["dim_estado_general"].iloc[0]
+    assert "NO se cumplió" in e.porque_ayer
+    preguntas = set(out["faq_asistente"].pregunta)
+    assert {"¿Por qué no cumplimos ayer?", "¿Cuántas personas necesito para cumplir?", "¿Cómo vamos en noviembre y diciembre?",
+            "¿Si trabajamos en 2 o 3 turnos cumplimos la meta?"} <= preguntas
