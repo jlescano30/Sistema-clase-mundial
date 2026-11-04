@@ -20,7 +20,7 @@ APP_DIR=${APP_DIR:-/opt/produccion/sistema-clase-mundial}
 REPO_URL=${REPO_URL:-https://github.com/unilene-ia/sistema-clase-mundial.git}
 BRANCH=${BRANCH:-main}                          # mientras el PR no esté en main: BRANCH=feat/produccion
 # puerto y carpeta de datos: variable de entorno > .env del repo > valor por defecto
-leer_env() { [ -f "$APP_DIR/.env" ] && grep -E "^$1=" "$APP_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"' || true; }
+leer_env() { [ -f "$APP_DIR/.env" ] && grep -E "^$1=" "$APP_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"\r' || true; }
 DATOS_DIR=${SCM_DATOS_HOST:-$(leer_env SCM_DATOS_HOST)}; DATOS_DIR=${DATOS_DIR:-/opt/produccion/scm-datos}
 PUERTO=${SCM_PUERTO:-$(leer_env SCM_PUERTO)}; PUERTO=${PUERTO:-8080}
 UID_CONTENEDOR=1000                             # usuario "scm" de la imagen

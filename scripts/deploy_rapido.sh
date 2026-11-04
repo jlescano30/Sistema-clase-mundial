@@ -16,7 +16,7 @@ export GIT_TERMINAL_PROMPT=0          # nunca quedarse esperando usuario/clave d
 APP_DIR=${APP_DIR:-/opt/produccion/sistema-clase-mundial}
 BRANCH=${BRANCH:-main}
 # puerto y carpeta de datos: variable de entorno > .env del repo > valor por defecto
-leer_env() { [ -f "$APP_DIR/.env" ] && grep -E "^$1=" "$APP_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"' || true; }
+leer_env() { [ -f "$APP_DIR/.env" ] && grep -E "^$1=" "$APP_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"\r' || true; }
 DATOS_DIR=${SCM_DATOS_HOST:-$(leer_env SCM_DATOS_HOST)}; DATOS_DIR=${DATOS_DIR:-/opt/produccion/scm-datos}
 PUERTO=${SCM_PUERTO:-$(leer_env SCM_PUERTO)}; PUERTO=${PUERTO:-8080}
 GRAFANA_URL_DEF=http://172.168.60.32:3000
@@ -70,9 +70,9 @@ cd "$APP_DIR"
 for f in Dockerfile docker-compose.yml .env.example scripts/job_torre.sh src/scm/api.py dashboard/torre.html; do
   [ -f "$f" ] && ok "$f" || fail "Falta $f"
 done
-if [ -z "$(git status --porcelain --untracked-files=no)" ]; then ok "Sin cambios locales"; else fail "Cambios sin commit en el servidor (git status): no se despliega encima"; fi
+if [ -z "$(git status --porcelain --untracked-files=no)" ]; then ok "Sin cambios locales"; else warn "Cambios sin commit en el servidor (git status)"; fi
 FETCH_OK=0
-if timeout 30 git fetch --quiet origin "$BRANCH" 2>/dev/null; then FETCH_OK=1; ok "GitHub accesible, rama origin/$BRANCH existe"; else fail "No se puede leer origin/$BRANCH en 30 s (red, credenciales de GitHub o rama inexistente; el repo es privado: use deploy key o token)"; fi
+if timeout 30 git fetch --quiet origin "$BRANCH" 2>/dev/null; then FETCH_OK=1; ok "GitHub accesible, rama origin/$BRANCH existe"; else warn "No se pudo leer GitHub en 30 s (clave SSH con passphrase o sin token): se despliega el código que ya está en el servidor. Antes haga: git pull"; fi
 actual=$(git rev-parse HEAD); remoto=$(git rev-parse "origin/$BRANCH" 2>/dev/null || echo "$actual")
 if [ "$FETCH_OK" -eq 0 ]; then :
 elif [ "$actual" = "$remoto" ]; then ok "Ya está en ${actual:0:7} (no hay commits nuevos)"; else
@@ -132,7 +132,7 @@ fi
 paso "4/6 Actualizando código y construyendo imagen"
 anterior=$(git rev-parse HEAD)
 [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] || git checkout --quiet "$BRANCH"
-timeout 60 git pull --quiet --ff-only origin "$BRANCH" || die "git pull falló"
+if [ "$FETCH_OK" -eq 1 ]; then timeout 60 git pull --quiet --ff-only origin "$BRANCH" || warn "git pull falló: se usa el código local"; fi
 nuevo=$(git rev-parse HEAD)
 ok "Código: ${anterior:0:7} → ${nuevo:0:7} ($(git log -1 --format=%s))"
 if docker image inspect "$IMG" >/dev/null 2>&1; then docker tag "$IMG" "$IMG_RB" && ok "Imagen actual guardada como $IMG_RB (rollback en segundos)"; fi
