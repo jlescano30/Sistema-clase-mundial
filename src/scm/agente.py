@@ -188,7 +188,9 @@ def responder(pregunta: str, historial: list[dict] | None = None, g: dict | None
     try:
         for _ in range(MAX_VUELTAS):
             r = client.beta.messages.create(
-                model=MODELO, max_tokens=16000, system=SISTEMA, tools=HERRAMIENTAS, messages=mensajes,
+                model=MODELO, max_tokens=16000, tools=HERRAMIENTAS, messages=mensajes,
+                # caché de prompt: herramientas + sistema se cobran ~10% desde la 2a pregunta (ahorro de tokens)
+                system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
                 output_config={"effort": "low"},
                 betas=["server-side-fallback-2026-07-01"], fallbacks="default",
             )
