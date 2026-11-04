@@ -15,8 +15,10 @@ export GIT_TERMINAL_PROMPT=0          # nunca quedarse esperando usuario/clave d
 
 APP_DIR=${APP_DIR:-/opt/produccion/sistema-clase-mundial}
 BRANCH=${BRANCH:-main}
-DATOS_DIR=${SCM_DATOS_HOST:-/opt/produccion/scm-datos}
-PUERTO=${SCM_PUERTO:-8080}
+# puerto y carpeta de datos: variable de entorno > .env del repo > valor por defecto
+leer_env() { [ -f "$APP_DIR/.env" ] && grep -E "^$1=" "$APP_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"' || true; }
+DATOS_DIR=${SCM_DATOS_HOST:-$(leer_env SCM_DATOS_HOST)}; DATOS_DIR=${DATOS_DIR:-/opt/produccion/scm-datos}
+PUERTO=${SCM_PUERTO:-$(leer_env SCM_PUERTO)}; PUERTO=${PUERTO:-8080}
 GRAFANA_URL_DEF=http://172.168.60.32:3000
 IMG=scm:latest
 IMG_RB=scm:rollback
