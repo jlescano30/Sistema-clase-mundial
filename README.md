@@ -45,6 +45,17 @@ sistema-clase-mundial/
 
 ## Uso diario
 
+Un solo comando en PowerShell (busca el Python de Anaconda o usa `SCM_PYTHON`):
+
+```powershell
+.\scripts\actualizar_torre.ps1            # Hub + PCP + Control + Reales_Validados.csv -> abre Torre_Control_Diaria.html
+.\scripts\actualizar_torre.ps1 -Servidor  # además levanta http://localhost:8080/torre (asistente IA si hay ANTHROPIC_API_KEY)
+```
+
+`Reales_Validados.csv` (fecha, operacion, cantidad, fuente) corrige el real de un día con la cifra de Grafana o SatelliteCore, cuando el CSV del Hub se extrajo antes de que se digitaran las tarjetas.
+
+Paso a paso:
+
 ```bash
 cd src
 python -m scm.ingest --hub "C:\Unilene\Lakehouse\Datos e IA\Produccion" \

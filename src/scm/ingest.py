@@ -5,8 +5,12 @@ Diario (recomendado):   python -m scm.ingest --hub --pcp <UNIFICADO PCP.xlsm> --
 Solo archivos:          python -m scm.ingest --asignacion <ReporteAsignacion.xlsx> --pcp <UNIFICADO PCP.xlsm>
 Producción (Lakehouse): python -m scm.ingest --fuente sql      (lee Gold/Silver en 60.28 y el PCP desde SharePoint)
 
+Reales validados:       --reales <Reales_Validados.csv>  (fecha, operacion, cantidad, fuente[, nota]) corrige el real de un día
+                        con la cifra validada (p. ej. engaste de ayer leído en Grafana/SatelliteCore cuando el CSV del Hub
+                        se extrajo antes de que se digitaran las tarjetas). Manda sobre el Hub y el PCP.
+
 Hojas que toca: personal, headcount_dia, plan_pcp_dia, real_operacion_dia, real_operacion_pcp, lotes_pcp,
-produccion_real, captura_planta, fuentes_datos.
+produccion_real, captura_planta, fuentes_datos, reales_validados.
 No toca las hojas de configuración (cfg_*, metas, mix, tasas): esas las mantiene el equipo.
 """
 from __future__ import annotations
@@ -46,6 +50,37 @@ def reemplazar_fechas(hist: pd.DataFrame | None, nuevo: pd.DataFrame, col="fecha
     return pd.concat([hist[~hist[col].isin(set(nuevo[col]))], nuevo], ignore_index=True).sort_values(col)
 
 
+def leer_reales(path: str) -> pd.DataFrame:
+    """CSV de reales validados -> fecha, operacion (ENGASTE | ACONDICIONADO | ENROLLADO | PT), cantidad, fuente, nota, eficiencia (opcional)."""
+    r = pd.read_csv(path, sep=None, engine="python", encoding="utf-8-sig", comment="#")
+    r.columns = [c.strip().lower() for c in r.columns]
+    falta = {"fecha", "operacion", "cantidad"} - set(r.columns)
+    if falta:
+        raise ValueError(f"{path}: faltan columnas {sorted(falta)}")
+    r["fecha"] = pd.to_datetime(r.fecha, dayfirst=False).dt.date
+    r["operacion"] = r.operacion.astype(str).str.strip().str.upper()
+    r["cantidad"] = pd.to_numeric(r.cantidad, errors="coerce")
+    for c in ("fuente", "nota"):
+        r[c] = r[c].fillna("").astype(str) if c in r else ""
+    r["eficiencia"] = pd.to_numeric(r.eficiencia, errors="coerce") if "eficiencia" in r else None
+    return r.dropna(subset=["fecha", "cantidad"])[["fecha", "operacion", "cantidad", "fuente", "nota", "eficiencia"]]
+
+
+def archivos_entrada(a) -> pd.DataFrame:
+    """Frescura de cada archivo de entrada (para mostrar en la Torre 'datos al ...')."""
+    import datetime as dt
+    rutas = []
+    if a.hub:
+        rutas += [("Hub de Datos", f) for f in sorted(Path(a.hub).glob("*.csv"))]
+    for etiqueta, r in (("PCP", a.pcp), ("Control diario", a.control), ("Reales validados", a.reales),
+                        ("Cuadro licitación", getattr(a, "cuadro", None)), ("Asignación", a.asignacion)):
+        if r:
+            rutas.append((etiqueta, Path(r)))
+    filas = [(et, f.name, str(f), dt.datetime.fromtimestamp(f.stat().st_mtime).strftime("%Y-%m-%d %H:%M"),
+              round(f.stat().st_size / 1e6, 2)) for et, f in rutas if f.exists()]
+    return pd.DataFrame(filas, columns=["grupo", "archivo", "ruta", "modificado", "mb"])
+
+
 def desde_archivos(asignacion: str | None, pcp_path: str | None) -> dict[str, pd.DataFrame]:
     out = {}
     if asignacion:
@@ -69,6 +104,8 @@ def main():
     ap.add_argument("--pcp")
     ap.add_argument("--hub", nargs="?", const=str(hub.HUB_DEFECTO), help="carpeta con los CSV del Hub de Datos")
     ap.add_argument("--control", help="Control_Diario_Produccion.xlsx que llenan los supervisores")
+    ap.add_argument("--reales", help="CSV de reales validados (fecha, operacion, cantidad, fuente)")
+    ap.add_argument("--cuadro", help="cuadro_margenes_mexico ok.xlsx (mix de la licitación por familia y calibre)")
     ap.add_argument("--fuente", choices=["archivos", "sql"], default="archivos")
     ap.add_argument("--inputs", default=str(INPUTS))
     a = ap.parse_args()
@@ -92,6 +129,12 @@ def main():
         t["headcount_dia"] = h["headcount_dia"]  # el Hub trae la historia completa: reemplaza
     if a.control:
         nuevo["captura_planta"] = t["captura_planta"] = control.leer(a.control)
+    if a.reales:
+        nuevo["reales_validados"] = t["reales_validados"] = leer_reales(a.reales)
+    if a.cuadro:
+        from scm import cuadro
+        nuevo["mix_licitacion"] = t["mix_licitacion"] = pd.DataFrame(
+            cuadro.mix_largo(cuadro.leer(a.cuadro)), columns=["entrega", "marca", "familia", "calibre", "unidades"])
     if "personal" in nuevo:
         t["personal"] = actualizar_personal(t.get("personal", pd.DataFrame()), nuevo["personal"])
     if "headcount_dia" in nuevo and not a.hub:
@@ -99,6 +142,7 @@ def main():
     for k in ("plan_pcp_dia", "real_operacion_dia", "lotes_pcp", "plan_pcp_of"):
         if k in nuevo:
             t[k] = nuevo[k]  # el PCP es la foto completa vigente
+    t["archivos_entrada"] = archivos_entrada(a)
     write_tables(Path(a.inputs), t)
     print("OK", a.inputs, {k: len(v) for k, v in nuevo.items()})
 
