@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import asesor, ciclo, engine, mapping, monitor
+from scm import asesor, ciclo, engine, mapping, monitor, semana
 from scm.excel import read_tables, write_tables
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -191,6 +191,7 @@ def main():
         if "archivos_entrada" in t:
             gold["dim_archivos_entrada"] = t["archivos_entrada"]
         gold.update(asesor.evaluar(gold, hoy))
+        gold.update(semana.construir(t, gold, hoy))  # avance desde el lunes: programado PCP vs real por segmento
     write_tables(out, gold)
     print(f"OK {out}")
     print(res[["escenario_id", "nombre", "nuevos_a_contratar", "producido_al_hito1", "cumple", "fecha_fin_8_8M",

@@ -87,6 +87,7 @@ td.l,th.l{text-align:left;white-space:normal}
 tr.tot td{font-weight:700;background:var(--surface-2)}tr.hl td{background:color-mix(in srgb,var(--s3) 25%,transparent)}
 tr.wk td{color:var(--muted)}
 .src{font-size:10.5px;color:var(--muted)}
+i.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .bar{position:relative;height:7px;background:var(--grid);border-radius:99px;overflow:hidden;min-width:70px}.bar i{position:absolute;inset:0 auto 0 0;background:var(--s1);border-radius:99px}
 /* verdict */
 .ver{display:flex;gap:12px;align-items:flex-start;margin:6px 0 10px}
@@ -168,8 +169,9 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
 <section class="kpis" id="kpis"></section>
 
 <nav class="tabs" role="tablist" id="tabs">
+  <button role="tab" data-t="semana" aria-selected="true">0 · Semana vs programa PCP</button>
   <button role="tab" data-t="vivo">▶ En vivo por fechas</button>
-  <button role="tab" data-t="hoy" aria-selected="true">1 · Hoy y ayer</button>
+  <button role="tab" data-t="hoy">1 · Hoy y ayer</button>
   <button role="tab" data-t="diario">2 · Diario y semanas</button>
   <button role="tab" data-t="meses">3 · Nov–Dic y pedidos</button>
   <button role="tab" data-t="personas">4 · Personas, eficiencia y máquinas</button>
@@ -177,6 +179,23 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
   <button role="tab" data-t="ia">6 · Asistente IA</button>
   <button role="tab" data-t="datos">7 · Datos</button>
 </nav>
+
+<!-- SEMANA: PROGRAMADO PCP VS REAL -->
+<section class="tab on" id="t-semana">
+  <div class="card">
+    <div class="ch"><h2 id="sm-tit">Programado por PCP vs real, desde el lunes</h2>
+      <div class="seg" id="sm-etapa"><button data-v="ENGASTE" class="on">Engaste</button><button data-v="ENROLLADO">Enrollado</button><button data-v="ACONDICIONADO">Acondicionado</button><button data-v="ENCAJADO">Producto terminado</button></div></div>
+    <p class="note">¿Cuánto debimos hacer (programa PCP), cuánto hicimos y cuánto falta? Separado en licitación México, otras licitaciones y pedidos regulares. Hoy está en curso y no suma a la brecha.</p>
+    <div class="kpis" id="sm-kpi"></div>
+    <div class="kpis" id="sm-seg" style="margin-top:10px"></div>
+  </div>
+  <div class="card"><h2>Día por día: debimos vs hicimos</h2>
+    <div class="chart"><svg id="sv-sem" height="250"></svg><div class="tip"></div></div>
+    <div class="legend"><span><i class="sw" style="background:var(--brand)"></i>Licitación México</span><span><i class="sw" style="background:var(--s2)"></i>Otras licitaciones</span><span><i class="sw" style="background:#2f9e6b"></i>Regulares</span><span><i class="dash"></i>Programado PCP</span></div>
+    <div class="tw" style="margin-top:10px"><table id="sm-tab"></table></div>
+    <p class="note" id="sm-nota" style="margin-top:8px"></p>
+  </div>
+</section>
 
 <!-- EN VIVO POR FECHAS -->
 <section class="tab" id="t-vivo">
@@ -205,7 +224,7 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
 </section>
 
 <!-- 1 HOY Y AYER -->
-<section class="tab on" id="t-hoy">
+<section class="tab" id="t-hoy">
   <div class="card">
     <div class="ch"><h2 id="ayer-t">Ayer: ¿cumplimos la meta?</h2><span class="note" style="margin:0">Meta diaria = licitación + regulares. Flujo en serie: todas las etapas deben pasar las mismas unidades.</span></div>
     <div id="verdict"></div>
@@ -400,7 +419,7 @@ async function cargar(){
 
 function render(){
   H=(D.historia||[]).map(r=>({...r,fecha:d10(r.fecha)}));
-  header();hero();kpis();tabHoy();tabDiario();tabMeses();tabPersonas();simInit();chatInit();tabDatos();
+  header();hero();kpis();tabSemana();tabHoy();tabDiario();tabMeses();tabPersonas();simInit();chatInit();tabDatos();
 }
 const E=()=>D.estado||{},HOY=()=>d10(E().fecha);
 const rowH=f=>H.find(r=>r.fecha===f)||{};
@@ -408,8 +427,9 @@ const ayerF=()=>{const a=(D.ayer||[])[0];return a?d10(a.fecha):d10(E().fecha_aye
 
 function header(){
   const A=D.archivos||[],hub=A.filter(a=>a.grupo==="Hub de Datos").map(a=>a.modificado).sort().pop(),pcp=A.find(a=>a.grupo==="PCP")?.modificado,
-    gra=(D.reales_validados||[]).length?d10((D.reales_validados||[]).map(r=>d10(r.fecha)).sort().pop()):null,cua=A.find(a=>a.grupo==="Cuadro licitación")?.modificado;
-  $("#upd").innerHTML=[["Datos al",HOY()],["Generado",D.generado||"—"],["Hub de Datos",hub||"—"],["PCP",pcp||"—"],["Grafana",gra?dm(gra):"—"],["Cuadro licitación",cua||"—"]]
+    gra=(D.reales_validados||[]).length?d10((D.reales_validados||[]).map(r=>d10(r.fecha)).sort().pop()):null,cua=A.find(a=>a.grupo==="Cuadro licitación")?.modificado,
+    pbi=A.filter(a=>a.grupo==="Power BI").map(a=>a.modificado).sort().pop();
+  $("#upd").innerHTML=[["Datos al",HOY()],["Generado",D.generado||"—"],["Hub de Datos",hub||"—"],["PCP",pcp||"—"],["Grafana",gra?dm(gra):"—"],["Power BI Producción",pbi||"—"],["Cuadro licitación",cua||"—"]]
     .map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join("");
 }
 function hero(){
@@ -435,7 +455,7 @@ function kpis(){
   const K=[
     ["bad","Falta producir al 05/01",fmtM(e.falta_producir),`meta 1.ª entrega + regulares: ${fmtM(e.meta_total_hito)}`],
     [nz(a.engaste)&&a.engaste>=a.meta?"ok":"bad",`Engaste ayer (${dm(fa)})`,fmt(a.engaste),`meta ${fmt(a.meta)} · ${pct(a.engaste/a.meta)} · brecha ${sgn(a.engaste-a.meta)}`],
-    ["acc",`Hoy ${dm(HOY())} (parcial)`,fmt(h.engaste),`engaste · acondicionado ${fmt(h.acondicionado)} · eficiencia ${pct1(h.eficiencia_engaste)}`],
+    ["acc",`Hoy ${dm(HOY())} (en curso)`,fmt(h.engaste),`engaste · acondicionado ${fmt(h.acondicionado)} · eficiencia ${pct1(h.eficiencia_engaste)}`],
     ["warn","Semana pasada",fmt(pw.engaste),`engaste ${dm(pw.desde)}–${dm(pw.hasta)} · PT ${fmt(pw.pt)} · ${pct(pw.engaste/pw.meta)} de la meta`],
     [nov.cumplimiento_proyectado>=1?"ok":"bad",`${MES[nov.mes]||"Mes"}: proyección`,pct(nov.cumplimiento_proyectado),`${fmtM(nov.proyeccion_cierre)} de ${fmtM(nov.meta_total)} al ritmo actual`],
     ["bad","Personal que faltó ayer",fmt(a.faltaron),`de ${fmt(a.personal_asignado)} asignados (${pct(a.faltaron/a.personal_asignado)}) · engaste ${fmt((a.engaste_asignados||0)-(a.engaste_presentes||0))}`],
@@ -782,10 +802,60 @@ function tabDatos(){
     `<tr><td class="l">${dm(r.fecha)}</td><td class="l">${esc(r.operacion)}</td><td><b>${fmt(r.cantidad)}</b></td><td>${pct1(r.eficiencia)}</td><td class="l">${esc(r.fuente)}</td><td class="l">${esc(r.nota)}</td></tr>`).join("");
 }
 
+/* ---------- 0 SEMANA: programado PCP vs real, por segmento ---------- */
+const SEGN={LICITACION_MX:"Licitación México",LICITACION_OTRAS:"Otras licitaciones",REGULAR:"Regulares"},SEGS=Object.keys(SEGN);
+const SEGC={LICITACION_MX:"var(--brand)",LICITACION_OTRAS:"var(--s2)",REGULAR:"#2f9e6b"};
+const ETS={ENGASTE:"Engaste",ENROLLADO:"Enrollado",ACONDICIONADO:"Acondicionado (ingreso al ERP)",ENCAJADO:"Encajado = producto terminado"};
+const ETF={ENGASTE:"ENGASTE",ENROLLADO:"ACOND,",ACONDICIONADO:"ACOND,",ENCAJADO:"ENCAJADO"};
+let SEM_ET="ENGASTE";
+function tabSemana(){
+  const S=D.semana||{};
+  if(!S.dias){$("#sm-kpi").innerHTML=`<p class="note">Sin datos de la semana ${S.error?"("+esc(S.error)+")":"(falta el PCP o la producción)"}.</p>`;return}
+  $$("#sm-etapa button").forEach(b=>b.onclick=()=>{SEM_ET=b.dataset.v;$$("#sm-etapa button").forEach(x=>x.classList.toggle("on",x===b));semanaRender()});
+  semanaRender();
+}
+function semanaRender(){
+  const S=D&&D.semana;if(!S||!S.dias)return;
+  const et=SEM_ET,dias=S.dias,cerr=dias.filter(d=>d.estado==="cerrado"),hoyD=dias.find(d=>d.estado==="en curso");
+  const v=(d,s,k)=>d&&d[et]&&d[et][s]?d[et][s][k]:null,sum=(L,k,s)=>L.reduce((a,d)=>a+(+v(d,s,k)||0),0),tot=(d,k)=>SEGS.reduce((a,s)=>a+(+v(d,s,k)||0),0);
+  const sinR=d=>SEGS.every(s=>v(d,s,"real")==null);
+  const conR=cerr.filter(d=>!sinR(d)),P=cerr.reduce((a,d)=>a+tot(d,"prog"),0),Pc=conR.reduce((a,d)=>a+tot(d,"prog"),0),R=conR.reduce((a,d)=>a+tot(d,"real"),0);
+  const faltan=cerr.filter(sinR).map(d=>dm(d.fecha));
+  $("#sm-tit").textContent=`${ETS[et]}: programado por PCP vs real, desde el lunes ${dm(S.desde)}`;
+  $("#sm-kpi").innerHTML=[
+    ["acc",`Programado PCP (${dm(S.desde)}–${dm(addD(S.hoy,-1))})`,fmt(P),`${cerr.length} días cerrados · Σ Cantidad Programada de las OF con fecha ${ETF[et]} ese día`],
+    [conR.length?(R>=Pc?"ok":"bad"):"","Real (días cerrados)",conR.length?fmt(R):"sin dato",conR.length?`${pct(R/Pc)} de lo programado en ${conR.length} días${faltan.length?` · sin registro: ${faltan.join(", ")}`:""}`:"esta etapa no tiene registro en las fuentes cargadas"],
+    [conR.length?(R>=Pc?"ok":"bad"):"","Brecha acumulada",conR.length?sgn(R-Pc):"—","real − programado (negativo = atraso)"],
+    ["warn",`Hoy ${dm(S.hoy)} (en curso)`,hoyD&&!sinR(hoyD)?fmt(tot(hoyD,"real")):"0",`programado hoy ${fmt(tot(hoyD,"prog"))} · se digita durante y después de cada turno`]
+  ].map(k=>`<div class="kpi ${k[0]}"><h3>${k[1]}</h3><output>${k[2]}</output><p>${k[3]}</p></div>`).join("");
+  $("#sm-seg").innerHTML=SEGS.map(s=>{const p=sum(conR,"prog",s),r=sum(conR,"real",s),c=p?r/p:null,rt=((S.cerrado||{})[et]||{})[s]?.ritmo;
+    return `<div class="kpi ${!conR.length||c==null?"":c>=1?"ok":c>=.85?"warn":"bad"}"><h3><i class="sw" style="background:${SEGC[s]}"></i>${SEGN[s]}</h3><output>${conR.length?fmt(r):"—"}</output>
+      <p>debimos (PCP) ${fmt(p)} · ${conR.length&&p?pct(c):"—"} · brecha ${conR.length?sgn(r-p):"—"}${nz(rt)&&et!=="ENROLLADO"?`<br>ritmo para cumplir 1.ª entrega / regulares: ${fmt(rt)} en ${cerr.length} días`:""}</p></div>`}).join("");
+  const G=dias.map(d=>{const o={fecha:d.fecha,estado:d.estado,prog:tot(d,"prog"),real:tot(d,"real")};SEGS.forEach(s=>o[s]=+v(d,s,"real")||0);return o});
+  bars("sv-sem",G,SEGS.map(s=>({k:s,color:SEGC[s]})),{line:{k:"prog"},label:g=>g.prog&&g.real?pct(g.real/g.prog):"",
+    tip:g=>`<b>${g.fecha}</b>${g.estado==="en curso"?" (en curso)":""}<br>`+SEGS.map(s=>`${SEGN[s]}: ${fmt(g[s])} de ${fmt(v(dias.find(d=>d.fecha===g.fecha),s,"prog"))}`).join("<br>")+`<br><b>Total ${fmt(g.real)} de ${fmt(g.prog)}</b>`});
+  let aP=0,aR=0;
+  const filas=dias.map(d=>{const p=tot(d,"prog"),r=tot(d,"real"),cur=d.estado==="en curso",sr=sinR(d);if(!cur&&!sr){aP+=p;aR+=r}
+    return `<tr class="${cur?"hl":""}"><td class="l">${d.dia} ${dm(d.fecha)}${cur?" · en curso":""}</td>${SEGS.map(s=>{const pp=v(d,s,"prog"),rr=v(d,s,"real");
+      return `<td>${fmt(pp)}</td><td><b>${rr==null?"—":fmt(rr)}</b></td><td>${rr==null||!+pp?"—":st(rr/pp)}</td>`}).join("")}
+      <td>${fmt(p)}</td><td><b>${sr?"—":fmt(r)}</b></td><td class="${r<p?"neg":"pos"}">${sr?"—":sgn(r-p)}</td><td class="${aR<aP?"neg":"pos"}">${cur||sr?"—":sgn(aR-aP)}</td></tr>`}).join("");
+  const totF=`<tr class="tot"><td class="l">Días cerrados</td>${SEGS.map(s=>{const p=sum(conR,"prog",s),r=sum(conR,"real",s);return `<td>${fmt(p)}</td><td>${conR.length?fmt(r):"—"}</td><td>${conR.length&&p?st(r/p):"—"}</td>`}).join("")}<td>${fmt(Pc)}</td><td>${conR.length?fmt(R):"—"}</td><td class="${R<Pc?"neg":"pos"}">${conR.length?sgn(R-Pc):"—"}</td><td></td></tr>`;
+  $("#sm-tab").innerHTML=`<tr><th class="l" rowspan="2">Día</th>${SEGS.map(s=>`<th colspan="3"><i class="sw" style="background:${SEGC[s]}"></i>${SEGN[s]}</th>`).join("")}<th colspan="4">Total</th></tr>
+    <tr>${SEGS.map(()=>"<th>Debimos</th><th>Hicimos</th><th>%</th>").join("")}<th>Debimos</th><th>Hicimos</th><th>Brecha</th><th>Brecha acum.</th></tr>`+filas+totF;
+  const sp=dias.reduce((a,d)=>a+((d[et]||{}).sin_pcp||0),0);
+  const fu=(S.fuente_engaste||[]).filter(f=>f.fecha>=S.desde);
+  $("#sm-nota").innerHTML=(et==="ENGASTE"&&fu.length?`<b>Fuente del engaste por día</b> (se usa la extracción más completa del mismo registro de SatelliteCore): `+
+      fu.map(f=>`${dm(f.fecha)} ${esc(f.fuente)} (Hub ${fmt(f.hub)} · Power BI ${fmt(f.pbix)})`).join(" · ")+". Los reales validados en Grafana mandan sobre el total del día.<br>":"")+
+    (sp?`Incluye ${fmt(sp)} und de OF que no están en la hoja PCP (se cuentan como regulares).<br>`:"")+
+    (et==="ACONDICIONADO"?"Acondicionado = ingreso al ERP (hoja INGRESOS del PCP): si el PCP descargado es de ayer, el último día sale sin dato. Para el avance de proceso vea <b>Enrollado</b> (Power BI LC_Acondicionado).<br>":"")+
+    (et==="ENROLLADO"?"Enrollado no tiene programa propio en el PCP (va con la fecha ACOND,): por eso «debimos» sale en 0; sirve para ver el avance real por segmento.<br>":"")+
+    "«Debimos» = lo que PCP tiene programado ese día en la hoja PCP vigente; si PCP re-fecha una OF atrasada, sale del día original (igual que en los Power BI de Producción).";
+}
+
 /* ---------- navegación ---------- */
 $$("#tabs button").forEach(b=>b.onclick=()=>{$$("#tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));$$(".tab").forEach(t=>t.classList.toggle("on",t.id==="t-"+b.dataset.t));
   try{localStorage.setItem("torre_tab",b.dataset.t)}catch(e){};if(D)redibuja()});
-function redibuja(){chartPersonal();chartDia();chartAcum();tabPersonas()}
+function redibuja(){semanaRender();chartPersonal();chartDia();chartAcum();tabPersonas()}
 try{const t=location.hash.slice(1)||localStorage.getItem("torre_tab");if(t)document.querySelector(`#tabs button[data-t="${t}"]`)?.click()}catch(e){}
 $("#theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark";if(D)redibuja()};
 $("#fs").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();

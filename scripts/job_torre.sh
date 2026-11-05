@@ -22,11 +22,15 @@ corrida() {
   if [ -n "${GRAFANA_TOKEN:-}${GRAFANA_USER:-}" ]; then
     python -m scm.grafana --reales "$reales" || echo "Aviso: Grafana no respondió; se usa Reales_Validados.csv tal como está"
   fi
-  if [ -n "${SCM_CLIENT_ID:-}" ] && [ -n "${SCM_SP_ARCHIVOS:-}" ]; then
-    python -m scm.sharepoint --destino "$DATOS" || echo "Aviso: SharePoint no respondió; se usan los Excel de la última descarga"
+  if [ -n "${SCM_CLIENT_ID:-}" ] && [ -n "${SCM_CLIENT_SECRET:-}" ]; then
+    # modo app (sin persona): PCP + cuadro -> $DATOS ; carpeta Datos e IA del Hub -> $DATOS/sharepoint_hub
+    python -m scm.sharepoint --todo --destino "$DATOS" --hub-destino "$DATOS/sharepoint_hub"       || echo "Aviso: SharePoint no respondió (o parcial); se usan los archivos de la última descarga"
   fi
   set -- -m scm.ingest
-  [ -d "$DATOS/hub" ] && set -- "$@" --hub "$DATOS/hub"
+  if [ -d "$DATOS/sharepoint_hub/Produccion" ]; then set -- "$@" --hub "$DATOS/sharepoint_hub/Produccion"
+  elif [ -d "$DATOS/hub" ]; then set -- "$@" --hub "$DATOS/hub"; fi
+  [ -f "$DATOS/LC_Engaste.pbix" ] && set -- "$@" --pbix-engaste "$DATOS/LC_Engaste.pbix"
+  [ -f "$DATOS/LC_Acondicionado.pbix" ] && set -- "$@" --pbix-acond "$DATOS/LC_Acondicionado.pbix"
   [ -f "$DATOS/UNIFICADO PCP.xlsm" ] && set -- "$@" --pcp "$DATOS/UNIFICADO PCP.xlsm"
   [ -f "$DATOS/Control_Diario_Produccion.xlsx" ] && set -- "$@" --control "$DATOS/Control_Diario_Produccion.xlsx"
   [ -f "$reales" ] && set -- "$@" --reales "$reales"

@@ -21,6 +21,16 @@ $reales = Join-Path $datos "Reales_Validados.csv"
 $cuadro = Join-Path $datos "cuadro_margenes_mexico ok.xlsx"
 $html = Join-Path $datos "Torre_Control_Diaria.html"
 
+$cfg = @{}
+$envFile0 = Join-Path $repo ".env"
+if (Test-Path $envFile0) {
+    foreach ($l in Get-Content $envFile0 -Encoding UTF8) { if ($l -match '^\s*([A-Z_]+)\s*=\s*([^#]*)') { $v = $matches[2].Trim().Trim('"'); if ($v) { $cfg[$matches[1]] = $v } } }
+}
+$sistema = Split-Path -Parent $datos
+$pbixEng = if ($cfg["SCM_PBIX_ENGASTE"]) { $cfg["SCM_PBIX_ENGASTE"] } else { Join-Path $sistema "LC_Engaste.pbix" }
+$pbixAco = if ($cfg["SCM_PBIX_ACOND"]) { $cfg["SCM_PBIX_ACOND"] } else { Join-Path $sistema "LC_Acondicionado.pbix" }
+$hubSp = Join-Path $repo "data\sharepoint\hub\Produccion"
+
 function Test-Grafana {
     if ($env:GRAFANA_TOKEN -or $env:GRAFANA_USER) { return $true }
     $envFile = Join-Path $repo ".env"
@@ -41,7 +51,20 @@ try {
     } else {
         Write-Host "0/3 Grafana sin credenciales (GRAFANA_TOKEN en .env): se usa Reales_Validados.csv manual" -ForegroundColor DarkGray
     }
-    $args_ingest = @("-m", "scm.ingest", "--hub", "--pcp", $pcp)
+    if ($cfg["SCM_CLIENT_ID"] -and $cfg["SCM_TENANT_ID"]) {
+        Write-Host "0/3 SharePoint: descargando PCP, cuadro y Hub si cambiaron (scm.sharepoint)" -ForegroundColor Cyan
+        & $Python -m scm.sharepoint --todo
+        if ($LASTEXITCODE) { Write-Warning "SharePoint no respondió del todo (¿sesión vencida? .\scripts\conectar_sharepoint.ps1). Se usan los archivos locales." }
+    }
+    # Hub: la descarga directa (si existe y es más nueva) manda sobre la carpeta sincronizada por OneDrive
+    $hubArg = @("--hub")
+    if (Test-Path (Join-Path $hubSp "Engaste.csv")) {
+        $sync = Join-Path $HOME "Unilene SAC\Hub de Datos - Datos e IA\Produccion\Engaste.csv"
+        if (-not (Test-Path $sync) -or (Get-Item (Join-Path $hubSp "Engaste.csv")).LastWriteTime -ge (Get-Item $sync).LastWriteTime) { $hubArg = @("--hub", $hubSp) }
+    }
+    $args_ingest = @("-m", "scm.ingest") + $hubArg + @("--pcp", $pcp)
+    if (Test-Path $pbixEng) { $args_ingest += @("--pbix-engaste", $pbixEng) }
+    if (Test-Path $pbixAco) { $args_ingest += @("--pbix-acond", $pbixAco) }
     if (Test-Path $control) { $args_ingest += @("--control", $control) }
     if (Test-Path $reales) { $args_ingest += @("--reales", $reales) }
     if (Test-Path $cuadro) { $args_ingest += @("--cuadro", $cuadro) }

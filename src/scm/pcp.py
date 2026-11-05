@@ -116,7 +116,7 @@ def plan_of(ws) -> pd.DataFrame:
     df["s_und_std"] = (df.horas_std * 3600 / df.cant_pedida).where(df.cant_pedida > 0)
     df["licitacion_mexico"] = df.cliente.astype(str).str.upper().str.contains("BIRMEX|INSOMED|IMPOEXPO", regex=True)
     keep = ["orden_fabricacion", "fecha_produccion", "item", "codsut", "descripcion", "cliente", "canal", "pedido", "condicion",
-            "familia_cod", "lotear", "cant_pedida", "horas_std", "s_und_std", "cant_engaste", "fecha_engaste", "cant_acond",
+            "familia_cod", "lotear", "cant_programada", "cant_pedida", "horas_std", "s_und_std", "cant_engaste", "fecha_engaste", "cant_acond",
             "fecha_acond", "cant_encajado", "fecha_encajado", "fecha_pt", "licitacion_mexico"]
     return df[df.condicion != "ANULADO"][keep].reset_index(drop=True)
 
@@ -135,6 +135,35 @@ def plan_etapa_dia(of: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(partes, ignore_index=True)[["fecha", "etapa", "cantidad", "ordenes", "licitacion", "horas_std"]]
 
 
+def segmento(canal, licitacion_mexico) -> str:
+    """LICITACION_MX (Birmex/Insomed/Impoexpo), LICITACION_OTRAS (canal Licitaciones) o REGULAR (el resto)."""
+    if bool(licitacion_mexico):
+        return "LICITACION_MX"
+    return "LICITACION_OTRAS" if _txt(canal).startswith("LICITACION") else "REGULAR"
+
+
+def meta_pcp_dia(of: pd.DataFrame) -> pd.DataFrame:
+    """Lo que PCP programó por día y etapa = Σ Cantidad Programada de las OF cuya fecha ENGASTE / ACOND, / ENCAJADO es
+    ese día (misma regla que MetaEngaste y MetaAcondicionado de los Power BI de Producción). Si PCP re-fecha una OF
+    atrasada, sale del día original: la meta de días pasados es la del PCP vigente, igual que en Power BI."""
+    cols = ["fecha", "etapa", "segmento", "canal", "cantidad", "ordenes"]
+    if of is None or of.empty:
+        return pd.DataFrame(columns=cols)
+    of = of.copy()
+    cant = pd.to_numeric(of.get("cant_programada"), errors="coerce") if "cant_programada" in of else None
+    of["cant_meta"] = cant.fillna(pd.to_numeric(of.cant_pedida, errors="coerce")) if cant is not None else of.cant_pedida
+    of["segmento"] = [segmento(c, l) for c, l in zip(of.canal, of.licitacion_mexico)]
+    partes = []
+    for etapa, fecha in (("ENGASTE", "fecha_engaste"), ("ACONDICIONADO", "fecha_acond"), ("ENCAJADO", "fecha_encajado")):
+        x = of[pd.notna(of[fecha]) & (of.cant_meta > 0)]
+        g = x.groupby([fecha, "segmento", "canal"]).agg(cantidad=("cant_meta", "sum"),
+                                                        ordenes=("orden_fabricacion", "nunique")).reset_index()
+        partes.append(g.rename(columns={fecha: "fecha"}).assign(etapa=etapa))
+    out = pd.concat(partes, ignore_index=True)
+    out["fecha"] = pd.to_datetime(out.fecha).dt.date
+    return out[cols]
+
+
 def leer_pcp(path) -> dict[str, pd.DataFrame]:
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     nombres = {_txt(n): n for n in wb.sheetnames}
@@ -142,7 +171,8 @@ def leer_pcp(path) -> dict[str, pd.DataFrame]:
         "plan_engaste_dia": plan_engaste(wb[nombres["PROGRAMACION"]]),
         "real_operacion_dia": real_operacion(wb[nombres["INGRESOS"]]),
         "lotes_pcp": lotes(wb[nombres["BD"]]),
-        "plan_pcp_of": plan_of(wb[nombres["PCP"]]),
+        "plan_pcp_of": (of := plan_of(wb[nombres["PCP"]])),
+        "meta_pcp_dia": meta_pcp_dia(of),
     }
 
 
