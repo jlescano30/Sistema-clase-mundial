@@ -59,6 +59,8 @@ button.pri{background:var(--brand);color:#fff}:root[data-theme="dark"] button.pr
 .tabs button[aria-selected="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
 :root[data-theme="dark"] .tabs button[aria-selected="true"]{color:#0e1626}
 .tab{display:none}.tab.on{display:block}
+.vctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0;font-size:12.5px}.vctl input,.vctl select{font:inherit;padding:4px 6px;border:1px solid var(--axis);border-radius:6px;background:var(--surface);color:var(--ink)}
+.hbar{display:grid;grid-template-columns:44px minmax(0,1fr) 70px;gap:8px;align-items:center;font-size:12px;margin:2px 0}.rec{border-left:4px solid var(--s2);padding:6px 10px;margin:0 0 8px;background:var(--surface-2);border-radius:6px}.rec.ALTA{border-left-color:var(--bad)}.rec.MEDIA{border-left-color:#d99a00}.rec.OK{border-left-color:var(--good)}.rec b{display:block}.rec small{color:var(--muted)}
 /* layout */
 .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
 .g21{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
@@ -150,7 +152,7 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
 @media (max-width:1250px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:980px){.g2,.g21,.g3,.sim{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:1fr 1fr}.stage:nth-child(2)::after{display:none}.g4,.mini{grid-template-columns:1fr 1fr}}
 @media (max-width:600px){.kpis{grid-template-columns:1fr 1fr}.hero{grid-template-columns:1fr}.flow{grid-template-columns:1fr}.stage::after{display:none}.upd{display:none}}
-@media print{.tabs,.tbtn,.ctl,.ask,.sug,.presets{display:none}.tab{display:block!important;break-inside:avoid}.topbar{background:none}}
+@media print{.tabs,.tbtn,.ctl,.ask,.sug,.presets,.vctl{display:none}.tab{display:block!important;break-inside:avoid}.topbar{background:none}}
 </style>
 </head>
 <body>
@@ -159,13 +161,14 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
   <img class="logo" src="/static/assets/logo_largo.png" alt="Unilene">
   <div class="tb"><h1>Torre de Control de Producción · Suturas</h1><p>Licitación México (1.ª entrega 5.5 M al 05/01) + pedidos regulares · control diario, noviembre–diciembre y qué hacer para cumplir</p></div>
   <dl class="upd" id="upd"></dl>
-  <div class="tbtn"><button id="fs" class="pri" type="button">⛶ Pantalla completa</button><button id="pr" type="button">Imprimir</button><button id="theme" type="button" aria-label="Cambiar tema">◐</button></div>
+  <div class="tbtn"><button id="refrescar" type="button" title="Volver a leer los datos">⟳ Actualizar</button><button id="fs" class="pri" type="button">⛶ Pantalla completa</button><button id="pr" type="button">Imprimir</button><button id="theme" type="button" aria-label="Cambiar tema">◐</button></div>
 </header>
 
 <section class="hero" id="hero"></section>
 <section class="kpis" id="kpis"></section>
 
 <nav class="tabs" role="tablist" id="tabs">
+  <button role="tab" data-t="vivo">▶ En vivo por fechas</button>
   <button role="tab" data-t="hoy" aria-selected="true">1 · Hoy y ayer</button>
   <button role="tab" data-t="diario">2 · Diario y semanas</button>
   <button role="tab" data-t="meses">3 · Nov–Dic y pedidos</button>
@@ -174,6 +177,32 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
   <button role="tab" data-t="ia">6 · Asistente IA</button>
   <button role="tab" data-t="datos">7 · Datos</button>
 </nav>
+
+<!-- EN VIVO POR FECHAS -->
+<section class="tab" id="t-vivo">
+  <div class="card">
+    <div class="ch"><h2>Producción por fechas: ¿cuánto hicimos y cumplimos?</h2>
+      <div class="seg presets" id="v-pre"></div></div>
+    <div class="vctl">
+      <label>Desde <input type="date" id="v-d1"></label><label>Hasta <input type="date" id="v-d2"></label>
+      <button type="button" id="v-ir" class="pri">Ver rango</button>
+      <label>Actualizar cada <select id="v-auto"><option value="0">manual</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option></select></label>
+      <button type="button" id="v-ref">⟳ Actualizar ahora</button>
+    </div>
+    <p class="note" id="v-info"></p>
+    <div class="kpis" id="v-kpi"></div>
+  </div>
+  <div class="g21">
+    <div class="card"><h2>Día por día: licitación, regulares y meta</h2><p class="note">Meta diaria = licitación + regulares (Gold). Engaste separado por lote: licitación México o regular según UNIFICADO PCP.</p><div class="tw" id="v-dia"></div></div>
+    <div class="card"><h2>Qué hacer</h2><p class="note">Reglas deterministas sobre los números del periodo.</p><div id="v-rec"></div></div>
+  </div>
+  <div class="g2">
+    <div class="card"><h2>2 turnos: T1 (07–17 + HE 17–20) vs T2 (21–05)</h2><p class="note">Engaste: 45 máquinas × 2 turnos = 90 puestos.</p><div class="tw" id="v-turno"></div></div>
+    <div class="card"><h2 id="v-hora-t">Avance por hora</h2><div id="v-hora"></div></div>
+  </div>
+  <div class="card"><div class="ch"><h2>Personas: producción, eficiencia y merma</h2><select id="v-proc"></select></div>
+    <p class="note">Solo uso interno (no se envía al asistente IA). Eficiencia = Σcantidad / Σesperada; objetivo 85 %.</p><div class="tw" id="v-pers" style="max-height:480px"></div></div>
+</section>
 
 <!-- 1 HOY Y AYER -->
 <section class="tab on" id="t-hoy">
@@ -762,7 +791,75 @@ $("#theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r
 $("#fs").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
 $("#pr").onclick=()=>window.print();
 addEventListener("resize",()=>{if(D)redibuja()});
-cargar();
+/* ---------- EN VIVO POR FECHAS (/api/vivo) ---------- */
+const VIVO={preset:"ayer",desde:null,hasta:null,timer:null,data:null,
+  PROC:{ENGASTE:"Engaste",ACONDICIONADO:"Acondicionado",ENROLLADO:"Enrollado",ENSOBRADO:"Ensobrado",ALUPOL:"Alupol",ETIQUETADO:"Etiquetado",ENCAJADO:"Encajado (PT)"}};
+const PN=p=>VIVO.PROC[p]||p;
+const ORDP=c=>{const i=Object.keys(VIVO.PROC).indexOf(String(c).toUpperCase());return i<0?99:i};
+async function vivoCargar(){
+  if(!EN_LINEA){$("#v-info").innerHTML='Esta pestaña necesita la app (<b>http://localhost:8080/torre</b> o el servidor). El HTML autocontenido no consulta datos en vivo.';return}
+  const q=new URLSearchParams({preset:VIVO.preset});
+  if(VIVO.preset==="rango"){q.set("desde",VIVO.desde);q.set("hasta",VIVO.hasta||VIVO.desde)}
+  $("#v-info").textContent="Consultando…";
+  try{VIVO.data=await fetch("/api/vivo?"+q).then(r=>{if(!r.ok)throw r.status;return r.json()});vivoRender()}
+  catch(e){$("#v-info").textContent="No se pudo consultar /api/vivo ("+e+")"}
+}
+function vivoRender(){
+  const V=VIVO.data,P=V.periodo;
+  $$("#v-pre button").forEach(b=>b.classList.toggle("on",b.dataset.p===P.preset));
+  $("#v-d1").value=P.desde;$("#v-d2").value=P.hasta;
+  $("#v-info").innerHTML=`<b>${esc(P.etiqueta)}</b> · ${P.dias} día(s) · fuente <b>${V.fuente==="sql"?"SQL en vivo (SatelliteCore)":"archivos (Gold)"}</b> · consultado ${esc(V.actualizado)}`+(V.aviso?` · <span class="st warn">${esc(V.aviso)}</span>`:"");
+  $("#v-kpi").innerHTML=(V.procesos||[]).map(p=>{
+    const c=p.cumplimiento,cls=!nz(c)?"acc":c>=1?"ok":c>=.85?"warn":"bad";
+    const lic=nz(p.licitacion)&&p.cantidad?`<br>licitación ${fmt(p.licitacion)} · regular ${fmt(p.regular)}${p.sin_lote?` · sin lote ${fmt(p.sin_lote)}`:""}`:"";
+    const pe=[nz(p.personas_dia)?fmt(p.personas_dia)+" personas/día":"",nz(p.eficiencia)?"efic. "+pct1(p.eficiencia):"",nz(p.merma_pct)?"merma "+pct1(p.merma_pct):""].filter(Boolean).join(" · ");
+    return `<div class="kpi ${cls}"><h3>${esc(PN(p.proceso))}</h3><output>${fmt(p.cantidad)}</output><p>meta ${fmt(p.meta)} · ${st(c)}<br>${pe}${lic}${p.ultimo_registro?`<br><span class="src">último registro ${esc(p.ultimo_registro)}</span>`:""}</p></div>`}).join("")
+    ||'<p class="note">Sin producción registrada en el periodo.</p>';
+  const R=V.por_dia||[],FIJAS=["fecha","meta","meta_licitacion","meta_regulares","cumple","engaste_licitacion","engaste_regular"];
+  const cols=[...new Set(R.flatMap(r=>Object.keys(r)))].filter(k=>!FIJAS.includes(k)).sort((a,b)=>ORDP(a)-ORDP(b));
+  const hasLic=R.some(r=>nz(r.engaste_licitacion)),tot=k=>R.reduce((a,r)=>a+(+r[k]||0),0);
+  const fila=(lab,g,cls="")=>`<tr class="${cls}"><td class="l">${lab}</td><td>${fmt(g("meta"))}</td><td>${fmt(g("meta_licitacion"))}</td><td>${fmt(g("meta_regulares"))}</td>${hasLic?`<td>${fmt(g("engaste_licitacion"))}</td><td>${fmt(g("engaste_regular"))}</td>`:""}${cols.map(c=>`<td>${fmt(g(c))}</td>`).join("")}<td>${st(nz(g("engaste"))&&g("meta")?g("engaste")/g("meta"):null)}</td></tr>`;
+  $("#v-dia").innerHTML=R.length?`<table><thead><tr><th class="l">Fecha</th><th>Meta</th><th>Meta licit.</th><th>Meta reg.</th>${hasLic?"<th>Engaste licit.</th><th>Engaste reg.</th>":""}${cols.map(c=>`<th>${esc(PN(c.toUpperCase()))}</th>`).join("")}<th>Engaste vs meta</th></tr></thead><tbody>`
+    +R.map(r=>fila(`${DSEM[new Date(r.fecha+"T00:00").getDay()]} ${dm(r.fecha)}`,k=>r[k])).join("")
+    +(R.length>1?fila("Total",tot,"tot"):"")+"</tbody></table>":'<p class="note">Sin datos.</p>';
+  $("#v-rec").innerHTML=(V.recomendaciones||[]).map(r=>`<div class="rec ${esc(r.nivel)}"><b>${esc(r.titulo)}</b>→ ${esc(r.accion)}<br><small>Responsable: ${esc(r.responsable)} · ${esc(r.nivel)}</small></div>`).join("")||'<p class="note">Sin alertas.</p>';
+  const T=V.por_turno||[];
+  $("#v-turno").innerHTML=T.length?`<table><thead><tr><th class="l">Proceso</th><th>Turno</th><th>Cantidad</th><th>Personas</th><th>Und/persona</th><th>Eficiencia</th></tr></thead><tbody>${T.map(t=>`<tr><td class="l">${esc(PN(t.proceso))}</td><td>${esc(t.turno)}</td><td>${fmt(t.cantidad)}</td><td>${fmt(t.personas)}</td><td>${fmt(t.und_persona)}</td><td>${pct1(t.eficiencia)}</td></tr>`).join("")}</tbody></table>`
+    :'<p class="note">El detalle por turno y por persona llega con la conexión SQL en vivo (vistas torre.* sobre SatelliteCore).</p>';
+  const Hh=(V.por_hora||[]).filter(h=>h.proceso==="ENGASTE").sort((a,b)=>a.hora-b.hora),mx=Math.max(1,...Hh.map(h=>+h.cantidad||0));
+  $("#v-hora-t").textContent=`Engaste por hora (${dm(P.hasta)})`;
+  $("#v-hora").innerHTML=Hh.length?Hh.map(h=>`<div class="hbar"><span>${String(h.hora).padStart(2,"0")}:00</span><div class="bar"><i style="width:${(h.cantidad/mx*100).toFixed(1)}%"></i></div><b>${fmt(h.cantidad)}</b></div>`).join("")
+    :'<p class="note">Sin registros por hora (requiere SQL en vivo).</p>';
+  const PS=V.personas||[],procs=[...new Set(PS.map(p=>p.proceso))],sel=$("#v-proc"),cur=sel.value;
+  sel.innerHTML=procs.map(p=>`<option value="${esc(p)}">${esc(PN(p))}</option>`).join("");
+  if(procs.includes(cur))sel.value=cur;
+  vivoPersonas();
+}
+function vivoPersonas(){
+  const PS=(VIVO.data?.personas||[]).filter(p=>p.proceso===$("#v-proc").value);
+  const ef=v=>!nz(v)?"—":`<span class="st ${v>=EF_OBJ?"ok":v>=.7?"warn":"bad"}">${pct1(v)}</span>`;
+  $("#v-pers").innerHTML=PS.length?`<table><thead><tr><th class="l">Persona</th><th>Turno</th><th>Días</th><th>Cantidad</th><th>Und/día</th><th>Eficiencia</th><th>Brecha vs 85%</th><th>Merma</th></tr></thead><tbody>${PS.map(p=>`<tr><td class="l">${esc(p.nombre)}</td><td>${esc(p.turno||"")}</td><td>${fmt(p.dias)}</td><td>${fmt(p.cantidad)}</td><td>${fmt(p.und_dia)}</td><td>${ef(p.eficiencia)}</td><td class="${nz(p.eficiencia)&&p.eficiencia<EF_OBJ?"neg":""}">${nz(p.eficiencia)?((p.eficiencia-EF_OBJ)*100).toFixed(1)+" pp":"—"}</td><td>${pct1(p.merma_pct)}</td></tr>`).join("")}</tbody></table>`
+    :'<p class="note">Sin detalle por persona en esta fuente.</p>';
+}
+function vivoInit(){
+  const PR={hoy:"Hoy",ayer:"Ayer",hace7:"Hace 1 semana",semana:"Esta semana",semana_pasada:"Semana pasada",mes:"Este mes",mes_anterior:"Mes anterior"};
+  $("#v-pre").innerHTML=Object.entries(PR).map(([k,v])=>`<button type="button" data-p="${k}">${v}</button>`).join("");
+  $$("#v-pre button").forEach(b=>b.onclick=()=>{VIVO.preset=b.dataset.p;vivoCargar()});
+  $("#v-ir").onclick=()=>{VIVO.preset="rango";VIVO.desde=$("#v-d1").value;VIVO.hasta=$("#v-d2").value||VIVO.desde;if(VIVO.desde)vivoCargar()};
+  $("#v-ref").onclick=vivoCargar;$("#v-proc").onchange=vivoPersonas;
+  let a=30;try{a=+(localStorage.getItem("torre_auto")??30)}catch(e){}
+  $("#v-auto").value=String(a);
+  const prog=()=>{clearInterval(VIVO.timer);const m=+$("#v-auto").value;try{localStorage.setItem("torre_auto",m)}catch(e){}
+    if(m>0)VIVO.timer=setInterval(()=>{vivoCargar();recargarTorre()},m*60000)};
+  $("#v-auto").onchange=prog;prog();vivoCargar();
+}
+async function recargarTorre(){
+  if(!EN_LINEA)return location.reload();
+  try{D=await fetch("/api/torre").then(r=>r.json());render()}catch(e){}
+}
+$("#refrescar").onclick=()=>{recargarTorre();vivoCargar()};
+
+cargar().then(vivoInit);
 </script>
 </body>
 </html>

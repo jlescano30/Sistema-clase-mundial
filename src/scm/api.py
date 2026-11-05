@@ -147,6 +147,19 @@ def torre():
     return datos_torre(gold.tablas(), gold.generado())
 
 
+@app.get("/api/vivo")
+def produccion_vivo(preset: str = Query("ayer", pattern="^(hoy|ayer|hace7|semana|semana_pasada|mes|mes_anterior|rango)$"),
+                    desde: dt.date | None = None, hasta: dt.date | None = None):
+    """Producción por rango de fechas (SQL en vivo, caché 5 min; sin SQL usa el Gold): procesos, días, turnos, personas."""
+    from scm import vivo
+    from scm.reporte_torre import historia
+    t = gold.tablas()
+    est = t.get("dim_estado_general", pd.DataFrame())
+    hoy_gold = pd.to_datetime(est.fecha.iloc[0]).date() if len(est) else dt.date.today()
+    hist = [] if vivo.sql_configurado() else historia(t, hoy_gold, desde=dt.date(hoy_gold.year - 1, 1, 1))
+    return vivo.resumen(t, hist, preset, desde, hasta)
+
+
 @app.post("/api/asistente")
 def asistente(p: Pregunta, user: str = Depends(usuario)):
     """Asistente IA (Claude con herramientas sobre el Gold); sin API key responde el asesor determinista."""

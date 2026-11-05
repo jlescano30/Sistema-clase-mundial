@@ -9,6 +9,7 @@
 #   /datos/Reales_Validados.csv              reales de Grafana / manuales (opcional)
 # Uso: job_torre.sh            -> bucle: cada hora entre SCM_HORA_INI y SCM_HORA_FIN
 #      job_torre.sh --una-vez  -> una sola corrida (la usa deploy_ubuntu.sh)
+# Frecuencia: SCM_JOB_MINUTOS (por defecto 30). La pestaña "En vivo" consulta SQL directo (caché 5 min).
 set -u
 DATOS=${SCM_DATOS:-/datos}
 HORA_INI=${SCM_HORA_INI:-6}
@@ -20,6 +21,9 @@ corrida() {
   reales="$DATOS/Reales_Validados.csv"
   if [ -n "${GRAFANA_TOKEN:-}${GRAFANA_USER:-}" ]; then
     python -m scm.grafana --reales "$reales" || echo "Aviso: Grafana no respondió; se usa Reales_Validados.csv tal como está"
+  fi
+  if [ -n "${SCM_CLIENT_ID:-}" ] && [ -n "${SCM_SP_ARCHIVOS:-}" ]; then
+    python -m scm.sharepoint --destino "$DATOS" || echo "Aviso: SharePoint no respondió; se usan los Excel de la última descarga"
   fi
   set -- -m scm.ingest
   [ -d "$DATOS/hub" ] && set -- "$@" --hub "$DATOS/hub"
@@ -40,5 +44,5 @@ while true; do
   if [ "${h:-0}" -ge "$HORA_INI" ] && [ "${h:-0}" -le "$HORA_FIN" ]; then
     corrida || echo "=== $(date '+%F %T') la corrida falló; se reintenta en 1 h ==="
   fi
-  sleep 3600
+  sleep $(( ${SCM_JOB_MINUTOS:-30} * 60 ))
 done

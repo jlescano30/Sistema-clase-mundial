@@ -52,6 +52,15 @@ try {
     Write-Host "3/3 Generando $html" -ForegroundColor Cyan
     & $Python -m scm.reporte_torre --copia $html; if ($LASTEXITCODE) { throw "fallo reporte_torre" }
     if ($Servidor) {
+        # Si quedó una Torre anterior escuchando en 8080 (python), se detiene para no ver la versión vieja
+        $ocupado = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue
+        foreach ($c in $ocupado) {
+            $proc = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
+            if ($proc -and $proc.ProcessName -like "python*") {
+                Write-Warning "Deteniendo una Torre anterior en el puerto 8080 (PID $($proc.Id), iniciada $($proc.StartTime))"
+                Stop-Process -Id $proc.Id -Force
+            } elseif ($proc) { throw "El puerto 8080 lo usa '$($proc.ProcessName)' (PID $($proc.Id)). Ciérrelo o use: cd src; python -m uvicorn scm.api:app --port 8099" }
+        }
         Write-Host "App en http://localhost:8080/torre  (Ctrl+C para detener)" -ForegroundColor Green
         Start-Process "http://localhost:8080/torre"
         & $Python -m uvicorn scm.api:app --host 0.0.0.0 --port 8080
