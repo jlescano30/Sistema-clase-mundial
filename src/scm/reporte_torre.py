@@ -152,12 +152,30 @@ def datos_torre(t: dict[str, pd.DataFrame], generado: str = "") -> dict:
     }
 
 
+def vivo_presets(t: dict, datos: dict) -> dict:
+    """Pestaña En vivo dentro del HTML autocontenido: cada periodo precalculado (sin API ni SQL)."""
+    from scm import vivo
+    est = datos.get("estado") or {}
+    hoy = pd.to_datetime(est.get("fecha")).date() if est.get("fecha") else None
+    if hoy is None:
+        return {}
+    hist = historia(t, hoy, desde=hoy.replace(day=1) - pd.Timedelta(days=62))
+    out = {}
+    for p in ("hoy", "ayer", "hace7", "semana", "semana_pasada", "mes", "mes_anterior"):
+        try:
+            out[p] = vivo.resumen(t, hist, p, hoy=hoy, solo_gold=True)
+        except Exception as ex:  # un periodo sin datos no debe romper el reporte
+            out[p] = {"error": str(ex)}
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--copia")
     a = ap.parse_args()
     g = GoldStore()
     datos = datos_torre(g.tablas(), g.generado())
+    datos["vivo_presets"] = vivo_presets(g.tablas(), datos)
     html = (ROOT / "dashboard" / "torre.html").read_text(encoding="utf-8")
     logo = base64.b64encode((ROOT / "dashboard" / "assets" / "logo_largo.png").read_bytes()).decode()
     html = html.replace(LOGO_URL, f"data:image/png;base64,{logo}")

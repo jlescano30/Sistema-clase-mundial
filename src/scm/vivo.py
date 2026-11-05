@@ -237,6 +237,8 @@ def _desde_gold(d1, d2, g, historia: list[dict]) -> dict:
         if col not in h:
             continue
         s = pd.to_numeric(h[col], errors="coerce")
+        if not s.notna().any():  # sin registro en el periodo: no se muestra como 0
+            continue
         n = pd.to_numeric(h[pers], errors="coerce") if pers and pers in h else pd.Series(dtype=float)
         procesos.append({"proceso": p, "cantidad": float(s.sum()), "personas": int(n.max()) if n.notna().any() else None,
                          "personas_dia": round(float(n.mean()), 1) if n.notna().any() else None,
@@ -295,17 +297,19 @@ def recomendar(r: dict, meta_total: float | None, laborables: int, turnos: pd.Da
 
 # ---------------------------------------------------------------- punto de entrada
 def resumen(g: dict, historia: list[dict] | None = None, preset: str = "ayer", desde: dt.date | None = None,
-            hasta: dt.date | None = None, hoy: dt.date | None = None) -> dict:
+            hasta: dt.date | None = None, hoy: dt.date | None = None, solo_gold: bool = False) -> dict:
     hoy = hoy or dt.date.today()
     d1, d2, etiqueta = rango(preset, desde, hasta, hoy)
     fuente, aviso = "gold", None
-    if sql_configurado():
+    if sql_configurado() and not solo_gold:
         try:
             r = _desde_sql(d1, d2, g, hoy)
             fuente = "sql"
         except Exception as ex:  # sin red o sin vistas: se informa y se usa el Gold
             aviso = f"SQL no disponible ({type(ex).__name__}): se muestran datos de archivos"
             r = _desde_gold(d1, d2, g, historia)
+    elif solo_gold:
+        aviso = "Corte del reporte: Hub de Datos y reales validados de Grafana (SatelliteCore)"
     else:
         aviso = "Sin conexión SQL en vivo (SCM_VIVO_* en .env): datos de archivos hasta la última actualización"
         r = _desde_gold(d1, d2, g, historia)

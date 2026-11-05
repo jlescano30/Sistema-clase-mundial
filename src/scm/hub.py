@@ -20,7 +20,10 @@ import pandas as pd
 
 from scm import headcount, mapping
 
-HUB_DEFECTO = Path(os.getenv("SCM_HUB_DIR", r"C:\Unilene\Lakehouse\Datos e IA\Produccion"))
+# Carpeta sincronizada por OneDrive del sitio Hub de Datos (se actualiza ~07:00). La copia de C:\Unilene\Lakehouse
+# dejó de sincronizar el 03/11: se usa solo si la sincronizada no existe.
+_HUB_SYNC = Path.home() / "Unilene SAC" / "Hub de Datos - Datos e IA" / "Produccion"
+HUB_DEFECTO = Path(os.getenv("SCM_HUB_DIR") or (_HUB_SYNC if _HUB_SYNC.exists() else r"C:\Unilene\Lakehouse\Datos e IA\Produccion"))
 DESDE = "2026-10-01"
 # el refresco del Hub corre de madrugada: si a esa hora marcó menos de este % de los que debían venir, el día es preliminar
 UMBRAL_PRELIMINAR = 0.5

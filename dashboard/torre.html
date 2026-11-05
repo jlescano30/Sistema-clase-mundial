@@ -797,7 +797,9 @@ const VIVO={preset:"ayer",desde:null,hasta:null,timer:null,data:null,
 const PN=p=>VIVO.PROC[p]||p;
 const ORDP=c=>{const i=Object.keys(VIVO.PROC).indexOf(String(c).toUpperCase());return i<0?99:i};
 async function vivoCargar(){
-  if(!EN_LINEA){$("#v-info").innerHTML='Esta pestaña necesita la app (<b>http://localhost:8080/torre</b> o el servidor). El HTML autocontenido no consulta datos en vivo.';return}
+  if(!EN_LINEA){const P=(D&&D.vivo_presets)||{};
+    if(VIVO.preset==="rango"||!P[VIVO.preset]||P[VIVO.preset].error){$("#v-info").innerHTML='En el HTML autocontenido hay periodos fijos (Hoy, Ayer, Semana pasada, Mes...). Para fechas libres y datos al minuto use la app (<b>/torre</b>).';if(VIVO.preset==="rango")return;VIVO.preset="ayer"}
+    if(P[VIVO.preset]&&!P[VIVO.preset].error){VIVO.data=P[VIVO.preset];vivoRender()}return}
   const q=new URLSearchParams({preset:VIVO.preset});
   if(VIVO.preset==="rango"){q.set("desde",VIVO.desde);q.set("hasta",VIVO.hasta||VIVO.desde)}
   $("#v-info").textContent="Consultando…";
