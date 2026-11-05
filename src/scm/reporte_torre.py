@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import asesor
+from scm import asesor, capacidad
 from scm.store import GoldStore, registros
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,6 +156,7 @@ def datos_torre(t: dict[str, pd.DataFrame], generado: str = "") -> dict:
         "reales_validados": registros(t.get("dim_reales_validados", vacio)),
         "archivos": registros(t.get("dim_archivos_entrada", vacio)),
         "semana": _semana(t, hoy),
+        "capacidad": capacidad.resumen_json(t, hoy),
         "pedidos_mx_total": {"pedidos": int(len(mx)), "pedida": float(mx.cant_pedida.sum()) if len(mx) else 0,
                              "pendiente": float(mx.cant_pendiente.sum()) if len(mx) else 0},
     }

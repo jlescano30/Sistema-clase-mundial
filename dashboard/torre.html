@@ -87,6 +87,12 @@ td.l,th.l{text-align:left;white-space:normal}
 tr.tot td{font-weight:700;background:var(--surface-2)}tr.hl td{background:color-mix(in srgb,var(--s3) 25%,transparent)}
 tr.wk td{color:var(--muted)}
 .src{font-size:10.5px;color:var(--muted)}
+.capg{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:12px;align-items:start}.capg>.card,.capg>div>.card{margin-bottom:12px}
+fieldset.pf{border:1px solid var(--border);border-radius:8px;padding:8px 10px 10px;margin:0}fieldset.pf legend{font-weight:650;color:var(--brand);font-size:12.5px;padding:0 4px}fieldset.pf legend small{color:var(--muted);font-weight:400}
+.pi{display:flex!important;justify-content:space-between;align-items:center;gap:8px;margin:5px 0!important;font-weight:500!important}.pi .num input{width:92px;font-size:13.5px;padding:4px 6px}.pi .num span{min-width:52px}
+.ck{display:inline-flex!important;align-items:center;gap:5px;margin:6px 12px 0 0!important;font-weight:500!important}
+#cp-ans .ans{font-size:15.5px}
+@media (max-width:980px){.capg{grid-template-columns:minmax(0,1fr)}}
 i.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .bar{position:relative;height:7px;background:var(--grid);border-radius:99px;overflow:hidden;min-width:70px}.bar i{position:absolute;inset:0 auto 0 0;background:var(--s1);border-radius:99px}
 /* verdict */
@@ -169,7 +175,8 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
 <section class="kpis" id="kpis"></section>
 
 <nav class="tabs" role="tablist" id="tabs">
-  <button role="tab" data-t="semana" aria-selected="true">0 · Semana vs programa PCP</button>
+  <button role="tab" data-t="cap" aria-selected="true">★ Capacidad engaste · turnos</button>
+  <button role="tab" data-t="semana">0 · Semana vs programa PCP</button>
   <button role="tab" data-t="vivo">▶ En vivo por fechas</button>
   <button role="tab" data-t="hoy">1 · Hoy y ayer</button>
   <button role="tab" data-t="diario">2 · Diario y semanas</button>
@@ -181,7 +188,35 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
 </nav>
 
 <!-- SEMANA: PROGRAMADO PCP VS REAL -->
-<section class="tab on" id="t-semana">
+<!-- ★ CAPACIDAD DE ENGASTE POR TURNO (GERENCIA) -->
+<section class="tab on" id="t-cap">
+  <div class="card">
+    <div class="ch"><h2>Capacidad de engaste por turno: ¿cuánto podemos, cuánto hacemos y cómo cumplimos?</h2>
+      <div class="seg" id="cp-ef" title="Con qué eficiencia calcular el esperado"><button data-v="obj">Eficiencia objetivo</button><button data-v="real">Eficiencia real observada</button></div></div>
+    <p class="note" id="cp-sub"></p>
+    <div id="cp-ans"></div>
+    <div class="kpis" id="cp-kpi" style="margin-top:10px"></div>
+  </div>
+  <div class="capg">
+    <div class="card"><h2>Parámetros (editables)</h2><p class="note">Cambie cualquier valor y todo se recalcula al instante. Se guarda solo en este navegador; «Volver al estándar» repone los valores de Producción.</p>
+      <div id="cp-form" class="ctl"></div></div>
+    <div>
+      <div class="card"><h2>Capacidad por turno</h2><p class="note">Capacidad = máquinas × uso × estándar por máquina (redondo / cuadrado). Esperado = capacidad × eficiencia. «% del estándar» = real ÷ (máquinas con registro × estándar); verde si supera la eficiencia objetivo del turno.</p>
+        <div class="tw"><table id="cp-turno"></table></div>
+        <ul class="why" id="cp-hall" style="margin-top:10px"></ul></div>
+      <div class="card"><h2>Día por día desde el lunes: turno día y turno noche</h2>
+        <div class="chart"><svg id="sv-cap" height="240"></svg><div class="tip"></div></div>
+        <div class="legend"><span><i class="sw" style="background:var(--s1)"></i>Turno día</span><span><i class="sw" style="background:var(--brand-dark)"></i>Turno noche</span><span><i class="dash"></i>Esperado con la configuración</span><span><i class="sw" style="background:var(--bad);height:3px"></i>Necesario por día para la meta</span></div>
+        <div class="tw" style="margin-top:10px"><table id="cp-dia"></table></div>
+        <p class="note" style="margin-top:8px">Turno día = registros de engaste que empiezan entre 06:00 y 18:59 (incluye la entrada temprana y la sobretiempo); turno noche = 19:00–05:59. La madrugada se cuenta en su día calendario, igual que el Power BI LC_Engaste. Fuente: registro de engaste (SatelliteCore, vía Hub o Power BI).</p></div>
+    </div>
+  </div>
+  <div class="card"><h2>¿Cómo cumplimos? Palancas en orden de facilidad</h2>
+    <p class="note">Cada fila se suma a la anterior, con los parámetros de arriba, hasta llegar a la meta. Cambie la meta o la eficiencia y el plan se recalcula.</p>
+    <div id="cp-plan"></div></div>
+</section>
+
+<section class="tab" id="t-semana">
   <div class="card">
     <div class="ch"><h2 id="sm-tit">Programado por PCP vs real, desde el lunes</h2>
       <div class="seg" id="sm-etapa"><button data-v="ENGASTE" class="on">Engaste</button><button data-v="ENROLLADO">Enrollado</button><button data-v="ACONDICIONADO">Acondicionado</button><button data-v="ENCAJADO">Producto terminado</button></div></div>
@@ -419,7 +454,7 @@ async function cargar(){
 
 function render(){
   H=(D.historia||[]).map(r=>({...r,fecha:d10(r.fecha)}));
-  header();hero();kpis();tabSemana();tabHoy();tabDiario();tabMeses();tabPersonas();simInit();chatInit();tabDatos();
+  header();hero();kpis();tabCap();tabSemana();tabHoy();tabDiario();tabMeses();tabPersonas();simInit();chatInit();tabDatos();
 }
 const E=()=>D.estado||{},HOY=()=>d10(E().fecha);
 const rowH=f=>H.find(r=>r.fecha===f)||{};
@@ -510,8 +545,8 @@ function tipOn(box,svg,S,html){const tip=box.querySelector(".tip");svg.onmousemo
 function bars(id,S,series,opt={}){ // series: [{k,color,stack}] ; opt.line:{k|v,color,label}
   const svg=$("#"+id),box=svg.parentElement,W=svg.clientWidth||900,Hh=+svg.getAttribute("height"),m={l:48,r:10,t:16,b:26},iw=W-m.l-m.r,ih=Hh-m.t-m.b;
   if(!S.length){svg.innerHTML="";return}
-  const tot=s=>series.reduce((a,se)=>a+(+s[se.k]||0),0),lv=s=>opt.line?(opt.line.v??+s[opt.line.k]):0;
-  const max=Math.max(1,...S.map(s=>Math.max(tot(s),lv(s)||0)))*(opt.pad||1.12),bw=iw/S.length,y=v=>m.t+ih-(v/max)*ih;
+  const tot=s=>series.reduce((a,se)=>a+(+s[se.k]||0),0),lv=s=>opt.line?(opt.line.v??+s[opt.line.k]):0,lv2=s=>opt.line2?(opt.line2.v??+s[opt.line2.k]):0;
+  const max=Math.max(1,...S.map(s=>Math.max(tot(s),lv(s)||0,lv2(s)||0)))*(opt.pad||1.12),bw=iw/S.length,y=v=>m.t+ih-(v/max)*ih;
   let g=axes(svg,W,Hh,m,max,opt.fmtY||(v=>v>=1e3?Math.round(v/1e3)+"k":Math.round(v)));
   S.forEach((s,i)=>{let base=0;const x=m.l+i*bw+1,w=Math.max(2,bw-3);
     series.forEach(se=>{const v=+s[se.k]||0;if(!v)return;const col=typeof se.color==="function"?se.color(s):se.color;g+=`<rect x="${x}" y="${y(base+v)}" width="${w}" height="${Math.max(0,y(base)-y(base+v))}" fill="${col}" rx="2"/>`;base+=v});
@@ -519,6 +554,7 @@ function bars(id,S,series,opt={}){ // series: [{k,color,stack}] ; opt.line:{k|v,
     if(i%Math.ceil(S.length/16)===0)g+=`<text x="${x+w/2}" y="${Hh-8}" font-size="10" text-anchor="middle" fill="var(--muted)">${dm(s.fecha)}</text>`;
     g+=`<rect x="${m.l+i*bw}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent" data-i="${i}"/>`});
   if(opt.line){let p="";S.forEach((s,i)=>{const v=lv(s);if(nz(v)&&v>0)p+=`M${m.l+i*bw},${y(v)} h${bw} `});g+=`<path d="${p}" stroke="${opt.line.color||"var(--target)"}" stroke-width="2" stroke-dasharray="5 4" fill="none" pointer-events="none"/>`}
+  if(opt.line2){let p="";S.forEach((s,i)=>{const v=lv2(s);if(nz(v)&&v>0)p+=`M${m.l+i*bw},${y(v)} h${bw} `});g+=`<path d="${p}" stroke="${opt.line2.color||"var(--bad)"}" stroke-width="2.5" fill="none" pointer-events="none"/>`}
   svg.setAttribute("viewBox",`0 0 ${W} ${Hh}`);svg.innerHTML=g;if(opt.tip)tipOn(box,svg,S,opt.tip);
 }
 
@@ -852,10 +888,155 @@ function semanaRender(){
     "«Debimos» = lo que PCP tiene programado ese día en la hoja PCP vigente; si PCP re-fecha una OF atrasada, sale del día original (igual que en los Power BI de Producción).";
 }
 
+/* ---------- ★ CAPACIDAD DE ENGASTE POR TURNO (Gerencia, parámetros editables) ---------- */
+const CAPK="torre_cap_v1";
+let CP=null,CP_EF="obj",CP_META="plan";
+const gp=(o,k)=>k.split(".").reduce((a,x)=>a?.[x],o);
+const sp=(o,k,v)=>{const ks=k.split(".");let a=o;ks.slice(0,-1).forEach(x=>a=a[x]);a[ks[ks.length-1]]=v};
+function cpDef(){const p=(D.capacidad||{}).parametros||{},dd=p.dia||{},nn=p.noche||{};
+  return {tot:p.maquinas_total??42,ino:p.inoperativas??5,sr:p.estandar_redondo??2500,sc:p.estandar_cuadrado??3500,horas:p.horas_turno??8,
+    d:{r:dd.redondo??23,c:dd.cuadrado??14,uso:dd.uso??1,ef:dd.eficiencia??.68,hor:dd.horario||"07:00–17:15"},
+    n:{r:nn.redondo??12,c:nn.cuadrado??0,uso:nn.uso??1,ef:nn.eficiencia??.5,hor:nn.horario||"19:00–05:15"},
+    desde:p.desde||"2026-11-02",hab:p.dias_habiles_mes??16,sab:p.sabados_mes??4,dom:p.domingos_mes??4,
+    sabOn:!!p.trabaja_sabados,domOn:!!p.trabaja_domingos,metaMan:0,planta:p.planta||"Planta 1"}}
+const CPF=[["Máquinas engastadoras",[["tot","Total en planta","máq"],["ino","Inoperativas","máq"]]],
+  ["Estándar por máquina en un turno",[["sr","Dado redondo","engastes"],["sc","Dado cuadrado","engastes"],["horas","Horas efectivas por turno","h"]]],
+  ["Turno día",[["d.r","Máquinas con dado redondo","máq"],["d.c","Máquinas con dado cuadrado","máq"],["d.uso","Uso de esas máquinas","%"],["d.ef","Eficiencia objetivo","%"]]],
+  ["Turno noche",[["n.r","Máquinas con dado redondo","máq"],["n.c","Máquinas con dado cuadrado","máq"],["n.uso","Uso de esas máquinas","%"],["n.ef","Eficiencia objetivo","%"]]],
+  ["Calendario del mes",[["desde","Inicio del control","fecha"],["hab","Días hábiles del mes","días"],["sab","Sábados","días"],["dom","Domingos","días"]]]];
+const ESPCT=k=>/\.(uso|ef)$/.test(k);
+function cpCargar(){CP=cpDef();try{const s=JSON.parse(localStorage.getItem(CAPK)||"null");if(s&&s.v===1){CP={...CP,...s.p,d:{...CP.d,...s.p.d},n:{...CP.n,...s.p.n}};CP_EF=s.ef||CP_EF;CP_META=s.meta||CP_META}}catch(e){}}
+function cpGuardar(){try{localStorage.setItem(CAPK,JSON.stringify({v:1,p:CP,ef:CP_EF,meta:CP_META}))}catch(e){}}
+function tabCap(){
+  if(!D.capacidad){$("#cp-ans").innerHTML='<div class="ans bad">Sin datos de capacidad: vuelva a correr scripts\\actualizar_torre.ps1</div>';return}
+  cpCargar();
+  $("#cp-form").innerHTML=CPF.map(([t,L])=>`<fieldset class="pf"><legend>${t}${t.startsWith("Turno día")?` <small id="cp-hd"></small>`:t.startsWith("Turno noche")?` <small id="cp-hn"></small>`:""}</legend>${L.map(([k,lab,u])=>
+    `<label class="pi"><span>${lab}</span><span class="num"><input data-k="${k}" type="${u==="fecha"?"date":"number"}" ${u==="fecha"?"":`min="0" step="${ESPCT(k)?1:k==="horas"?.5:1}"`} inputmode="decimal"><span>${u==="fecha"?"":u}</span></span></label>`).join("")}
+    ${t.startsWith("Calendario")?`<label class="ck"><input type="checkbox" id="cp-sabon"> Trabajar sábados</label><label class="ck"><input type="checkbox" id="cp-domon"> Trabajar domingos</label>`:""}
+    ${t.startsWith("Máquinas")?`<p class="hint" id="cp-ops"></p>`:""}</fieldset>`).join("")
+    +`<fieldset class="pf"><legend>Meta a cumplir</legend><div class="seg" id="cp-meta"><button data-v="plan">Plan del mes</button><button data-v="pcp">Programa PCP</button><button data-v="man">Manual</button></div>
+      <label class="pi" style="margin-top:8px"><span>Meta manual del mes</span><span class="num"><input id="cp-metaman" type="number" min="0" step="1000"><span>und</span></span></label><p class="hint" id="cp-metah"></p></fieldset>
+      <div class="presets"><button type="button" id="cp-reset">↺ Volver al estándar de Producción</button></div>`;
+  cpPintarForm();
+  $$("#cp-form input[data-k]").forEach(i=>i.oninput=()=>{const k=i.dataset.k;let v=i.type==="date"?i.value:+i.value;if(i.type!=="date"&&(!nz(i.value)||v<0))return;
+    if(ESPCT(k))v=v/100;sp(CP,k,v);cpGuardar();cpRender()});
+  $("#cp-sabon").onchange=e=>{CP.sabOn=e.target.checked;cpGuardar();cpRender()};
+  $("#cp-domon").onchange=e=>{CP.domOn=e.target.checked;cpGuardar();cpRender()};
+  $("#cp-metaman").oninput=e=>{CP.metaMan=+e.target.value||0;CP_META="man";cpGuardar();cpRender()};
+  $$("#cp-meta button").forEach(b=>b.onclick=()=>{CP_META=b.dataset.v;cpGuardar();cpRender()});
+  $$("#cp-ef button").forEach(b=>b.onclick=()=>{CP_EF=b.dataset.v;cpGuardar();cpRender()});
+  $("#cp-reset").onclick=()=>{try{localStorage.removeItem(CAPK)}catch(e){};CP=cpDef();CP_EF="obj";CP_META="plan";cpPintarForm();cpRender()};
+  cpRender();
+}
+function cpPintarForm(){
+  $$("#cp-form input[data-k]").forEach(i=>{const v=gp(CP,i.dataset.k);i.value=i.type==="date"?v:ESPCT(i.dataset.k)?Math.round(v*100):v});
+  $("#cp-sabon").checked=CP.sabOn;$("#cp-domon").checked=CP.domOn;$("#cp-metaman").value=CP.metaMan||"";
+}
+function cpReal(desde){const by={};
+  ((D.capacidad||{}).turnos||[]).forEach(r=>{const f=d10(r.fecha);if(f<desde)return;const t=r.turno==="NOCHE"?"N":"D";
+    const o=by[f]||(by[f]={fecha:f,D:0,N:0,mD:0,mN:0,pD:0,pN:0,LMX:0,LOT:0,REG:0});
+    o[t]+=+r.cantidad||0;o["m"+t]=Math.max(o["m"+t],+r.maquinas||0);o["p"+t]=Math.max(o["p"+t],+r.personas||0);
+    o[{LICITACION_MX:"LMX",LICITACION_OTRAS:"LOT"}[r.segmento]||"REG"]+=+r.cantidad||0});
+  return Object.values(by).sort((a,b)=>a.fecha<b.fecha?-1:1).map(o=>({...o,T:o.D+o.N}))}
+const dow=f=>new Date(f+"T00:00").getDay();
+const finMes=f=>f.slice(0,8)+String(new Date(+f.slice(0,4),+f.slice(5,7),0).getDate()).padStart(2,"0");
+function cpCap(P,ef){const h=(+P.horas||8)/8,t=(T,e)=>{const maq=(+T.r||0)+(+T.c||0),c100=((+T.r||0)*P.sr+(+T.c||0)*P.sc)*T.uso*h;
+    return {maq,pers:Math.round(maq*T.uso),c100,ef:e,esp:c100*e,stdm:maq?((+T.r||0)*P.sr+(+T.c||0)*P.sc)/maq*h:P.sr*h}};
+  const d=t(P.d,ef?ef.d:P.d.ef),n=t(P.n,ef?ef.n:P.n.ef);return {ops:P.tot-P.ino,d,n,c100:d.c100+n.c100,esp:d.esp+n.esp}}
+function cpDias(P,hoy,hasta){let cerr=0;for(let f=P.desde;f<hoy;f=addD(f,1)){const w=dow(f);if(w>=1&&w<=5)cerr++}
+  let lv=0,sabR=0,domR=0;for(let f=hoy;f<=hasta;f=addD(f,1)){const w=dow(f);if(w===6)sabR++;else if(w===0)domR++;else lv++}
+  const habR=hasta===finMes(hoy)?Math.max(0,P.hab-cerr):lv;sabR=Math.min(sabR,P.sab);domR=Math.min(domR,P.dom);
+  return {cerr,habR,sabR,domR,rest:habR+(P.sabOn?sabR:0)+(P.domOn?domR:0)}}
+function cpMeta(hoy){const C=D.capacidad||{},M=C.meta_mes||{},pc=(C.pcp_mes||[]).filter(r=>d10(r.fecha)>=CP.desde),fin=finMes(hoy);
+  const pcpHasta=pc.map(r=>d10(r.fecha)).sort().pop()||fin,sg=s=>pc.filter(r=>r.segmento===s).reduce((a,r)=>a+(+r.programado||0),0);
+  if(CP_META==="pcp")return {k:"pcp",tot:pc.reduce((a,r)=>a+(+r.programado||0),0),hasta:pcpHasta<hoy?hoy:pcpHasta,nom:`programa PCP de engaste ${dm(CP.desde)}–${dm(pcpHasta)}`,
+    det:`licitación México ${fmt(sg("LICITACION_MX"))} · otras licitaciones ${fmt(sg("LICITACION_OTRAS"))} · regulares ${fmt(sg("REGULAR"))}. El PCP programa solo los próximos días, por eso su meta llega al ${dm(pcpHasta)}.`};
+  if(CP_META==="man")return {k:"man",tot:+CP.metaMan||0,hasta:fin,nom:"meta manual del mes",det:"Escriba la meta del mes en el campo de arriba."};
+  return {k:"plan",tot:(M.licitacion||0)+(M.regulares||0),hasta:fin,nom:"plan del mes (1.ª entrega México + regulares)",
+    det:`licitación México ${fmt(M.licitacion)} (ritmo para llegar a 5.5 M al 05/01) + regulares ${fmt(M.regulares)}. Fuente: monitor de la Torre.`}}
+function cpEfReal(R,hoy,cap){const c=R.filter(r=>r.fecha<hoy&&r.T>0),s=k=>c.reduce((a,r)=>a+r[k],0);
+  const capD=c.reduce((a,r)=>a+r.mD*cap.d.stdm,0),capN=c.reduce((a,r)=>a+r.mN*cap.n.stdm,0);
+  return {d:capD?s("D")/capD:null,n:capN?s("N")/capN:null,mD:c.length?s("mD")/c.length:null,mN:c.length?s("mN")/c.length:null,pD:c.length?s("pD")/c.length:null,pN:c.length?s("pN")/c.length:null,
+    D:c.length?s("D")/c.length:null,N:c.length?s("N")/c.length:null,dias:c.length}}
+function cpSim(P,ef,hoy,hasta,hecho,meta){const cap=cpCap(P,ef),di=cpDias(P,hoy,hasta),pos=hecho+cap.esp*di.rest;return {cap,di,pos,ok:pos>=meta}}
+function cpPalancas(base,ef,hoy,hasta,hecho,meta){
+  const efOf=P=>ef?{d:Math.max(ef.d,P.d.ef),n:Math.max(ef.n,P.n.ef)}:null; // con eficiencia real, una meta mayor sube la real
+  const L=[
+    ["Eficiencia del turno día a 85 %",P=>P.d.ef<.85&&(P.d.ef=.85,true),"Jefatura de Engaste","material y OF listos antes del turno, cero esperas por cambio de dado, digitación al cierre de cada lote"],
+    ["Eficiencia del turno noche a 68 %",P=>P.n.ef<.68&&(P.n.ef=.68,true),"Supervisión turno noche","supervisor fijo de noche y mismo abastecimiento que el turno día"],
+    [`Reparar las ${base.ino} inoperativas y usarlas en el turno día`,P=>P.ino>0&&(P.d.r+=Math.min(P.ino,Math.max(0,P.tot-P.d.r-P.d.c)),P.ino=0,true),"Mantenimiento","repuestos y fecha de alta de cada máquina; dado redondo por defecto"],
+    ["Turno noche con las mismas máquinas que el día",P=>(P.n.r<P.d.r||P.n.c<P.d.c)&&(P.n.r=Math.max(P.n.r,P.d.r),P.n.c=Math.max(P.n.c,P.d.c),true),"RRHH + Jefatura de Planta","contratar o reasignar engastadores de noche (1 por máquina) y capacitarlos"],
+    ["Trabajar los sábados (2 turnos)",P=>!P.sabOn&&(P.sabOn=true,true),"Gerencia General + RRHH","programación de sábados, movilidad y pago"],
+    ["Horas extra: +1 h por turno (9 h efectivas)",P=>P.horas<9&&(P.horas=9,true),"Gerencia General + RRHH","cabe en los huecos 17:15–19:00 y 05:15–07:00 sin cruzar turnos; revisar fatiga y costo"],
+    ["Trabajar los domingos (2 turnos)",P=>!P.domOn&&(P.domOn=true,true),"Gerencia General","último recurso; rotación de descanso obligatoria"]];
+  const P=JSON.parse(JSON.stringify(base));let prev=cpSim(P,efOf(P),hoy,hasta,hecho,meta);const out=[];
+  for(const [t,ap,resp,que] of L){const pers0=prev.cap.d.pers+prev.cap.n.pers;if(!ap(P))continue;const s=cpSim(P,efOf(P),hoy,hasta,hecho,meta);if(s.pos-prev.pos<1){prev=s;continue}
+    out.push({t,resp,que,delta:s.pos-prev.pos,deltaDia:s.cap.esp-prev.cap.esp,pos:s.pos,ok:s.ok,pers:s.cap.d.pers+s.cap.n.pers-pers0,dias:s.di.rest});prev=s;if(s.ok)break}
+  return {L:out,fin:prev}}
+function cpRender(){
+  if(!CP||!D||!D.capacidad)return;
+  const P=CP,hoy=HOY()||D.capacidad.hoy,R=cpReal(P.desde),cerr=R.filter(r=>r.fecha<hoy),hoyR=R.find(r=>r.fecha===hoy)||{D:0,N:0,T:0,mD:0,mN:0};
+  const cap0=cpCap(P,null),ER=cpEfReal(R,hoy,cap0),efR=nz(ER.d)&&nz(ER.n)?{d:ER.d,n:ER.n}:null,usaR=CP_EF==="real"&&efR,cap=cpCap(P,usaR?efR:null);
+  const M=cpMeta(hoy),hecho=cerr.reduce((a,r)=>a+r.T,0),di=cpDias(P,hoy,M.hasta),falta=Math.max(0,M.tot-hecho),nec=di.rest?falta/di.rest:null,pos=hecho+cap.esp*di.rest;
+  const conD=cerr.filter(r=>r.T>0),prom=conD.length?hecho/conD.length:null,projR=prom!=null?hecho+prom*di.rest:null;
+  $$("#cp-meta button").forEach(b=>b.classList.toggle("on",b.dataset.v===CP_META));$$("#cp-ef button").forEach(b=>b.classList.toggle("on",b.dataset.v===(usaR?"real":"obj")));
+  $("#cp-hd").textContent=P.d.hor;$("#cp-hn").textContent=P.n.hor;
+  const av=[];if(P.d.r+P.d.c>cap.ops)av.push(`el turno día usa ${P.d.r+P.d.c} máquinas y solo hay ${cap.ops} operativas`);if(P.n.r+P.n.c>cap.ops)av.push(`el turno noche usa ${P.n.r+P.n.c} máquinas y solo hay ${cap.ops} operativas`);
+  $("#cp-ops").innerHTML=`<b>${cap.ops} operativas</b> = ${P.tot} − ${P.ino} inoperativas${av.length?`<br><span class="neg">Revise: ${av.join("; ")}.</span>`:""}`;
+  $("#cp-metah").innerHTML=`Usando: <b>${fmt(M.tot)}</b>, ${esc(M.nom)}. ${M.det}`;
+  $("#cp-sub").textContent=`${P.planta} · desde el lunes ${dm(P.desde)} hasta hoy ${dm(hoy)} · ${usaR?"eficiencia real observada":"eficiencia objetivo"} · meta: ${M.nom}`;
+  const ok=pos>=M.tot,lim=di.rest?Math.max(0,nec-cap.esp):0,hastaTxt=dm(M.hasta);
+  const efTxt=usaR?`la eficiencia real (día ${pct(efR.d)}, noche ${pct(efR.n)})`:`eficiencia ${pct(P.d.ef)} de día y ${pct(P.n.ef)} de noche`;
+  $("#cp-ans").innerHTML=`<div class="ans ${ok?"ok":"bad"}">${ok?`Sí se cumple: con la configuración actual se llega a ${fmt(pos)} al ${hastaTxt} (${pct(pos/M.tot)} de la meta).`
+      :`No alcanza: con ${cap.d.maq} máquinas de día y ${cap.n.maq} de noche, a ${efTxt}, se engastan ${fmt(cap.esp)} por día. Para la meta faltan ${fmt(nec)} por día: brecha de ${fmt(lim)} por día (${fmt(M.tot-pos)} al ${hastaTxt}).`}
+    <small>Llevamos ${fmt(hecho)} en ${cerr.length} días cerrados (promedio real ${fmt(prom)}/día).${projR!=null?` A ese ritmo llegamos a ${fmt(projR)} al ${hastaTxt} = ${pct(projR/(M.tot||1))} de la meta.`:""} Quedan ${di.rest} días de trabajo (${di.habR} hábiles${P.sabOn?` + ${di.sabR} sábados`:""}${P.domOn?` + ${di.domR} domingos`:""}), contando hoy.</small></div>`;
+  const kc=(v,ref)=>!nz(v)||!nz(ref)?"":v>=ref?"ok":v>=ref*.85?"warn":"bad";
+  $("#cp-kpi").innerHTML=[
+    ["acc","Capacidad al 100 % por día",fmt(cap.c100),`día ${fmt(cap.d.c100)} (${cap.d.maq} máq) + noche ${fmt(cap.n.c100)} (${cap.n.maq} máq)<br>si las ${cap.ops} fueran de dado redondo: ${fmt(cap.ops*P.sr)} por turno`],
+    ["","Esperado con eficiencia",fmt(cap.esp),`día ${pct(cap.d.ef)} → ${fmt(cap.d.esp)} · noche ${pct(cap.n.ef)} → ${fmt(cap.n.esp)}`],
+    [kc(prom,cap.esp),`Real promedio por día (desde ${dm(P.desde)})`,fmt(prom),`día ${fmt(ER.D)} · noche ${fmt(ER.N)}<br>${prom?`${pct(prom/cap.esp)} del esperado · ${pct(prom/cap.c100)} de la capacidad al 100 %`:""}`],
+    ["warn",`Hoy ${dm(hoy)} (en curso)`,fmt(hoyR.T),`día ${fmt(hoyR.D)} · noche ${fmt(hoyR.N)} · se digita durante y al cierre del turno`],
+    [nec==null?"":nec<=cap.esp?"ok":"bad","Necesario por día para la meta",nec==null?"—":fmt(nec),`faltan ${fmt(falta)} de ${fmt(M.tot)} en ${di.rest} días`],
+    [ok?"ok":"bad","Posible con esta configuración",fmt(pos),`${pct(pos/(M.tot||1))} de la meta al ${hastaTxt} · brecha ${sgn(pos-M.tot)}`]
+  ].map(k=>`<div class="kpi ${k[0]}"><h3>${k[1]}</h3><output>${k[2]}</output><p>${k[3]}</p></div>`).join("");
+  const fila=(n,T,c,re,m,p,cls="")=>`<tr class="${cls}"><td class="l" style="min-width:150px"><b>${n}</b>${T.hor?`<br><span class="src" style="white-space:nowrap">${T.hor} · ${P.horas} h efectivas</span>`:""}</td><td>${fmt(T.r)}</td><td>${fmt(T.c)}</td><td>${fmt(c.c100)}</td><td>${T.uso!=null?pct(T.uso):""}</td><td>${pct(c.ef)}</td><td><b>${fmt(c.esp)}</b></td><td>${fmt(c.pers)}</td><td><b>${fmt(re)}</b></td><td>${fmt(m)}</td><td>${fmt(p)}</td><td>${m?fmt(re/m):"—"}</td><td>${m&&c.stdm?(x=>`<span class="st ${x>=T.ef?"ok":x>=T.ef*.85?"warn":"bad"}" title="objetivo ${pct(T.ef)}">${pct(x)}</span>`)(re/(m*c.stdm)):"—"}</td></tr>`;
+  $("#cp-turno").innerHTML=`<tr><th class="l" rowspan="2">Turno</th><th colspan="7">Configuración (editable a la izquierda)</th><th colspan="5">Real promedio desde ${dm(P.desde)} (${ER.dias} días cerrados)</th></tr>
+    <tr><th>Dado redondo</th><th>Dado cuadrado</th><th>Capacidad 100 %</th><th>Uso</th><th>Eficiencia</th><th>Esperado</th><th>Engastadores</th><th>Engaste/día</th><th>Máquinas con registro</th><th>Personas</th><th>Por máquina</th><th>% del estándar</th></tr>`
+    +fila("Turno día",P.d,cap.d,ER.D,ER.mD,ER.pD)+fila("Turno noche",P.n,cap.n,ER.N,ER.mN,ER.pN)
+    +`<tr class="tot"><td class="l">Total por día (2 turnos)</td><td>${fmt(P.d.r+P.n.r)}</td><td>${fmt(P.d.c+P.n.c)}</td><td>${fmt(cap.c100)}</td><td></td><td>${pct(cap.esp/(cap.c100||1))}</td><td>${fmt(cap.esp)}</td><td>${fmt(cap.d.pers+cap.n.pers)}</td><td>${fmt(prom)}</td><td>${fmt((ER.mD||0)+(ER.mN||0))}</td><td>${fmt((ER.pD||0)+(ER.pN||0))}</td><td></td><td></td></tr>`;
+  // día por día
+  const necD=nec,G=R.map(r=>({...r,esp:cap.esp,nec:necD}));
+  bars("sv-cap",G,[{k:"D",color:"var(--s1)"},{k:"N",color:"var(--brand-dark)"}],{line:{k:"esp"},line2:nec?{k:"nec",color:"var(--bad)"}:null,
+    label:g=>g.T?fmtM(g.T):"",tip:g=>`<b>${DSEM[dow(g.fecha)]} ${g.fecha}</b>${g.fecha===hoy?" (en curso)":""}<br>Turno día: ${fmt(g.D)} con ${fmt(g.mD)} máquinas<br>Turno noche: ${fmt(g.N)} con ${fmt(g.mN)} máquinas<br><b>Total ${fmt(g.T)}</b> · esperado ${fmt(cap.esp)}${nec?` · necesario ${fmt(nec)}`:""}`});
+  let acE=0;
+  $("#cp-dia").innerHTML=`<tr><th class="l" rowspan="2">Día</th><th colspan="4">Turno día</th><th colspan="4">Turno noche</th><th colspan="3">Por segmento</th><th colspan="4">Total</th></tr>
+    <tr><th>Engaste</th><th>Máq.</th><th>Por máq.</th><th>vs esperado</th><th>Engaste</th><th>Máq.</th><th>Por máq.</th><th>vs esperado</th><th>Licit. México</th><th>Otras licit.</th><th>Regulares</th><th>Engaste</th><th>vs esperado</th><th>vs necesario</th><th>Brecha acum. vs esperado</th></tr>`
+    +R.map(r=>{const cur=r.fecha===hoy;if(!cur)acE+=r.T-cap.esp;
+      return `<tr class="${cur?"hl":""}"><td class="l">${DSEM[dow(r.fecha)]} ${dm(r.fecha)}${cur?" · en curso":""}</td><td><b>${fmt(r.D)}</b></td><td>${fmt(r.mD)}</td><td>${r.mD?fmt(r.D/r.mD):"—"}</td><td>${cur?"—":st(r.D/(cap.d.esp||1))}</td>
+        <td><b>${fmt(r.N)}</b></td><td>${fmt(r.mN)}</td><td>${r.mN?fmt(r.N/r.mN):"—"}</td><td>${cur?"—":st(r.N/(cap.n.esp||1))}</td><td>${fmt(r.LMX)}</td><td>${fmt(r.LOT)}</td><td>${fmt(r.REG)}</td>
+        <td><b>${fmt(r.T)}</b></td><td>${cur?"—":st(r.T/(cap.esp||1))}</td><td>${cur||!nec?"—":st(r.T/nec)}</td><td class="${acE<0?"neg":"pos"}">${cur?"—":sgn(acE)}</td></tr>`}).join("")
+    +(cerr.length?`<tr class="tot"><td class="l">Días cerrados</td><td>${fmt(cerr.reduce((a,r)=>a+r.D,0))}</td><td></td><td></td><td></td><td>${fmt(cerr.reduce((a,r)=>a+r.N,0))}</td><td></td><td></td><td></td>
+      <td>${fmt(cerr.reduce((a,r)=>a+r.LMX,0))}</td><td>${fmt(cerr.reduce((a,r)=>a+r.LOT,0))}</td><td>${fmt(cerr.reduce((a,r)=>a+r.REG,0))}</td><td>${fmt(hecho)}</td><td>${st(hecho/(cap.esp*cerr.length||1))}</td><td>${nec?st(hecho/(nec*cerr.length)):"—"}</td><td></td></tr>`:"");
+  // cómo cumplir
+  const PL=cpPalancas(P,usaR?efR:null,hoy,M.hasta,hecho,M.tot);
+  $("#cp-plan").innerHTML=ok?`<div class="ans ok">La configuración actual ya cumple la meta. Mantenga el ritmo y vigile el turno con menor eficiencia.</div>`
+    :`<div class="tw"><table><tr><th class="l">#</th><th class="l">Palanca (se suman en este orden)</th><th>+ por día</th><th>Personas extra</th><th>Posible al ${hastaTxt}</th><th>% de la meta</th><th class="l">Responsable</th></tr>`
+      +PL.L.map((x,i)=>`<tr class="${x.ok?"hl":""}"><td class="l">${i+1}</td><td class="l"><b>${esc(x.t)}</b><br><span class="src">${esc(x.que)}</span></td><td class="pos">${x.deltaDia>0?"+"+fmt(x.deltaDia):`+${fmt(x.delta)} en total`}</td><td>${x.pers>0?"+"+fmt(x.pers):"—"}</td><td><b>${fmt(x.pos)}</b></td><td>${st(x.pos/(M.tot||1))}</td><td class="l">${esc(x.resp)}</td></tr>`).join("")+`</table></div>`
+      +(PL.fin.ok?`<div class="ans ok" style="margin-top:10px">Se cumple aplicando las palancas 1 a ${PL.L.length}. Se necesitan ${fmt(PL.fin.cap.d.pers)} engastadores de día y ${fmt(PL.fin.cap.n.pers)} de noche.</div>`
+        :`<div class="ans bad" style="margin-top:10px">Ni con todas las palancas se llega: el máximo es ${fmt(PL.fin.pos)} (${pct(PL.fin.pos/(M.tot||1))} de la meta). Faltarían ${fmt(M.tot-PL.fin.pos)}.<small>Decisión de Gerencia: priorizar las OF de la licitación México en el engaste, pedir a PCP un programa que quepa en la capacidad real, evaluar un tercer turno o más máquinas, y acordar con el cliente el volumen que no entra este mes.</small></div>`);
+  const prog=((D.capacidad||{}).pcp_mes||[]).filter(r=>d10(r.fecha)>=P.desde&&d10(r.fecha)<hoy).reduce((a,r)=>a+(+r.programado||0),0);
+  $("#cp-hall").innerHTML=[
+    nz(ER.n)&&ER.n>P.n.ef+.15?`<li><b>La noche rinde más de lo que se planifica:</b> ${fmt(ER.N)} por noche con ${fmt(ER.mN)} máquinas = ${pct(ER.n)} del estándar (objetivo ${pct(P.n.ef)}). Cada máquina que se sume de noche aporta ~${fmt(cap.n.stdm*ER.n)}.</li>`:"",
+    nz(ER.d)?`<li><b>Turno día:</b> ${fmt(ER.D)} por día con ${fmt(ER.mD)} máquinas con registro = ${pct(ER.d)} del estándar (objetivo ${pct(P.d.ef)}).${ER.mD>cap.ops?` Hay más máquinas con registro (${fmt(ER.mD)}) que operativas (${cap.ops}): confirme con Mantenimiento cuáles son las 5 inoperativas.`:""}</li>`:"",
+    prog&&cerr.length?`<li><b>PCP programa más de lo que cabe:</b> ${fmt(prog/cerr.length)} por día en ${cerr.length} días cerrados, contra ${fmt(cap.c100)} de capacidad al 100 %. Lo programado que no cabe se acumula como atraso.</li>`:"",
+    `<li><b>Uso de máquinas en la noche:</b> se usan ${fmt(P.n.r+P.n.c)} de ${cap.ops} operativas (${pct((P.n.r+P.n.c)/(cap.ops||1))}). Es la palanca de capacidad más grande que no requiere comprar máquinas.</li>`
+  ].join("");
+}
+
 /* ---------- navegación ---------- */
 $$("#tabs button").forEach(b=>b.onclick=()=>{$$("#tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));$$(".tab").forEach(t=>t.classList.toggle("on",t.id==="t-"+b.dataset.t));
   try{localStorage.setItem("torre_tab",b.dataset.t)}catch(e){};if(D)redibuja()});
-function redibuja(){semanaRender();chartPersonal();chartDia();chartAcum();tabPersonas()}
+function redibuja(){cpRender();semanaRender();chartPersonal();chartDia();chartAcum();tabPersonas()}
 try{const t=location.hash.slice(1)||localStorage.getItem("torre_tab");if(t)document.querySelector(`#tabs button[data-t="${t}"]`)?.click()}catch(e){}
 $("#theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark";if(D)redibuja()};
 $("#fs").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
