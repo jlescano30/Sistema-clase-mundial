@@ -40,3 +40,5 @@ ORDER BY GROUPING(proceso_scm), proceso_scm, GROUPING(turno), turno;
 -- Detalle de quién faltó hoy en un proceso (para el supervisor):
 -- SELECT CodEmpleado, Empleado, Area, HoraIngresoProgramada, Marcacion, FaltaInjustificada, Vacaciones, DescansoMedico, Permisos
 -- FROM dbo.DS_AsistenciaOperaciones WHERE Fecha = CAST(GETDATE() AS date) AND CentroProceso = 'SUTURAS - ENGASTE' AND Asistio = 0;
+
+
