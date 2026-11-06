@@ -309,7 +309,7 @@ def resumen(g: dict, historia: list[dict] | None = None, preset: str = "ayer", d
             aviso = f"SQL no disponible ({type(ex).__name__}): se muestran datos de archivos"
             r = _desde_gold(d1, d2, g, historia)
     elif solo_gold:
-        aviso = "Corte del reporte: Hub de Datos y reales validados de Grafana (SatelliteCore)"
+        aviso = "Corte del reporte: Satélite (SP oficial de engaste), Hub de Datos y PCP"
     else:
         aviso = "Sin conexión SQL en vivo (SCM_VIVO_* en .env): datos de archivos hasta la última actualización"
         r = _desde_gold(d1, d2, g, historia)

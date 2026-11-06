@@ -61,7 +61,7 @@ def _real_por_of(df: pd.DataFrame, col_fecha: str, col_of: str, col_cant: str, s
 
 
 def _validar_totales(real: pd.DataFrame, validados: pd.DataFrame | None) -> pd.DataFrame:
-    """Si hay un real validado (Grafana) para el día, el total del día es ese; se reparte en proporción a los segmentos."""
+    """Si hay un real manual validado para el día, el total del día es ese; se reparte en proporción a los segmentos."""
     if validados is None or validados.empty or real.empty:
         return real
     v = validados.copy()

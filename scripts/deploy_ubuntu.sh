@@ -10,7 +10,7 @@
 #   2. clona o actualiza el repo en APP_DIR, rama BRANCH (git pull --ff-only)
 #   3. crea .env desde .env.example si no existe (chmod 600) y crea las carpetas de datos
 #   4. construye la imagen, levanta api + job, espera el healthcheck
-#   5. corre una vez el job (Grafana -> ingesta -> Gold -> HTML) y prueba /api/health, /api/torre y /torre
+#   5. corre una vez el job (Satélite -> ingesta -> Gold -> HTML) y prueba /api/health, /api/torre y /torre
 #   6. si algo falla, vuelve al último commit que se desplegó bien (.git/last-good-deploy)
 #
 # Nunca escribe secretos en el repo ni en la salida. Las fuentes se leen en solo lectura.
@@ -94,12 +94,12 @@ ok "Código en ${nuevo:0:7} ($(git log -1 --format=%s))"
 # ---------------------------------------------------------------- 3. configuración y datos
 if [ ! -f .env ]; then
   cp .env.example .env
-  warn "Se creó .env desde .env.example: complete GRAFANA_TOKEN, ANTHROPIC_API_KEY, SCM_API_KEY (opcional) y vuelva a correr"
+  warn "Se creó .env desde .env.example: complete SCM_SATELITE_USER/PASSWORD, ANTHROPIC_API_KEY, SCM_API_KEY (opcional) y vuelva a correr"
 fi
 chmod 600 .env
 grep -q '^SCM_DATOS_HOST=' .env || echo "SCM_DATOS_HOST=$DATOS_DIR" >> .env
 grep -q '^TZ=' .env || echo "TZ=America/Lima" >> .env
-grep -Eq '^(GRAFANA_TOKEN|GRAFANA_USER)=.+' .env || warn "Grafana sin credenciales en .env: se usa Reales_Validados.csv manual"
+grep -Eq '^(SCM_SATELITE_USER|SCM_VIVO_USER)=.+' .env || warn "Satélite sin credenciales en .env: el engaste sale del Hub / Power BI"
 grep -Eq '^ANTHROPIC_API_KEY=.+' .env || warn "ANTHROPIC_API_KEY vacío: el asistente responde por reglas (sin Claude)"
 
 mkdir -p data/input data/gold
@@ -134,7 +134,7 @@ desplegar() {
   "${DC[@]}" config -q &&
     "${DC[@]}" build &&
     permisos &&
-    { info "Corrida del job antes de levantar (Grafana -> ingesta -> Gold -> HTML, ~1-2 min)";
+    { info "Corrida del job antes de levantar (Satélite -> ingesta -> Gold -> HTML, ~1-2 min)";
       "${DC[@]}" run --rm --no-deps --entrypoint /bin/sh job /app/scripts/job_torre.sh --una-vez || warn "El job falló: la app sube con el Gold anterior"; } &&
     "${DC[@]}" up -d --remove-orphans --wait --wait-timeout 180 &&
     smoke

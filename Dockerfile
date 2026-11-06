@@ -23,6 +23,7 @@ RUN pip install --no-cache-dir "pandas>=2.1" "openpyxl>=3.1" "fastapi>=0.110" "u
 COPY src/ src/
 COPY dashboard/ dashboard/
 COPY scripts/ scripts/
+COPY config/ config/
 COPY --from=web /web/dist/scm-web/browser web/dist/scm-web/browser
 RUN useradd -m scm && mkdir -p data/gold data/input && chown -R scm /app
 USER scm

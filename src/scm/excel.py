@@ -10,7 +10,21 @@ from openpyxl.worksheet.table import Table, TableStyleInfo
 
 
 def write_tables(path: Path, hojas: dict[str, pd.DataFrame]) -> None:
+    """Escritura atómica: se arma en un archivo temporal y se reemplaza al final. Si el proceso se corta a mitad,
+    el Excel anterior queda intacto (antes un corte dejaba el .xlsx truncado e ilegible)."""
+    import os
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    final, path = path, path.with_name(f".{path.stem}.tmp{path.suffix}")
+    try:
+        _escribir(path, hojas)
+        os.replace(path, final)
+    finally:
+        if path.exists():
+            path.unlink()
+
+
+def _escribir(path: Path, hojas: dict[str, pd.DataFrame]) -> None:
     with pd.ExcelWriter(path, engine="openpyxl", date_format="YYYY-MM-DD", datetime_format="YYYY-MM-DD") as xw:
         for name, df in hojas.items():
             df.to_excel(xw, sheet_name=name, index=False)

@@ -9,10 +9,10 @@ Estándar de Producción (Planta 1 · Napo 450), todos editables en el HTML; aqu
 
 Capacidad de un turno = Σ máquinas × % de uso × estándar por máquina.  Esperado = capacidad × eficiencia.
 
-Real por turno: el registro de engaste (Hub o Power BI LC_Engaste, mismo origen SatelliteCore.TBMEngasteDigitador)
-trae la hora de inicio de cada registro. Turno día = registros que empiezan entre 06:00 y 18:59 (incluye la
-entrada temprana y la sobretiempo hasta las 19:00); turno noche = 19:00–05:59. La madrugada se cuenta en el día
-calendario del registro, igual que el Power BI de Producción, así que cada día suma ~una noche completa.
+Real por turno: el registro de engaste de Satélite (SP usp_Satelite_ReporteEngasteDigitador + TBMEngasteDigitador)
+trae la hora de inicio de cada registro. El día de Satélite va de 07:00 a 06:59: turno día = registros que empiezan
+entre 07:00 y 18:59 (incluye la sobretiempo); turno noche = 19:00–06:59, contado en el día en que empezó el turno.
+Lo que se digita antes de las 07:00 cae en el día anterior, igual que en Satélite.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ PARAMETROS = {
     "desde": "2026-11-02", "dias_habiles_mes": 16, "sabados_mes": 4, "domingos_mes": 4,
     "trabaja_sabados": False, "trabaja_domingos": False,
 }
-HORA_INICIO_DIA, HORA_INICIO_NOCHE = 6, 19
+HORA_INICIO_DIA, HORA_INICIO_NOCHE = 7, 19  # día de Satélite: 07:00–06:59
 
 
 def turno(hora: pd.Series) -> pd.Series:

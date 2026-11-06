@@ -35,7 +35,7 @@ El primer despliegue crea `.env` desde `.env.example` (con `chmod 600`). Complet
 
 | Variable | Para qué | Obligatoria |
 |---|---|---|
-| `GRAFANA_TOKEN` | Cuenta de servicio de Grafana con rol **Viewer**. Llena `Reales_Validados.csv` sola. | Recomendada |
+| `SCM_SATELITE_USER` / `SCM_SATELITE_PASSWORD` | Usuario de solo lectura en SatelliteCore (EXECUTE del SP de engaste + SELECT de `TBMEngasteDigitador`, ver `sql/satelite/permisos.sql`). Si faltan, usa `SCM_VIVO_*`. | Recomendada |
 | `ANTHROPIC_API_KEY` | Asistente con Claude. Sin la clave responde el asesor por reglas. | Después del visto bueno de Seguridad |
 | `SCM_API_KEY` | Protege las escrituras si no hay Entra App Proxy delante. | Recomendada |
 | `SCM_DATOS_HOST` | Carpeta de datos del host (por defecto `/opt/produccion/scm-datos`) | No |
@@ -44,7 +44,7 @@ El primer despliegue crea `.env` desde `.env.example` (con `chmod 600`). Complet
 Pasos del script:
 1. Actualiza el código con `git pull --ff-only`.
 2. Construye la imagen y ajusta los permisos de `data/` y de la carpeta de datos.
-3. Corre una vez el job: Grafana → ingesta → Gold → HTML.
+3. Corre una vez el job: Satélite → ingesta → Gold → HTML.
 4. Levanta `api` y `job` y espera el healthcheck.
 5. Prueba `/api/health`, `/torre` y `/api/torre`.
 
@@ -62,7 +62,7 @@ scm-datos/
 ├── UNIFICADO PCP.xlsm                 PCP
 ├── cuadro_margenes_mexico ok.xlsx     Comercial (opcional)
 ├── Control_Diario_Produccion.xlsx     supervisores (opcional)
-├── Reales_Validados.csv               Grafana (automático con token) o manual
+├── Reales_Validados.csv               correcciones manuales (opcional)
 └── Torre_Control_Diaria.html          SALIDA: HTML autocontenido, se regenera cada hora
 ```
 
@@ -78,12 +78,12 @@ Opciones, de la más rápida a la definitiva:
    ```cron
    40 6-22 * * *  rclone copy hubdatos:"Shared Documents/Datos e IA/Produccion" /opt/produccion/scm-datos/hub --include "*.csv"
    ```
-3. **SQL de solo lectura a SatelliteCore y Grafana por API.** Elimina los CSV del Hub para asistencia, engaste y acondicionado (`--fuente sql`, cuando TI entregue el usuario).
+3. **SQL de solo lectura a SatelliteCore (hecho para engaste: SP oficial).** Elimina los CSV del Hub para asistencia, engaste y acondicionado (`--fuente sql`, cuando TI entregue el usuario).
 
 ## 4. Publicación y seguridad
 
 - **Acceso para gerencia y Teams:** Microsoft Entra Application Proxy hacia `http://172.168.20.34:8080`, con login de Microsoft, y la URL como pestaña en Teams.
 - **Puerto:** no exponer el 8080 a internet; solo red interna o el proxy (`ufw allow from 172.168.0.0/16 to any port 8080`).
 - **Secretos:** solo en `.env` (`chmod 600`). `data/` y `scm-datos/` no van a git.
-- **Cuentas de origen:** de solo lectura (Grafana con rol Viewer, SQL con `db_datareader`).
+- **Cuentas de origen:** de solo lectura (SQL con EXECUTE del SP y SELECT/`db_datareader`).
 - **Respaldo:** `data/input/inputs_scm.xlsx` y `scm-datos/Reales_Validados.csv`. El resto se recalcula.

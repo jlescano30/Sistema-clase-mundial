@@ -168,7 +168,7 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
   <img class="logo" src="/static/assets/logo_largo.png" alt="Unilene">
   <div class="tb"><h1>Torre de Control de Producción · Suturas</h1><p>Licitación México (1.ª entrega 5.5 M al 05/01) + pedidos regulares · control diario, noviembre–diciembre y qué hacer para cumplir</p></div>
   <dl class="upd" id="upd"></dl>
-  <div class="tbtn"><button id="refrescar" type="button" title="Volver a leer los datos">⟳ Actualizar</button><button id="fs" class="pri" type="button">⛶ Pantalla completa</button><button id="pr" type="button">Imprimir</button><button id="theme" type="button" aria-label="Cambiar tema">◐</button></div>
+  <div class="tbtn"><button id="refrescar" type="button" title="Traer los datos de Satélite al momento y recalcular (~1–2 min)">⟳ Actualizar</button><button id="fs" class="pri" type="button">⛶ Pantalla completa</button><button id="pr" type="button">Imprimir</button><button id="theme" type="button" aria-label="Cambiar tema">◐</button></div>
 </header>
 
 <section class="hero" id="hero"></section>
@@ -264,7 +264,7 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
     <div class="ch"><h2 id="ayer-t">Ayer: ¿cumplimos la meta?</h2><span class="note" style="margin:0">Meta diaria = licitación + regulares. Flujo en serie: todas las etapas deben pasar las mismas unidades.</span></div>
     <div id="verdict"></div>
     <div class="tw"><table id="tayer"></table></div>
-    <p class="note" style="margin-top:6px">Brecha = real − meta. Eficiencia = unidades reales ÷ unidades esperadas por el estándar (SatelliteCore/Grafana); brecha de eficiencia contra el objetivo de 85 %.</p>
+    <p class="note" style="margin-top:6px">Brecha = real − meta. Eficiencia = unidades reales ÷ unidades esperadas por el estándar (Satélite); brecha de eficiencia contra el objetivo de 85 %.</p>
   </div>
   <div class="g21">
     <div class="card">
@@ -337,7 +337,7 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
     <div class="tw"><table id="tpers"></table></div>
   </div>
   <div class="g2">
-    <div class="card"><h2>Máquinas de engaste en uso por día</h2><p class="note">Máquinas distintas con producción (Engaste.csv; Grafana para los días corregidos). Línea = 45 máquinas instaladas.</p>
+    <div class="card"><h2>Máquinas de engaste en uso por día</h2><p class="note">Máquinas distintas con producción (Satélite: TBMEngasteDigitador). Línea = 45 máquinas instaladas.</p>
       <div class="chart" id="c-maq"><svg id="sv-maq" height="220"></svg><div class="tip"></div></div>
       <div class="legend"><span><i style="background:var(--s1)"></i>Turno día (T1)</span><span><i style="background:var(--s2)"></i>Turno noche (T2)</span><span><i class="dash"></i>45 instaladas</span></div></div>
     <div class="card"><h2>Eficiencia de engaste por día</h2><p class="note">Unidades reales ÷ esperadas por el estándar. Línea = objetivo 85 %.</p>
@@ -419,7 +419,7 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
     <div class="card"><h2>Archivos de entrada y su fecha</h2><p class="note">Si un archivo está viejo, la Torre también. El Hub de Datos se lee de la copia local sincronizada con OneDrive.</p><div class="tw" style="max-height:420px"><table id="tarch"></table></div></div>
     <div class="card"><h2>Datasets: qué traen y qué falta</h2><p class="note">En rojo, lo que debe registrar Producción en el Control diario o habilitar TI.</p><div class="tw" style="max-height:420px"><table id="tfue"></table></div></div>
   </div>
-  <div class="card"><h2>Reales validados (Grafana / SatelliteCore)</h2><p class="note">Corrigen el real de un día cuando el CSV del Hub se extrajo antes de digitar. Con credenciales de solo lectura, el conector <code>scm.grafana</code> los llena solo.</p><div class="tw"><table id="treal"></table></div></div>
+  <div class="card"><h2>Reales manuales (Reales_Validados.csv)</h2><p class="note">El engaste viene directo de Satélite (SP <code>usp_Satelite_ReporteEngasteDigitador</code>) en cada actualización. Este archivo solo se usa para corregir a mano una operación que aún no está en ninguna fuente.</p><div class="tw"><table id="treal"></table></div></div>
 </section>
 
 <p class="foot">Torre de Control · Data &amp; Analytics Unilene · Las cifras se calculan con reglas a partir de SatelliteCore, el Hub de Datos, el PCP y el cuadro de la licitación. El asistente IA solo las explica.</p>
@@ -463,8 +463,8 @@ const ayerF=()=>{const a=(D.ayer||[])[0];return a?d10(a.fecha):d10(E().fecha_aye
 function header(){
   const A=D.archivos||[],hub=A.filter(a=>a.grupo==="Hub de Datos").map(a=>a.modificado).sort().pop(),pcp=A.find(a=>a.grupo==="PCP")?.modificado,
     gra=(D.reales_validados||[]).length?d10((D.reales_validados||[]).map(r=>d10(r.fecha)).sort().pop()):null,cua=A.find(a=>a.grupo==="Cuadro licitación")?.modificado,
-    pbi=A.filter(a=>a.grupo==="Power BI").map(a=>a.modificado).sort().pop();
-  $("#upd").innerHTML=[["Datos al",HOY()],["Generado",D.generado||"—"],["Hub de Datos",hub||"—"],["PCP",pcp||"—"],["Grafana",gra?dm(gra):"—"],["Power BI Producción",pbi||"—"],["Cuadro licitación",cua||"—"]]
+    pbi=A.filter(a=>a.grupo==="Power BI").map(a=>a.modificado).sort().pop(),sat=A.find(a=>a.grupo==="Satélite")?.modificado;
+  $("#upd").innerHTML=[["Datos al",HOY()],["Generado",D.generado||"—"],["Hub de Datos",hub||"—"],["PCP",pcp||"—"],["Satélite (SP)",sat||"—"],["Reales manuales",gra?dm(gra):"—"],["Power BI Producción",pbi||"—"],["Cuadro licitación",cua||"—"]]
     .map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join("");
 }
 function hero(){
@@ -506,7 +506,7 @@ function tabHoy(){
   const txt=String(e.porque_ayer||""),[conc,porq]=txt.split(" Por qué: "),ok=/ SÍ se cumplió/.test(conc);
   const efA=REALV(fa,"ENGASTE")?.eficiencia??ha.eficiencia_engaste,enr=REALV(fa,"ENROLLADO");
   const extra=[nz(efA)?`eficiencia de engaste ${pct1(efA)} (objetivo ${pct(EF_OBJ)}): brecha ${(100*(efA-EF_OBJ)).toFixed(1)} pp, equivale a ≈${fmt(ha.engaste/efA*Math.max(0,EF_OBJ-efA))} und no producidas por eficiencia`:null,
-    enr?`enrollado ${fmt(enr.cantidad)} und con eficiencia ${pct1(enr.eficiencia)} (Grafana)`:null,
+    enr?`enrollado ${fmt(enr.cantidad)} und con eficiencia ${pct1(enr.eficiencia)}`:null,
     nz(ha.maquinas)?`${fmt(ha.maquinas)} máquinas de engaste en uso de 45 (${pct(ha.maquinas/45)})`:null].filter(Boolean);
   $("#verdict").innerHTML=txt?`<div class="ver"><div class="sema ${ok?"VERDE":"ROJO"}"><b>${ok?"✔":"✖"}</b>${ok?"Sí":"No"}</div><div><div class="big">${esc(conc)}</div>
     <ul class="why">${[...(porq||"").replace(/\.$/,"").split("; ").filter(Boolean),...extra].map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div></div>`:"";
@@ -881,7 +881,7 @@ function semanaRender(){
   const sp=dias.reduce((a,d)=>a+((d[et]||{}).sin_pcp||0),0);
   const fu=(S.fuente_engaste||[]).filter(f=>f.fecha>=S.desde);
   $("#sm-nota").innerHTML=(et==="ENGASTE"&&fu.length?`<b>Fuente del engaste por día</b> (se usa la extracción más completa del mismo registro de SatelliteCore): `+
-      fu.map(f=>`${dm(f.fecha)} ${esc(f.fuente)} (Hub ${fmt(f.hub)} · Power BI ${fmt(f.pbix)})`).join(" · ")+". Los reales validados en Grafana mandan sobre el total del día.<br>":"")+
+      fu.map(f=>`${dm(f.fecha)} ${esc(f.fuente)}${nz(f.satelite)?` (Satélite ${fmt(f.satelite)}${nz(f.hub)?` · Hub ${fmt(f.hub)}`:""})`:` (Hub ${fmt(f.hub)} · Power BI ${fmt(f.pbix)})`}`).join(" · ")+". Satélite (SP oficial, día 07:00–06:59) manda sobre el Hub y el Power BI.<br>":"")+
     (sp?`Incluye ${fmt(sp)} und de OF que no están en la hoja PCP (se cuentan como regulares).<br>`:"")+
     (et==="ACONDICIONADO"?"Acondicionado = ingreso al ERP (hoja INGRESOS del PCP): si el PCP descargado es de ayer, el último día sale sin dato. Para el avance de proceso vea <b>Enrollado</b> (Power BI LC_Acondicionado).<br>":"")+
     (et==="ENROLLADO"?"Enrollado no tiene programa propio en el PCP (va con la fecha ACOND,): por eso «debimos» sale en 0; sirve para ver el avance real por segmento.<br>":"")+
@@ -1110,7 +1110,18 @@ async function recargarTorre(){
   if(!EN_LINEA)return location.reload();
   try{D=await fetch("/api/torre").then(r=>r.json());render()}catch(e){}
 }
-$("#refrescar").onclick=()=>{recargarTorre();vivoCargar()};
+$("#refrescar").onclick=async()=>{const b=$("#refrescar");
+  if(!EN_LINEA){alert("Este HTML es una foto. Para traer los datos de Satélite al momento abra la app (/torre) o ejecute scripts\actualizar_torre.ps1.");return}
+  let key=null;try{key=sessionStorage.getItem("scm_key")}catch(e){}
+  const post=()=>fetch("/api/actualizar",{method:"POST",headers:key?{"X-Api-Key":key}:{}});
+  let r=await post();if(r.status===401){key=prompt("Clave de la API (SCM_API_KEY):");if(!key)return;try{sessionStorage.setItem("scm_key",key)}catch(e){};r=await post()}
+  if(!r.ok){b.textContent="⟳ Error";return}
+  b.disabled=true;const t0=Date.now();
+  const paso=async()=>{const e=await fetch("/api/actualizar").then(x=>x.json()).catch(()=>({corriendo:true}));
+    b.textContent=`⟳ Actualizando… ${Math.round((Date.now()-t0)/1000)} s`;
+    if(e.corriendo)return setTimeout(paso,3000);
+    b.disabled=false;b.textContent=e.ok?"⟳ Actualizar":"⟳ Error (ver /api/actualizar)";if(e.ok){await recargarTorre();vivoCargar()}};
+  setTimeout(paso,2000)};
 
 cargar().then(vivoInit);
 </script>

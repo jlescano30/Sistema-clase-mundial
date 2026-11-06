@@ -10,7 +10,7 @@ Para: el equipo de Data & Analytics y quien opere la Torre. Credenciales siempre
 | **cuadro_margenes_mexico ok.xlsx** (sitio ProyectoLicitacin-Mxico) | Mix de la licitación (familia, calibre, 1.ª entrega) | `scm.sharepoint` (`SCM_SP_CUADRO_URL`) | cuando Comercial lo cambia |
 | **Hub de Datos** (sitio HubdeDatos › Datos e IA, con subcarpetas) | Asistencia, engaste, pedidos, PT, maestros | `scm.sharepoint` (`SCM_SP_HUB_URL`) o carpeta sincronizada de OneDrive | 1 vez al día (~07–11 h) |
 | **LC_Engaste.pbix / LC_Acondicionado.pbix** | Engaste y acondicionado por actividad, SQL directo | `--pbix-engaste` / `--pbix-acond` (archivo descargado del servicio) | cada refresco del informe |
-| **Grafana / SatelliteCore** | Real validado de un día | `GRAFANA_TOKEN` (Viewer) → `scm.grafana` | en vivo |
+| **Satélite (SatelliteCore) directo** | Engaste oficial por OF, día, turno, máquina, engastador y probador | `scm.satelite`: SP `usp_Satelite_ReporteEngasteDigitador` + `TBMEngasteDigitador` (`SCM_SATELITE_*`) | en cada «Actualizar» |
 | **Vistas `torre.*`** (172.168.60.20) | Producción al minuto, todas las áreas | `SCM_VIVO_*` cuando TI cree las vistas | en vivo (caché 5 min) |
 
 ## 2. SharePoint: dos modos
@@ -39,7 +39,7 @@ Descarga: Power BI Service › informe › *Archivo › Descargar este archivo �
 ## 4. Pestaña «0 · Semana vs programa PCP»
 
 - **Debimos** = Σ *Cantidad Programada* de las OF que la hoja PCP fecha ese día en ENGASTE / ACOND, / ENCAJADO. Es la misma regla de los Power BI. Si PCP re-fecha una OF, esa OF sale del día original.
-- **Hicimos** = engaste por OF (Hub o Power BI); acondicionado = ingreso al ERP (INGRESOS); enrollado (Power BI); PT ingresado. Los reales validados de Grafana mandan sobre el total del día.
+- **Hicimos** = engaste por OF (Hub o Power BI); acondicionado = ingreso al ERP (INGRESOS); enrollado (Power BI); PT ingresado. El engaste oficial es el de Satélite (SP, día 07:00–06:59).
 - **Segmento** por OF según la hoja PCP: **Licitación México** (Birmex / Insomed / Impoexpo), **Otras licitaciones** (canal Licitaciones) y **Regulares** (el resto). Las OF que no están en el PCP se cuentan como regulares y aparecen en `sin_pcp`.
 - **Hoy** = en curso; no suma a la brecha.
 - Tablas Gold: `fact_semana_dia` (fecha, etapa, segmento, programado, real, brecha, sin_pcp, ritmo_requerido, estado_dia) y `dim_fuente_engaste_dia`.

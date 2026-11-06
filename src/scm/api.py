@@ -169,9 +169,33 @@ def asistente(p: Pregunta, user: str = Depends(usuario)):
     return agente.responder(p.pregunta, p.historial, g)
 
 
+@app.post("/api/actualizar", status_code=202)
+def actualizar(user: str = Depends(usuario)):
+    """Botón «Actualizar»: Satélite (SP oficial) + Hub + PCP -> Gold -> HTML, en segundo plano (~1-2 min)."""
+    from scm import actualizar as act
+    if not act.en_segundo_plano(sin_sharepoint=True):
+        return {"estado": "en curso", **act.estado()}
+    return {"estado": "iniciado", "usuario": user}
+
+
+@app.get("/api/actualizar")
+def actualizar_estado():
+    from scm import actualizar as act
+    e = act.estado()
+    return {**e, "log": str(e.get("log", ""))[-3000:]}
+
+
 @app.get("/torre")
 def pagina_torre():
     return FileResponse(WEB / "torre.html")
+
+
+@app.get("/directorio")
+def pagina_directorio():
+    f = ROOT / "data" / "gold" / "directorio.html"  # autocontenido: lo regenera cada actualización
+    if not f.exists():
+        raise HTTPException(404, "Aún no se generó: POST /api/actualizar o python -m scm.directorio")
+    return FileResponse(f)
 
 
 @app.get("/monitor")

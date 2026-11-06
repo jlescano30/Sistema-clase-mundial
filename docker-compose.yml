@@ -11,7 +11,10 @@ services:
     environment:
       SCM_GOLD_SOURCE: ${SCM_GOLD_SOURCE:-excel}     # excel (Gold en data/gold) | sql (gold_scm en 60.28)
       SCM_PRD_URL: ${SCM_PRD_URL:-sqlite:////app/data/prd_scm.db}
+      SCM_DATOS: /datos                               # el botón «Actualizar» corre la ingesta desde la API
+      TZ: ${TZ:-America/Lima}
     volumes:
+      - ${SCM_DATOS_HOST:-/opt/produccion/scm-datos}:/datos
       - ./data:/app/data                              # Gold en Excel y SQLite de desarrollo
     healthcheck:
       test: ["CMD", "curl", "-fs", "http://localhost:8080/api/health"]
@@ -20,12 +23,13 @@ services:
       retries: 5
       start_period: 20s
 
-  job:                                                # recalcula la Torre cada hora (06-22 h): Grafana -> ingesta -> Gold -> HTML
+  job:                                                # recalcula cada SCM_JOB_MINUTOS (06-22 h): Satélite (SP) -> ingesta -> Gold -> HTML
     image: scm:latest
     restart: unless-stopped
     env_file: .env
     environment:
       TZ: ${TZ:-America/Lima}
+      SCM_DATOS: /datos
     depends_on:
       api:
         condition: service_healthy

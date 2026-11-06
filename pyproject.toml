@@ -7,6 +7,7 @@ dependencies = ["pandas>=2.1", "openpyxl>=3.1"]
 
 [project.optional-dependencies]
 lakehouse = ["pyodbc>=5", "msal>=1.28", "requests>=2.31"]
+satelite = ["pyodbc>=5"]
 api = ["fastapi>=0.110", "uvicorn>=0.29", "sqlalchemy>=2", "httpx>=0.27"]
 ia = ["anthropic>=1.8"]
 sharepoint = ["msal>=1.28", "requests>=2.31"]

@@ -52,7 +52,7 @@ Un solo comando en PowerShell (busca el Python de Anaconda o usa `SCM_PYTHON`):
 .\scripts\actualizar_torre.ps1 -Servidor  # además levanta http://localhost:8080/torre (asistente IA si hay ANTHROPIC_API_KEY)
 ```
 
-`Reales_Validados.csv` (fecha, operacion, cantidad, fuente) corrige el real de un día con la cifra de Grafana o SatelliteCore, cuando el CSV del Hub se extrajo antes de que se digitaran las tarjetas.
+El engaste viene **directo de Satélite** en cada actualización: `EXEC dbo.usp_Satelite_ReporteEngasteDigitador` (cifra oficial, día 07:00–06:59) más el detalle de `TBMEngasteDigitador` (turno, máquina, engastador, probador). Ver [docs/13](docs/13_Satelite_Directo_y_Actualizar.md). `Reales_Validados.csv` queda solo para correcciones manuales de otras operaciones.
 
 Paso a paso:
 

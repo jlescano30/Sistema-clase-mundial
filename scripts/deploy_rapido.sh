@@ -19,7 +19,6 @@ BRANCH=${BRANCH:-main}
 leer_env() { [ -f "$APP_DIR/.env" ] && grep -E "^$1=" "$APP_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"\r' || true; }
 DATOS_DIR=${SCM_DATOS_HOST:-$(leer_env SCM_DATOS_HOST)}; DATOS_DIR=${DATOS_DIR:-/opt/produccion/scm-datos}
 PUERTO=${SCM_PUERTO:-$(leer_env SCM_PUERTO)}; PUERTO=${PUERTO:-8080}
-GRAFANA_URL_DEF=http://172.168.60.32:3000
 IMG=scm:latest
 IMG_RB=scm:rollback
 UID_CONT=1000
@@ -88,15 +87,15 @@ if [ -f .env ]; then
   grep -q $'\r' .env && fail ".env tiene CRLF (editado en Windows): sed -i 's/\r$//' .env" || ok ".env con LF"
   dup=$(grep -Eo '^[A-Z_]+=' .env | sort | uniq -d | tr -d '=' | xargs || true)
   [ -z "$dup" ] && ok "Sin variables duplicadas" || fail "Variables duplicadas en .env: $dup"
-  if grep -Eq '^(GRAFANA_TOKEN|GRAFANA_USER)=.+' .env; then ok "Grafana con credenciales (lectura automática)"; else warn "Grafana sin credenciales: Reales_Validados.csv manual"; fi
+  if grep -Eq '^(SCM_SATELITE_USER|SCM_VIVO_USER)=.+' .env; then ok "Satélite con credenciales (SP oficial de engaste)"; else warn "Satélite sin credenciales: el engaste sale del Hub / Power BI"; fi
   k_ia=ANTHROPIC_API_KEY; k_api=SCM_API_KEY      # nombres en variables: el hook de secretos no los confunde con claves
   grep -Eq "^${k_ia}=sk-ant-" .env && ok "$k_ia con formato válido" || warn "Sin $k_ia válida: el asistente responde por reglas"
   grep -Eq "^${k_api}=.{16,}" .env && ok "$k_api definida" || warn "$k_api vacía o corta (< 16): escrituras sin protección si no hay Entra Proxy"
 else
   fail "Falta .env: cp .env.example .env && chmod 600 .env (y complételo)"
 fi
-gurl=$(grep -E '^GRAFANA_URL=' .env 2>/dev/null | cut -d= -f2- || true); gurl=${gurl:-$GRAFANA_URL_DEF}
-curl -fsS -m 5 "$gurl/api/health" >/dev/null 2>&1 && ok "Grafana responde ($gurl)" || warn "Grafana no responde desde el servidor ($gurl)"
+sat=$(grep -E '^(SCM_SATELITE_SERVER|SCM_VIVO_SERVER)=' .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"' || true); sat=${sat:-172.168.60.20}
+(exec 3<>"/dev/tcp/$sat/1433") 2>/dev/null && ok "SQL Server de Satélite responde ($sat:1433)" || warn "No se llega a $sat:1433 desde el servidor (firewall)"
 [ -f data/input/inputs_scm.xlsx ] && ok "data/input/inputs_scm.xlsx ($(du -h data/input/inputs_scm.xlsx | cut -f1))" || fail "Falta data/input/inputs_scm.xlsx (cópielo por scp desde la PC)"
 if [ -d "$DATOS_DIR" ]; then
   ok "Carpeta de datos $DATOS_DIR"
@@ -147,8 +146,8 @@ FROM $IMG
 EOF
   ok "Imagen construida en $(( $(date +%s) - tb )) s"
 fi
-docker run --rm --entrypoint python "$IMG" -c "import scm.api, scm.asesor, scm.grafana, pandas, fastapi" \
-  && ok "La imagen importa la app (scm.api, asesor, grafana, pandas, fastapi)" || die "La imagen no puede importar la app"
+docker run --rm --entrypoint python "$IMG" -c "import scm.api, scm.asesor, scm.satelite, scm.actualizar, pandas, pyodbc, fastapi" \
+  && ok "La imagen importa la app (scm.api, asesor, satelite, actualizar, pyodbc, fastapi)" || die "La imagen no puede importar la app"
 docker run --rm --entrypoint sh "$IMG" -c 'test -f /app/scripts/job_torre.sh && test -f /app/dashboard/torre.html' \
   && ok "La imagen trae job_torre.sh y torre.html" || die "Faltan archivos dentro de la imagen"
 docker compose run --rm --no-deps --user root --entrypoint chown api -R "$UID_CONT:$UID_CONT" /app/data >/dev/null && ok "Permisos de data/ para uid $UID_CONT"

@@ -70,7 +70,7 @@ def historia(t: dict[str, pd.DataFrame], hoy, desde=None) -> list[dict]:
         v = _fechas(rv)
         v = v[(v.operacion == "ENGASTE") & v.eficiencia.notna()].set_index("fecha").eficiencia
         out["eficiencia_engaste"] = v.combine_first(out.get("eficiencia_engaste", pd.Series(dtype=float)))
-    if len(rv):  # engastadores con producción según Grafana (1 engastador = 1 máquina en uso)
+    if len(rv):  # engastadores con producción según el real validado (1 engastador = 1 máquina en uso)
         v = _fechas(rv)
         v = v[v.operacion == "ENGASTADORES"].set_index("fecha").cantidad
         if len(v):

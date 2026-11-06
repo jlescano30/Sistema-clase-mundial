@@ -10,9 +10,12 @@ Power BI de Producción (fuente puente, SQL directo refrescado en el día):
                         Engaste: por día se queda con la extracción más completa (Hub o Power BI). Acondicionado: registro
                         por actividad (Enrollado, Ensobrado, AluPol) con fecha, que el CSV del Hub no trae.
 
-Reales validados:       --reales <Reales_Validados.csv>  (fecha, operacion, cantidad, fuente[, nota]) corrige el real de un día
-                        con la cifra validada (p. ej. engaste de ayer leído en Grafana/SatelliteCore cuando el CSV del Hub
-                        se extrajo antes de que se digitaran las tarjetas). Manda sobre el Hub y el PCP.
+Satélite directo:       --satelite [AAAA-MM-DD]  ejecuta el SP usp_Satelite_ReporteEngasteDigitador (y el detalle de
+                        TBMEngasteDigitador) desde esa fecha (por defecto hub.DESDE) hasta hoy. Es la cifra oficial
+                        (día 07:00–06:59): reemplaza al Hub y al Power BI en todos los días que devuelve. Solo lectura.
+
+Reales manuales:        --reales <Reales_Validados.csv>  (fecha, operacion, cantidad, fuente[, nota]) corrige a mano el real
+                        de un día y operación (p. ej. acondicionado o PT que aún no está en ninguna fuente). Manda sobre todo.
 
 Hojas que toca: personal, headcount_dia, plan_pcp_dia, real_operacion_dia, real_operacion_pcp, lotes_pcp,
 produccion_real, captura_planta, fuentes_datos, reales_validados.
@@ -132,6 +135,43 @@ def aplicar_pbix(t: dict, nuevo: dict, a) -> None:
         t["archivos_entrada"] = pd.concat([t.get("archivos_entrada", pd.DataFrame()), extra], ignore_index=True)
 
 
+def aplicar_satelite(t: dict, nuevo: dict, a) -> None:
+    """Engaste oficial de Satélite (SP) encima de Hub / Power BI, por día."""
+    import datetime as dt
+    from scm import satelite
+    if not satelite.configurado():
+        print("AVISO: --satelite sin credenciales (SCM_SATELITE_* o SCM_VIVO_* en .env); se usa Hub / Power BI")
+        return
+    desde = dt.date.fromisoformat(a.satelite)
+    sat, tot, aviso = satelite.engaste(desde, dt.date.today())
+    if sat.empty:
+        print("AVISO: el SP de Satélite no devolvió filas")
+        return
+    previo = t.get("produccion_real")
+    if previo is not None and len(previo):
+        previo = previo.assign(Fecha=pd.to_datetime(previo.Fecha).dt.date)
+        hub_dia = previo.groupby("Fecha").Cantidad.sum()
+        previo = previo[~previo.Fecha.isin(set(sat.Fecha))]  # Satélite manda en los días que trae
+    else:
+        hub_dia = pd.Series(dtype=float)
+    elegido = pd.concat([previo, sat], ignore_index=True) if previo is not None and len(previo) else sat
+    t["produccion_real"] = nuevo["produccion_real"] = elegido.sort_values("Fecha").reset_index(drop=True)
+    rv = t.get("reales_validados")
+    if rv is not None and len(rv):  # el engaste oficial ya es Satélite: los reales manuales de engaste de esos días sobran
+        rv = rv.assign(fecha=pd.to_datetime(rv.fecha).dt.date)
+        t["reales_validados"] = nuevo["reales_validados"] = rv[~((rv.operacion == "ENGASTE") & rv.fecha.isin(set(sat.Fecha)))]
+    t["fuente_engaste_dia"] = pd.DataFrame({"fecha": tot.fecha, "hub": tot.fecha.map(hub_dia), "pbix": None,
+                                            "satelite": tot.cantidad, "fuente": "Satélite (SP oficial, día 07:00–06:59)"})
+    pt = hub.pt_ingresado(a.hub) if a.hub else pd.DataFrame(columns=["fecha", "operacion", "cantidad"])
+    t["real_operacion_dia"] = nuevo["real_operacion_dia"] = hub.real_operacion(
+        t.get("real_operacion_pcp", t.get("real_operacion_dia")), t["produccion_real"], pt)
+    extra = pd.DataFrame([("Satélite", satelite.SP, "SatelliteCore", dt.datetime.now().strftime("%Y-%m-%d %H:%M"), None)],
+                         columns=["grupo", "archivo", "ruta", "modificado", "mb"])
+    t["archivos_entrada"] = pd.concat([t.get("archivos_entrada", pd.DataFrame()), extra], ignore_index=True)
+    print(f"Satélite: {len(sat)} registros {desde}..hoy · " + ", ".join(f"{d:%d/%m} {c:,.0f}" for d, c in zip(tot.fecha, tot.cantidad))
+          + (f" · AVISO: {aviso}" if aviso else ""))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--asignacion")
@@ -142,6 +182,7 @@ def main():
     ap.add_argument("--cuadro", help="cuadro_margenes_mexico ok.xlsx (mix de la licitación por familia y calibre)")
     ap.add_argument("--pbix-engaste", help="LC_Engaste.pbix descargado del servicio (datos refrescados)")
     ap.add_argument("--pbix-acond", help="LC_Acondicionado.pbix descargado del servicio (datos refrescados)")
+    ap.add_argument("--satelite", nargs="?", const=hub.DESDE, help="engaste oficial desde Satélite (SP), desde AAAA-MM-DD")
     ap.add_argument("--fuente", choices=["archivos", "sql"], default="archivos")
     ap.add_argument("--inputs", default=str(INPUTS))
     a = ap.parse_args()
@@ -181,6 +222,8 @@ def main():
     t["archivos_entrada"] = archivos_entrada(a)
     if a.pbix_engaste or a.pbix_acond:
         aplicar_pbix(t, nuevo, a)
+    if a.satelite:
+        aplicar_satelite(t, nuevo, a)
     write_tables(Path(a.inputs), t)
     print("OK", a.inputs, {k: len(v) for k, v in nuevo.items()})
 
