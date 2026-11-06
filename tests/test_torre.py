@@ -35,7 +35,7 @@ def _gold(real_pt: float):
     g = {"fact_monitor_dia": meta.assign(personas_requeridas=0)}
     g.update(ciclo.construir(t, HOY))
     prod = pd.DataFrame({"proceso_scm": ["ENGASTE", "ENCAJADO"], "und_persona_dia": [5_000.0, 20_000.0]})
-    g["agg_personal_proceso"] = monitor.personal_proceso(hc, prod.assign(fuente=""), 137_647).dropna(subset=["und_persona_dia"])
+    g["agg_personal_proceso"] = monitor.personal_proceso(hc, prod.assign(fuente=""), 260_000)  # ≈ requerido con la meta 9,064,608 L-V.dropna(subset=["und_persona_dia"])
     g["fact_headcount_proceso_turno"] = hc
     g["plan_pcp_of"] = _of()
     return g
@@ -52,7 +52,7 @@ def test_asesor_rojo_cuando_el_ritmo_no_alcanza():
 
 
 def test_asesor_verde_cuando_el_ritmo_alcanza():
-    e = asesor.evaluar(_gold(real_pt=200_000), HOY)["dim_estado_general"].iloc[0]
+    e = asesor.evaluar(_gold(real_pt=300_000), HOY)["dim_estado_general"].iloc[0]
     assert e.semaforo == "VERDE" and "vamos bien" in e.titular.lower()
 
 

@@ -1,4 +1,4 @@
-# Conecta la Torre a SharePoint/OneDrive (SOLO LECTURA) y descarga PCP, cuadro de la licitación y Hub de Datos.
+﻿# Conecta la Torre a SharePoint/OneDrive (SOLO LECTURA) y descarga PCP, cuadro de la licitación y Hub de Datos.
 #   .\scripts\conectar_sharepoint.ps1            -> revisa .env, inicia sesión (modo usuario), prueba y descarga todo
 #   .\scripts\conectar_sharepoint.ps1 -Probar    -> solo muestra cada archivo y su fecha en SharePoint
 # Requisitos: .env con SCM_TENANT_ID y SCM_CLIENT_ID (y SCM_CLIENT_SECRET si SCM_SP_MODO=app).

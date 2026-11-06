@@ -43,9 +43,9 @@ def _d(x):
     return pd.to_datetime(x).date()
 
 
-def ritmo(cd: pd.DataFrame, etapa: str, hoy: dt.date, dias=10) -> tuple[float | None, int]:
-    """Promedio de los últimos días trabajados (L-S) con dato, antes de hoy."""
-    x = cd[(cd.etapa == etapa) & cd.real.notna() & (cd.fecha < hoy) & (pd.to_datetime(cd.fecha).dt.dayofweek < 6)]
+def ritmo(cd: pd.DataFrame, etapa: str, hoy: dt.date, dias=10, dias_semana: int = 6) -> tuple[float | None, int]:
+    """Promedio de los últimos días trabajados (L-S, o L-V si dias_semana=5) con dato, antes de hoy."""
+    x = cd[(cd.etapa == etapa) & cd.real.notna() & (cd.fecha < hoy) & (pd.to_datetime(cd.fecha).dt.dayofweek < min(dias_semana, 6))]
     x = x.sort_values("fecha").tail(dias)
     return (float(x.real.mean()) if len(x) else None), len(x)
 
@@ -94,14 +94,17 @@ def evaluar(g: dict, hoy: dt.date | None = None) -> dict[str, pd.DataFrame]:
     dias_rest = len(rest)
     requerido = (meta_total - real_acum) / dias_rest if dias_rest else 0.0
     meta_hoy = float(md[md.fecha == hoy].meta_dia.sum()) or (float(rest.meta_dia.iloc[0]) if len(rest) else 0.0)
-    ritmo_pt, n_pt = ritmo(cd, "ENCAJADO", hoy)
-    ritmo_eng, n_eng = ritmo(cd, "ENGASTE", hoy)
+    # meta L-V (calendario de noviembre en adelante) o L-D (plan antiguo): el ritmo se compara en la misma base
+    lv = not md[md.laborable & (pd.to_datetime(md.fecha).dt.dayofweek >= 5)].shape[0]
+    ritmo_pt, n_pt = ritmo(cd, "ENCAJADO", hoy, dias_semana=5 if lv else 6)
+    ritmo_eng, n_eng = ritmo(cd, "ENGASTE", hoy, dias_semana=5 if lv else 6)
     ok = pers.capacidad_hoy.notna()
     cap_planta = float(pers[ok].capacidad_hoy.min()) if ok.any() else None
     cuello = pers[ok].sort_values("cobertura").iloc[0] if ok.any() else None
     # ritmo real por día laborable L-S -> por día calendario del plan L-D
-    ritmo_cal = ritmo_pt * 6 / 7 if ritmo_pt else None
-    base = ritmo_cal if ritmo_cal else (cap_planta * 6 / 7 if cap_planta else None)
+    k = 1.0 if lv else 6 / 7
+    ritmo_cal = ritmo_pt * k if ritmo_pt else None
+    base = ritmo_cal if ritmo_cal else (cap_planta * k if cap_planta else None)
     ratio = (base / requerido) if base and requerido else None
     semaforo = "SIN_DATO" if ratio is None else "VERDE" if ratio >= 1 else "AMARILLO" if ratio >= 0.85 else "ROJO"
     gap_dia = max(0.0, requerido - (base or 0)) if base else None

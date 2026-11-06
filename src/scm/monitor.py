@@ -23,11 +23,15 @@ SALIDA = {"ENGASTE": "ENGASTE", "ENROLLADO_ENSOBRADO": "ACONDICIONADO", "ETIQUET
           "SELLADO_SQG": "ACONDICIONADO", "ESTERILIZADO": "ACONDICIONADO", "SELLADO_SINT_ABS": "ACONDICIONADO",
           "ENCAJADO": "PT"}
 
-META_DEFECTO = pd.DataFrame([  # editable en la hoja cfg_monitor_meta del Excel de inputs
-    ("2026-11", "2026-11-03", "2026-11-30", 2_254_109, 1_600_000, 0.65, ""),
-    ("2026-12", "2026-12-01", "2026-12-31", 2_795_096, 1_700_000, 0.68, "2026-12-25"),
-    ("2027-01", "2027-01-01", "2027-01-05", 450_822, 0, 0.68, "2027-01-01"),
-], columns=["mes", "desde", "hasta", "licitacion", "regulares", "eficiencia_plan", "no_laborables"])
+# Meta unificada al 04/01/2027 (PT para entregar el 05/01): 9,064,608 = México 1.ª entrega 5,764,608 + regulares
+# nov 1,600,000 + dic 1,700,000. Calendario L-V sin feriados (08/12, 09/12, 25/12, 01/01): 42 días -> México 137,253/día.
+# Es la misma base del Directorio (scm.directorio / scm.parte). Editable en la hoja cfg_monitor_meta del Excel de inputs.
+META_TOTAL = 9_064_608
+META_DEFECTO = pd.DataFrame([
+    ("2026-11", "2026-11-02", "2026-11-30", 2_882_304, 1_600_000, 0.65, "", "L-V"),
+    ("2026-12", "2026-12-01", "2026-12-31", 2_745_052, 1_700_000, 0.68, "2026-12-08,2026-12-09,2026-12-25", "L-V"),
+    ("2027-01", "2027-01-01", "2027-01-04", 137_252, 0, 0.68, "2027-01-01", "L-V"),
+], columns=["mes", "desde", "hasta", "licitacion", "regulares", "eficiencia_plan", "no_laborables", "calendario"])
 
 
 def _d(x) -> dt.date:
@@ -61,7 +65,9 @@ def meta_diaria(cfg: pd.DataFrame | None = None) -> pd.DataFrame:
     cfg = META_DEFECTO if cfg is None or cfg.empty else cfg
     filas = []
     for _, m in cfg.iterrows():
-        no_lab = {_d(x) for x in str(m.no_laborables or "").replace(";", ",").split(",") if x.strip()}
+        no_lab = {_d(x) for x in str(m.no_laborables or "").replace(";", ",").split(",") if x.strip() and x.strip() != "nan"}
+        if str(m.get("calendario", "") or "").upper() == "L-V":  # sábados y domingos fuera de la meta
+            no_lab |= {d.date() for d in pd.date_range(m.desde, m.hasta) if d.dayofweek >= 5}
         dias = [d.date() for d in pd.date_range(m.desde, m.hasta) if d.date() not in no_lab]
         n = len(dias) or 1
         for d in pd.date_range(m.desde, m.hasta):

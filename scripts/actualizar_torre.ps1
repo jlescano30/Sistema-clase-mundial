@@ -1,4 +1,4 @@
-# Actualiza la Torre y el Directorio (y opcionalmente levanta la app).
+﻿# Actualiza la Torre y el Directorio (y opcionalmente levanta la app).
 #   .\scripts\actualizar_torre.ps1             -> Satélite (SP oficial) + SharePoint + Hub + PCP -> Gold -> HTML y los abre
 #   .\scripts\actualizar_torre.ps1 -Servidor   -> además levanta http://localhost:8080/torre (botón «Actualizar» en vivo)
 # Toda la lógica está en python -m scm.actualizar (la misma que usa el botón de la app y el job del servidor).

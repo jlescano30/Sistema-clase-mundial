@@ -157,6 +157,8 @@ def datos_torre(t: dict[str, pd.DataFrame], generado: str = "") -> dict:
         "archivos": registros(t.get("dim_archivos_entrada", vacio)),
         "semana": _semana(t, hoy),
         "capacidad": capacidad.resumen_json(t, hoy),
+        "parte": {"hoy": (registros(t.get("dim_parte_hoy", vacio)) or [None])[0],
+                  "dias": registros(t.get("fact_parte_diario", vacio))},
         "pedidos_mx_total": {"pedidos": int(len(mx)), "pedida": float(mx.cant_pedida.sum()) if len(mx) else 0,
                              "pendiente": float(mx.cant_pendiente.sum()) if len(mx) else 0},
     }

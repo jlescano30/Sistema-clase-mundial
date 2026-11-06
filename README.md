@@ -54,6 +54,15 @@ Un solo comando en PowerShell (busca el Python de Anaconda o usa `SCM_PYTHON`):
 
 El engaste viene **directo de Satélite** en cada actualización: `EXEC dbo.usp_Satelite_ReporteEngasteDigitador` (cifra oficial, día 07:00–06:59) más el detalle de `TBMEngasteDigitador` (turno, máquina, engastador, probador). Ver [docs/13](docs/13_Satelite_Directo_y_Actualizar.md). `Reales_Validados.csv` queda solo para correcciones manuales de otras operaciones.
 
+**Meta unificada y agente.** La meta es **9,064,608 suturas al 05/01/2027**: Proyecto México 5,764,608, más regulares de noviembre 1,600,000 y de diciembre 1,700,000, en días L-V sin feriados. El panel «🤖 Asistente · parte del día» de la Torre (`scm.parte`) muestra:
+- cuánto se engastó ayer en el turno día y en el noche, con las máquinas que trabajaron;
+- cuánto fue de México y cuánto de PT;
+- las personas presentes y cuánto faltó;
+- la brecha acumulada desde el 02/11;
+- cuánto hay que hacer por día y qué recomienda.
+
+El asistente IA lo consulta con la herramienta `parte_diario`. El modelo de datos y los pasos para completarlo están en [docs/14](docs/14_Modelo_Datos_y_Agente_Torre.md).
+
 Paso a paso:
 
 ```bash

@@ -66,6 +66,8 @@ button.pri{background:var(--brand);color:#fff}:root[data-theme="dark"] button.pr
 .g21{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
 .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.parte{border-left:6px solid var(--brand)}.parte h2{margin:0 0 6px;font-size:16px}.parte .msg{margin:0 0 8px;line-height:1.5}
+.parte ol{margin:4px 0 10px 18px;padding:0}.parte li{margin:3px 0}.parte details summary{cursor:pointer;color:var(--muted);font-size:12.5px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 16px;margin-bottom:12px;min-width:0;box-shadow:var(--shadow)}
 .g2>.card,.g21>.card,.g3>.card{margin-bottom:0}
 .card h2{margin:0 0 3px;font-size:15px;color:var(--brand)}.card h3{margin:10px 0 4px;font-size:13px;color:var(--ink-2)}
@@ -166,13 +168,14 @@ details summary{cursor:pointer;color:var(--brand);font-weight:600;margin:6px 0}
 <main>
 <header class="topbar">
   <img class="logo" src="/static/assets/logo_largo.png" alt="Unilene">
-  <div class="tb"><h1>Torre de Control de Producción · Suturas</h1><p>Licitación México (1.ª entrega 5.5 M al 05/01) + pedidos regulares · control diario, noviembre–diciembre y qué hacer para cumplir</p></div>
+  <div class="tb"><h1>Torre de Control de Producción · Suturas</h1><p>Meta 9,064,608 al 05/01: Proyecto México 5,764,608 + regulares nov 1.6 M y dic 1.7 M · control diario, noviembre–diciembre y qué hacer para cumplir</p></div>
   <dl class="upd" id="upd"></dl>
   <div class="tbtn"><button id="refrescar" type="button" title="Traer los datos de Satélite al momento y recalcular (~1–2 min)">⟳ Actualizar</button><button id="fs" class="pri" type="button">⛶ Pantalla completa</button><button id="pr" type="button">Imprimir</button><button id="theme" type="button" aria-label="Cambiar tema">◐</button></div>
 </header>
 
 <section class="hero" id="hero"></section>
 <section class="kpis" id="kpis"></section>
+<section class="card parte" id="parte" aria-label="Parte diario del asistente"></section>
 
 <nav class="tabs" role="tablist" id="tabs">
   <button role="tab" data-t="cap" aria-selected="true">★ Capacidad engaste · turnos</button>
@@ -454,7 +457,7 @@ async function cargar(){
 
 function render(){
   H=(D.historia||[]).map(r=>({...r,fecha:d10(r.fecha)}));
-  header();hero();kpis();tabCap();tabSemana();tabHoy();tabDiario();tabMeses();tabPersonas();simInit();chatInit();tabDatos();
+  header();hero();kpis();parte();tabCap();tabSemana();tabHoy();tabDiario();tabMeses();tabPersonas();simInit();chatInit();tabDatos();
 }
 const E=()=>D.estado||{},HOY=()=>d10(E().fecha);
 const rowH=f=>H.find(r=>r.fecha===f)||{};
@@ -466,6 +469,21 @@ function header(){
     pbi=A.filter(a=>a.grupo==="Power BI").map(a=>a.modificado).sort().pop(),sat=A.find(a=>a.grupo==="Satélite")?.modificado;
   $("#upd").innerHTML=[["Datos al",HOY()],["Generado",D.generado||"—"],["Hub de Datos",hub||"—"],["PCP",pcp||"—"],["Satélite (SP)",sat||"—"],["Reales manuales",gra?dm(gra):"—"],["Power BI Producción",pbi||"—"],["Cuadro licitación",cua||"—"]]
     .map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join("");
+}
+function parte(){
+  const P=D.parte||{},h=P.hoy,dias=(P.dias||[]).filter(r=>r.laborable||+r.engaste>0),el=$("#parte");
+  if(!h||!h.mensaje){el.style.display="none";return}
+  const recs=String(h.recomendaciones||"").split(String.fromCharCode(10)).filter(Boolean);
+  const fil=dias.map(r=>{const c=+r.cumplimiento_engaste,cl=!nz(r.engaste)?"na":c>=1?"ok":c>=.85?"warn":"bad";
+    return `<tr><td>${esc(r.dia)} ${dm(r.fecha)}${r.estado==="EN CURSO"?" <small>(en curso)</small>":""}</td><td>${fmt(r.meta_dia)}</td><td><b>${fmt(r.engaste)}</b></td>
+    <td>${fmt(r.engaste_mexico)}</td><td>${fmt(r.engaste_dia)} <small>(${fmt(r.maquinas_dia)} máq)</small></td><td>${fmt(r.engaste_noche)} <small>(${fmt(r.maquinas_noche)} máq)</small></td>
+    <td>${fmt(r.pt)}</td><td>${fmt(r.presentes_planta)}</td><td><span class="st ${cl}">${nz(r.engaste)&&r.meta_dia?Math.round(c*100)+" %":"—"}</span></td>
+    <td class="${+r.brecha_acum_engaste>0?"neg":"pos"}">${fmt(r.brecha_acum_engaste)}</td></tr>`}).join("");
+  el.innerHTML=`<h2>🤖 Asistente · parte del día — ${esc(h.titulo)}</h2><p class="msg">${esc(h.mensaje)}</p>
+    <b>Qué recomienda hacer</b><ol>${recs.map(r=>`<li>${esc(r)}</li>`).join("")}</ol>
+    <details><summary>Día por día desde el lunes 02/11 (meta 9,064,608 al 04/01 · engaste de Satélite)</summary>
+    <div class="tw" style="margin-top:8px"><table><thead><tr><th>Día</th><th>Meta</th><th>Engaste</th><th>México</th><th>Turno día</th><th>Turno noche</th><th>PT</th><th>Personas presentes</th><th>Cumpl.</th><th>Brecha acum.</th></tr></thead>
+    <tbody>${fil}</tbody></table></div></details>`;
 }
 function hero(){
   const e=E(),s=e.semaforo||"SIN_DATO",lab={VERDE:["✔","Vamos bien"],AMARILLO:["▲","Atención"],ROJO:["✖","No llegamos"],SIN_DATO:["?","Sin datos"]}[s];
@@ -953,7 +971,7 @@ function cpMeta(hoy){const C=D.capacidad||{},M=C.meta_mes||{},pc=(C.pcp_mes||[])
     det:`licitación México ${fmt(sg("LICITACION_MX"))} · otras licitaciones ${fmt(sg("LICITACION_OTRAS"))} · regulares ${fmt(sg("REGULAR"))}. El PCP programa solo los próximos días, por eso su meta llega al ${dm(pcpHasta)}.`};
   if(CP_META==="man")return {k:"man",tot:+CP.metaMan||0,hasta:fin,nom:"meta manual del mes",det:"Escriba la meta del mes en el campo de arriba."};
   return {k:"plan",tot:(M.licitacion||0)+(M.regulares||0),hasta:fin,nom:"plan del mes (1.ª entrega México + regulares)",
-    det:`licitación México ${fmt(M.licitacion)} (ritmo para llegar a 5.5 M al 05/01) + regulares ${fmt(M.regulares)}. Fuente: monitor de la Torre.`}}
+    det:`licitación México ${fmt(M.licitacion)} (ritmo para llegar a 5,764,608 al 04/01) + regulares ${fmt(M.regulares)}. Fuente: monitor de la Torre.`}}
 function cpEfReal(R,hoy,cap){const c=R.filter(r=>r.fecha<hoy&&r.T>0),s=k=>c.reduce((a,r)=>a+r[k],0);
   const capD=c.reduce((a,r)=>a+r.mD*cap.d.stdm,0),capN=c.reduce((a,r)=>a+r.mN*cap.n.stdm,0);
   return {d:capD?s("D")/capD:null,n:capN?s("N")/capN:null,mD:c.length?s("mD")/c.length:null,mN:c.length?s("mN")/c.length:null,pD:c.length?s("pD")/c.length:null,pN:c.length?s("pN")/c.length:null,

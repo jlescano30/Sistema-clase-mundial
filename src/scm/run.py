@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import asesor, capacidad, ciclo, engine, mapping, monitor, semana
+from scm import asesor, capacidad, ciclo, engine, mapping, monitor, parte, semana
 from scm.excel import read_tables, write_tables
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,7 +156,7 @@ def main():
 
     demanda = engine.demanda_horas_std(inp)
     real_pd, real_dia = avance_real(t.get("produccion_real"))
-    meta = pd.DataFrame([("meta_hito1", 8_800_000), ("fecha_hito1", str(hito)), ("generado", dt.datetime.now().strftime("%Y-%m-%d %H:%M")),
+    meta = pd.DataFrame([("meta_hito1", monitor.META_TOTAL), ("fecha_hito1", str(hito)), ("generado", dt.datetime.now().strftime("%Y-%m-%d %H:%M")),
                          ("escenario_recomendado", rec or "NINGUNO"), ("maquinas_engaste", inp.p["maquinas_engaste"]),
                          ("fecha_inicio", str(engine._d(inp.p["fecha_inicio"])))], columns=["clave", "valor"])
 
@@ -193,6 +193,14 @@ def main():
         gold.update(asesor.evaluar(gold, hoy))
         gold.update(semana.construir(t, gold, hoy))  # avance desde el lunes: programado PCP vs real por segmento
         gold.update(capacidad.construir(t, hoy))  # engaste por turno día/noche + programa PCP del mes
+        gold.update(parte.construir(gold, hoy))  # parte diario del agente: hicimos / faltó / qué hacer (meta 9,064,608)
+        if "dim_parte_hoy" in gold and "faq_asistente" in gold:  # la respuesta sirve también sin IA
+            ph = gold["dim_parte_hoy"].iloc[0]
+            faq = gold["faq_asistente"]
+            nuevo = {c: None for c in faq.columns}
+            nuevo.update({faq.columns[0]: "¿Cuánto hicimos ayer, cuánto faltó y qué hacemos?",
+                          faq.columns[1]: ph.mensaje + "\n" + ph.recomendaciones})
+            gold["faq_asistente"] = pd.concat([pd.DataFrame([nuevo]), faq], ignore_index=True)
     write_tables(out, gold)
     print(f"OK {out}")
     print(res[["escenario_id", "nombre", "nuevos_a_contratar", "producido_al_hito1", "cumple", "fecha_fin_8_8M",

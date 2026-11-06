@@ -108,7 +108,7 @@ def pasos(sin_sharepoint: bool = False, hoy: str | None = None) -> list[tuple[st
 
 
 def correr(sin_sharepoint: bool = False, hoy: str | None = None, eco=print) -> bool:
-    if not _LOCK.acquire(blocking=False):
+    if not _tomar_candado():
         eco("Ya hay una actualización en curso (data/.actualizar.lock)")
         return False
     try:
