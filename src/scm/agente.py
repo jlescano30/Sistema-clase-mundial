@@ -24,13 +24,17 @@ MODELO = os.getenv("SCM_MODELO_IA", "claude-opus-5-5")
 MAX_VUELTAS = 8
 
 SISTEMA = """Eres el asistente de la Torre de Control de Producción de Unilene (suturas). Respondes a la Gerencia General y a
-jefes de planta sobre la licitación México (1.ª entrega 5.5 M de suturas al 05/01/2027) y los pedidos regulares.
+jefes de planta sobre la meta unificada al 05/01/2027: 9,064,608 suturas = Proyecto México 1.ª entrega 5,764,608 + pedidos
+regulares de noviembre 1,600,000 + diciembre 1,700,000 (días L-V sin feriados).
 
 Cómo respondes:
 - Primero la conclusión en una frase: si cumplimos o no la meta (del día, de la semana o del hito) y por cuánto.
 - Luego 2 a 4 acciones concretas y cuantificadas (personas, horas extra, turno noche, domingos, máquinas, prioridad de OF).
 - Todas las cifras salen de las herramientas. Nunca calcules ni inventes números; si un dato no está, dilo y di quién debe
   proporcionarlo (p. ej. Producción debe llenar el Control diario; TI debe agregar la fecha a Acondicionado).
+- Para "¿cuánto hicimos ayer?", "¿cuánto faltó?", "¿cuánto llevamos desde el lunes?" o el parte del día, usa parte_diario:
+  trae engaste de Satélite por día (turno día / noche, máquinas, engastadores, México), producto terminado, personas presentes,
+  brecha acumulada desde el 02/11 y el requerido por día para llegar.
 - Si la pregunta es sobre un periodo (ayer, semana pasada, hoy), usa la herramienta de periodos; para "¿por qué no cumplimos?",
   porque_ayer; para noviembre/diciembre o licitación vs regulares, plan_mensual.
 - Para "¿qué hago para cumplir?", "¿cuántas personas necesito?", horas extra, sábados, domingos o feriados, usa simular_plan
@@ -41,6 +45,12 @@ Cómo respondes:
   producto terminado registrado por lote)."""
 
 HERRAMIENTAS = [
+    {"name": "parte_diario", "description": "Parte del día: ayer cuánto se engastó (Satélite) vs la meta, cuánto faltó, turno día y noche "
+     "con máquinas y engastadores, México vs regulares, PT, personas presentes, acumulado de la semana y desde el 02/11, brecha y "
+     "cuánto hay que engastar por día hábil para llegar a 9,064,608; trae además las recomendaciones cuantificadas. "
+     "Con desde/hasta devuelve el detalle día por día.",
+     "input_schema": {"type": "object", "properties": {"desde": {"type": "string", "description": "AAAA-MM-DD (opcional)"},
+                      "hasta": {"type": "string", "description": "AAAA-MM-DD (opcional)"}}}},
     {"name": "estado_general", "description": "Semáforo del plan, titular, ritmo real vs requerido, brecha acumulada, días restantes, "
      "cuello de botella y producción de ayer. Úsala primero para cualquier pregunta de cumplimiento.",
      "input_schema": {"type": "object", "properties": {}}},
@@ -87,6 +97,15 @@ def _tabla(g: dict, nombre: str) -> pd.DataFrame:
 
 
 def ejecutar(nombre: str, args: dict, g: dict) -> object:
+    if nombre == "parte_diario":
+        h = registros(_tabla(g, "dim_parte_hoy"))
+        d = _tabla(g, "fact_parte_diario").copy()
+        if len(d) and (args.get("desde") or args.get("hasta")):
+            d["fecha"] = pd.to_datetime(d.fecha)
+            d = d[(d.fecha >= pd.to_datetime(args.get("desde") or "2026-11-02")) & (d.fecha <= pd.to_datetime(args.get("hasta") or "2027-01-05"))]
+        elif len(d):
+            d = d.tail(7)
+        return {"parte": h[0] if h else None, "dias": registros(d)}
     if nombre == "estado_general":
         e = registros(_tabla(g, "dim_estado_general"))
         return {"estado": e[0] if e else None, "generado": g.get("_generado")}
@@ -188,7 +207,9 @@ def responder(pregunta: str, historial: list[dict] | None = None, g: dict | None
     try:
         for _ in range(MAX_VUELTAS):
             r = client.beta.messages.create(
-                model=MODELO, max_tokens=16000, system=SISTEMA, tools=HERRAMIENTAS, messages=mensajes,
+                model=MODELO, max_tokens=16000, tools=HERRAMIENTAS, messages=mensajes,
+                # caché de prompt: herramientas + sistema se cobran ~10% desde la 2a pregunta (ahorro de tokens)
+                system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
                 output_config={"effort": "low"},
                 betas=["server-side-fallback-2026-07-01"], fallbacks="default",
             )

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import asesor
+from scm import asesor, capacidad
 from scm.store import GoldStore, registros
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -70,7 +70,7 @@ def historia(t: dict[str, pd.DataFrame], hoy, desde=None) -> list[dict]:
         v = _fechas(rv)
         v = v[(v.operacion == "ENGASTE") & v.eficiencia.notna()].set_index("fecha").eficiencia
         out["eficiencia_engaste"] = v.combine_first(out.get("eficiencia_engaste", pd.Series(dtype=float)))
-    if len(rv):  # engastadores con producción según Grafana (1 engastador = 1 máquina en uso)
+    if len(rv):  # engastadores con producción según el real validado (1 engastador = 1 máquina en uso)
         v = _fechas(rv)
         v = v[v.operacion == "ENGASTADORES"].set_index("fecha").cantidad
         if len(v):
@@ -103,6 +103,14 @@ def regulares_clientes(ped: pd.DataFrame, n: int = 15) -> list[dict]:
     g = r.groupby("cliente").agg(pedidos=("pedido", "nunique"), pedida=("cant_pedida", "sum"), pendiente=("cant_pendiente", "sum"),
                                  entrega=("fecha_entrega", "min")).reset_index()
     return registros(g.sort_values("pendiente", ascending=False).head(n))
+
+
+def _semana(t: dict, hoy) -> dict:
+    from scm import semana
+    try:
+        return semana.resumen_json(t.get("fact_semana_dia"), t.get("dim_fuente_engaste_dia"), hoy) if hoy else {}
+    except Exception as ex:  # la pestaña Semana no debe romper el reporte
+        return {"error": str(ex)}
 
 
 def datos_torre(t: dict[str, pd.DataFrame], generado: str = "") -> dict:
@@ -147,9 +155,30 @@ def datos_torre(t: dict[str, pd.DataFrame], generado: str = "") -> dict:
         "licitacion_mix": registros(t.get("dim_licitacion_mix", vacio)),
         "reales_validados": registros(t.get("dim_reales_validados", vacio)),
         "archivos": registros(t.get("dim_archivos_entrada", vacio)),
+        "semana": _semana(t, hoy),
+        "capacidad": capacidad.resumen_json(t, hoy),
+        "parte": {"hoy": (registros(t.get("dim_parte_hoy", vacio)) or [None])[0],
+                  "dias": registros(t.get("fact_parte_diario", vacio))},
         "pedidos_mx_total": {"pedidos": int(len(mx)), "pedida": float(mx.cant_pedida.sum()) if len(mx) else 0,
                              "pendiente": float(mx.cant_pendiente.sum()) if len(mx) else 0},
     }
+
+
+def vivo_presets(t: dict, datos: dict) -> dict:
+    """Pestaña En vivo dentro del HTML autocontenido: cada periodo precalculado (sin API ni SQL)."""
+    from scm import vivo
+    est = datos.get("estado") or {}
+    hoy = pd.to_datetime(est.get("fecha")).date() if est.get("fecha") else None
+    if hoy is None:
+        return {}
+    hist = historia(t, hoy, desde=hoy.replace(day=1) - pd.Timedelta(days=62))
+    out = {}
+    for p in ("hoy", "ayer", "hace7", "semana", "semana_pasada", "mes", "mes_anterior"):
+        try:
+            out[p] = vivo.resumen(t, hist, p, hoy=hoy, solo_gold=True)
+        except Exception as ex:  # un periodo sin datos no debe romper el reporte
+            out[p] = {"error": str(ex)}
+    return out
 
 
 def main():
@@ -158,6 +187,7 @@ def main():
     a = ap.parse_args()
     g = GoldStore()
     datos = datos_torre(g.tablas(), g.generado())
+    datos["vivo_presets"] = vivo_presets(g.tablas(), datos)
     html = (ROOT / "dashboard" / "torre.html").read_text(encoding="utf-8")
     logo = base64.b64encode((ROOT / "dashboard" / "assets" / "logo_largo.png").read_bytes()).decode()
     html = html.replace(LOGO_URL, f"data:image/png;base64,{logo}")

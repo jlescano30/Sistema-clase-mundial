@@ -5,9 +5,17 @@ Diario (recomendado):   python -m scm.ingest --hub --pcp <UNIFICADO PCP.xlsm> --
 Solo archivos:          python -m scm.ingest --asignacion <ReporteAsignacion.xlsx> --pcp <UNIFICADO PCP.xlsm>
 Producción (Lakehouse): python -m scm.ingest --fuente sql      (lee Gold/Silver en 60.28 y el PCP desde SharePoint)
 
-Reales validados:       --reales <Reales_Validados.csv>  (fecha, operacion, cantidad, fuente[, nota]) corrige el real de un día
-                        con la cifra validada (p. ej. engaste de ayer leído en Grafana/SatelliteCore cuando el CSV del Hub
-                        se extrajo antes de que se digitaran las tarjetas). Manda sobre el Hub y el PCP.
+Power BI de Producción (fuente puente, SQL directo refrescado en el día):
+                        --pbix-engaste <LC_Engaste.pbix> --pbix-acond <LC_Acondicionado.pbix>
+                        Engaste: por día se queda con la extracción más completa (Hub o Power BI). Acondicionado: registro
+                        por actividad (Enrollado, Ensobrado, AluPol) con fecha, que el CSV del Hub no trae.
+
+Satélite directo:       --satelite [AAAA-MM-DD]  ejecuta el SP usp_Satelite_ReporteEngasteDigitador (y el detalle de
+                        TBMEngasteDigitador) desde esa fecha (por defecto hub.DESDE) hasta hoy. Es la cifra oficial
+                        (día 07:00–06:59): reemplaza al Hub y al Power BI en todos los días que devuelve. Solo lectura.
+
+Reales manuales:        --reales <Reales_Validados.csv>  (fecha, operacion, cantidad, fuente[, nota]) corrige a mano el real
+                        de un día y operación (p. ej. acondicionado o PT que aún no está en ninguna fuente). Manda sobre todo.
 
 Hojas que toca: personal, headcount_dia, plan_pcp_dia, real_operacion_dia, real_operacion_pcp, lotes_pcp,
 produccion_real, captura_planta, fuentes_datos, reales_validados.
@@ -95,7 +103,73 @@ def desde_archivos(asignacion: str | None, pcp_path: str | None) -> dict[str, pd
         out["real_operacion_dia"] = t["real_operacion_dia"]
         out["lotes_pcp"] = t["lotes_pcp"]
         out["plan_pcp_of"] = t["plan_pcp_of"]
+        out["meta_pcp_dia"] = t["meta_pcp_dia"]
     return out
+
+
+def aplicar_pbix(t: dict, nuevo: dict, a) -> None:
+    """Empalma los .pbix de Producción sobre el Hub (engaste) y agrega el registro de acondicionado por actividad."""
+    from scm import pbix
+    filas = []
+    if a.pbix_engaste:
+        pe, ref = pbix.engaste(a.pbix_engaste)
+        pe = pe[pe.Fecha >= pd.Timestamp(hub.DESDE).date()]
+        elegido, decision = pbix.elegir_engaste(t.get("produccion_real"), pe)
+        t["produccion_real"] = nuevo["produccion_real"] = elegido
+        if len(decision):
+            t["fuente_engaste_dia"] = decision
+        pt = hub.pt_ingresado(a.hub) if a.hub else pd.DataFrame(columns=["fecha", "operacion", "cantidad"])
+        t["real_operacion_dia"] = nuevo["real_operacion_dia"] = hub.real_operacion(
+            t.get("real_operacion_pcp", t.get("real_operacion_dia")), elegido, pt)
+        filas.append(("Power BI", Path(a.pbix_engaste).name, str(a.pbix_engaste), ref))
+    if a.pbix_acond:
+        ac, ref = pbix.acondicionado(a.pbix_acond)
+        ac = ac[ac.fecha >= pd.Timestamp(hub.DESDE).date()]
+        g = ac.groupby(["fecha", "orden_fabricacion", "actividad"], as_index=False)[
+            ["cantidad", "merma", "seg_reales", "esperada"]].sum(min_count=1)
+        t["acond_actividad_dia"] = nuevo["acond_actividad_dia"] = g
+        filas.append(("Power BI", Path(a.pbix_acond).name, str(a.pbix_acond), ref))
+    if filas:  # en "modificado" va la hora de refresco del informe (lo que importa), no la del archivo
+        extra = pd.DataFrame([(g, n, r, (ref.strftime("%Y-%m-%d %H:%M") if ref else ""), round(Path(r).stat().st_size / 1e6, 2))
+                              for g, n, r, ref in filas], columns=["grupo", "archivo", "ruta", "modificado", "mb"])
+        t["archivos_entrada"] = pd.concat([t.get("archivos_entrada", pd.DataFrame()), extra], ignore_index=True)
+
+
+def aplicar_satelite(t: dict, nuevo: dict, a) -> None:
+    """Engaste oficial de Satélite (SP) encima de Hub / Power BI, por día."""
+    import datetime as dt
+    from scm import satelite
+    if not satelite.configurado():
+        print("AVISO: --satelite sin credenciales (SCM_SATELITE_* o SCM_VIVO_* en .env); se usa Hub / Power BI")
+        return
+    desde = dt.date.fromisoformat(a.satelite)
+    sat, tot, aviso = satelite.engaste(desde, dt.date.today())
+    if sat.empty:
+        print("AVISO: el SP de Satélite no devolvió filas")
+        return
+    previo = t.get("produccion_real")
+    if previo is not None and len(previo):
+        previo = previo.assign(Fecha=pd.to_datetime(previo.Fecha).dt.date)
+        hub_dia = previo.groupby("Fecha").Cantidad.sum()
+        previo = previo[~previo.Fecha.isin(set(sat.Fecha))]  # Satélite manda en los días que trae
+    else:
+        hub_dia = pd.Series(dtype=float)
+    elegido = pd.concat([previo, sat], ignore_index=True) if previo is not None and len(previo) else sat
+    t["produccion_real"] = nuevo["produccion_real"] = elegido.sort_values("Fecha").reset_index(drop=True)
+    rv = t.get("reales_validados")
+    if rv is not None and len(rv):  # el engaste oficial ya es Satélite: los reales manuales de engaste de esos días sobran
+        rv = rv.assign(fecha=pd.to_datetime(rv.fecha).dt.date)
+        t["reales_validados"] = nuevo["reales_validados"] = rv[~((rv.operacion == "ENGASTE") & rv.fecha.isin(set(sat.Fecha)))]
+    t["fuente_engaste_dia"] = pd.DataFrame({"fecha": tot.fecha, "hub": tot.fecha.map(hub_dia), "pbix": None,
+                                            "satelite": tot.cantidad, "fuente": "Satélite (SP oficial, día 07:00–06:59)"})
+    pt = hub.pt_ingresado(a.hub) if a.hub else pd.DataFrame(columns=["fecha", "operacion", "cantidad"])
+    t["real_operacion_dia"] = nuevo["real_operacion_dia"] = hub.real_operacion(
+        t.get("real_operacion_pcp", t.get("real_operacion_dia")), t["produccion_real"], pt)
+    extra = pd.DataFrame([("Satélite", satelite.SP, "SatelliteCore", dt.datetime.now().strftime("%Y-%m-%d %H:%M"), None)],
+                         columns=["grupo", "archivo", "ruta", "modificado", "mb"])
+    t["archivos_entrada"] = pd.concat([t.get("archivos_entrada", pd.DataFrame()), extra], ignore_index=True)
+    print(f"Satélite: {len(sat)} registros {desde}..hoy · " + ", ".join(f"{d:%d/%m} {c:,.0f}" for d, c in zip(tot.fecha, tot.cantidad))
+          + (f" · AVISO: {aviso}" if aviso else ""))
 
 
 def main():
@@ -106,6 +180,9 @@ def main():
     ap.add_argument("--control", help="Control_Diario_Produccion.xlsx que llenan los supervisores")
     ap.add_argument("--reales", help="CSV de reales validados (fecha, operacion, cantidad, fuente)")
     ap.add_argument("--cuadro", help="cuadro_margenes_mexico ok.xlsx (mix de la licitación por familia y calibre)")
+    ap.add_argument("--pbix-engaste", help="LC_Engaste.pbix descargado del servicio (datos refrescados)")
+    ap.add_argument("--pbix-acond", help="LC_Acondicionado.pbix descargado del servicio (datos refrescados)")
+    ap.add_argument("--satelite", nargs="?", const=hub.DESDE, help="engaste oficial desde Satélite (SP), desde AAAA-MM-DD")
     ap.add_argument("--fuente", choices=["archivos", "sql"], default="archivos")
     ap.add_argument("--inputs", default=str(INPUTS))
     a = ap.parse_args()
@@ -139,10 +216,14 @@ def main():
         t["personal"] = actualizar_personal(t.get("personal", pd.DataFrame()), nuevo["personal"])
     if "headcount_dia" in nuevo and not a.hub:
         t["headcount_dia"] = reemplazar_fechas(t.get("headcount_dia"), nuevo["headcount_dia"])
-    for k in ("plan_pcp_dia", "real_operacion_dia", "lotes_pcp", "plan_pcp_of"):
+    for k in ("plan_pcp_dia", "real_operacion_dia", "lotes_pcp", "plan_pcp_of", "meta_pcp_dia"):
         if k in nuevo:
             t[k] = nuevo[k]  # el PCP es la foto completa vigente
     t["archivos_entrada"] = archivos_entrada(a)
+    if a.pbix_engaste or a.pbix_acond:
+        aplicar_pbix(t, nuevo, a)
+    if a.satelite:
+        aplicar_satelite(t, nuevo, a)
     write_tables(Path(a.inputs), t)
     print("OK", a.inputs, {k: len(v) for k, v in nuevo.items()})
 

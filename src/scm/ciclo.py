@@ -6,7 +6,7 @@ Tablas Gold:
 
 Fuentes: real = INGRESOS del PCP + Hub (engaste, PT); plan = hoja PCP (plan_pcp_of); personas = Hub AsistenciaOperaciones;
 ESTERILIZADO solo tiene real si planta lo registra en el Control diario (no existe en ningún sistema).
-reales_validados (Reales_Validados.csv) corrige un día puntual con la cifra validada (Grafana/SatelliteCore) y manda sobre todo.
+reales_validados (Reales_Validados.csv) corrige un día puntual con una cifra manual y manda sobre todo (el engaste ya viene oficial de Satélite).
 """
 from __future__ import annotations
 

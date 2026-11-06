@@ -147,6 +147,19 @@ def torre():
     return datos_torre(gold.tablas(), gold.generado())
 
 
+@app.get("/api/vivo")
+def produccion_vivo(preset: str = Query("ayer", pattern="^(hoy|ayer|hace7|semana|semana_pasada|mes|mes_anterior|rango)$"),
+                    desde: dt.date | None = None, hasta: dt.date | None = None):
+    """Producción por rango de fechas (SQL en vivo, caché 5 min; sin SQL usa el Gold): procesos, días, turnos, personas."""
+    from scm import vivo
+    from scm.reporte_torre import historia
+    t = gold.tablas()
+    est = t.get("dim_estado_general", pd.DataFrame())
+    hoy_gold = pd.to_datetime(est.fecha.iloc[0]).date() if len(est) else dt.date.today()
+    hist = [] if vivo.sql_configurado() else historia(t, hoy_gold, desde=dt.date(hoy_gold.year - 1, 1, 1))
+    return vivo.resumen(t, hist, preset, desde, hasta)
+
+
 @app.post("/api/asistente")
 def asistente(p: Pregunta, user: str = Depends(usuario)):
     """Asistente IA (Claude con herramientas sobre el Gold); sin API key responde el asesor determinista."""
@@ -156,9 +169,33 @@ def asistente(p: Pregunta, user: str = Depends(usuario)):
     return agente.responder(p.pregunta, p.historial, g)
 
 
+@app.post("/api/actualizar", status_code=202)
+def actualizar(user: str = Depends(usuario)):
+    """Botón «Actualizar»: Satélite (SP oficial) + Hub + PCP -> Gold -> HTML, en segundo plano (~1-2 min)."""
+    from scm import actualizar as act
+    if not act.en_segundo_plano(sin_sharepoint=True):
+        return {"estado": "en curso", **act.estado()}
+    return {"estado": "iniciado", "usuario": user}
+
+
+@app.get("/api/actualizar")
+def actualizar_estado():
+    from scm import actualizar as act
+    e = act.estado()
+    return {**e, "log": str(e.get("log", ""))[-3000:]}
+
+
 @app.get("/torre")
 def pagina_torre():
     return FileResponse(WEB / "torre.html")
+
+
+@app.get("/directorio")
+def pagina_directorio():
+    f = ROOT / "data" / "gold" / "directorio.html"  # autocontenido: lo regenera cada actualización
+    if not f.exists():
+        raise HTTPException(404, "Aún no se generó: POST /api/actualizar o python -m scm.directorio")
+    return FileResponse(f)
 
 
 @app.get("/monitor")
