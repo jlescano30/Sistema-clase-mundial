@@ -148,8 +148,8 @@ EOF
 fi
 docker run --rm --entrypoint python "$IMG" -c "import scm.api, scm.asesor, scm.satelite, scm.actualizar, pandas, pyodbc, fastapi" \
   && ok "La imagen importa la app (scm.api, asesor, satelite, actualizar, pyodbc, fastapi)" || die "La imagen no puede importar la app"
-docker run --rm --entrypoint sh "$IMG" -c 'test -f /app/scripts/job_torre.sh && test -f /app/dashboard/torre.html' \
-  && ok "La imagen trae job_torre.sh y torre.html" || die "Faltan archivos dentro de la imagen"
+docker run --rm --entrypoint sh "$IMG" -c 'test -f /app/scripts/job_torre.sh && test -f /app/dashboard/torre.html && test -f /app/dashboard/tablero.html && test -f /app/sql/ops/14_entregado_almacen_lote.sql && test -f /app/dashboard/img/unilene-logo.png' \
+  && ok "La imagen trae job_torre.sh, torre/tablero, sql/ops y el logo" || die "Faltan archivos dentro de la imagen"
 docker compose run --rm --no-deps --user root --entrypoint chown api -R "$UID_CONT:$UID_CONT" /app/data >/dev/null && ok "Permisos de data/ para uid $UID_CONT"
 docker compose run --rm --no-deps --user root --entrypoint chown job -R "$UID_CONT:$UID_CONT" /datos >/dev/null && ok "Permisos de la carpeta de datos para uid $UID_CONT"
 
@@ -200,6 +200,9 @@ print("datos al", fecha, "| semaforo", e["semaforo"], "|", len(d["historia"]), "
 ' < /tmp/scm_torre.json) || rollback "/api/torre devuelve datos incompletos"
   ok "/api/torre JSON válido: $resumen"
 else warn "Aún no hay Gold (data/gold/gold_scm.xlsx): use --con-job o espere la corrida de la hora"; fi
+tab=$(curl -fsS -m 90 "$base/api/tablero") || rollback "/api/tablero no responde"
+if echo "$tab" | grep -q '"vivo":{"ok":true'; then ok "/api/tablero lee PRODUCCIÓN en vivo (SatelliteCore / PROD_UNILENE2)"
+else warn "/api/tablero sin conexión a producción: muestra el Gold (revise firewall a 1433 y SCM_OPS_* / SCM_VIVO_* en .env)"; fi
 code=$(curl -s -o /dev/null -w '%{http_code}' -m 60 -X POST "$base/api/asistente" -H 'Content-Type: application/json' -d '{"pregunta":"¿Cumplimos ayer?"}' || true)
 case "$code" in 200) ok "/api/asistente responde" ;; 401|403) ok "/api/asistente protegido ($code)" ;; *) warn "/api/asistente devolvió $code" ;; esac
 docker compose logs --since 3m api 2>&1 | grep -q "Traceback" && warn "Hay 'Traceback' en los logs recientes de api" || ok "Logs de api sin errores"

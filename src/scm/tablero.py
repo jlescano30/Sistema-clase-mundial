@@ -21,6 +21,7 @@ import argparse
 import datetime as dt
 import json
 import math
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -81,6 +82,90 @@ def _real_etapa(g: dict, foto: dict) -> dict[str, dict]:
     return out
 
 
+# Fuente oficial por etapa (las mismas tablas que Capacidad PCP / LC_Acondicionado). Sin fuente = no hay sistema.
+FUENTES = {
+    "ENGASTE": "Satélite · SP usp_Satelite_ReporteEngasteDigitador (día 07:00–06:59)",
+    "ENROLLADO": "Satélite · Record de producción, actividad Enrollado (LC_Acondicionado)",
+    "ACONDICIONADO": "Satélite · TBMAcondicionadoDigitador (Power BI Capacidad PCP lo rotula «Enrollado»)",
+    "ESTERILIZADO": "Satélite · TBMEsterilizacionProgramacion (ciclos y contenedores; no registra unidades)",
+    "ETIQUETADO": None,  # no existe tabla en Satélite ni en el ERP (el record ETI dejó de usarse el 20/08/2026)
+    "ENCAJADO": "Kardex · NI/CCI entregado a almacén (Capacidad PCP «Cantidad Entregada Almacén»)",
+}
+ASISTENCIA_ETAPA = {"ENGASTE": "ENGASTE", "ENCAJADO": "ENCAJADO"}  # etapa -> proceso_scm de la asistencia en vivo
+
+
+_SIN_RED = {"hasta": 0.0, "error": None}
+
+
+def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
+    """Todo directo de producción (scm.ops, solo lectura, una sola conexión). Vacío si no hay VPN / credenciales.
+
+    real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · ester {fecha: {ciclos, contenedores, ...}}
+    pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
+    out = {"real": {}, "pres": {}, "ester": {}, "pt_seg": {}, "asistencia": pd.DataFrame(), "ok": False, "error": None,
+           "hora": dt.datetime.now().strftime("%d/%m %H:%M")}
+    if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
+        out["error"] = _SIN_RED["error"]
+        return out
+    try:
+        from scm import ops, semana
+        if not ops.configurado():
+            out["error"] = "Sin credenciales SCM_OPS_* / SCM_VIVO_* en .env"
+            return out
+        import socket  # prueba rápida del puerto: sin VPN el driver ODBC tarda hasta ~40 s en rendirse
+        srv = str(ops._cfg("SERVER") or "172.168.60.20").split("\\")[0].split(",")[0]
+        try:
+            socket.create_connection((srv, 1433), timeout=2).close()
+        except OSError:
+            raise ops.OpsError(f"No se pudo conectar a {srv}:1433 (¿VPN / red de planta?)")
+        cn = ops.conexion()
+        try:
+            eg = ops.consultar("engaste_dia_turno", desde, hasta, cn)  # = SP de Satélite (día 07:00–06:59)
+            ac = ops.consultar("acondicionado_dia", desde, hasta, cn)
+            en = ops.consultar("entregado_almacen_lote", desde, hasta, cn)
+            asi = ops.consultar("asistencia_area", desde, hasta, cn)
+            es = ops.consultar("esterilizacion_dia", desde, hasta, cn)
+        finally:
+            cn.close()
+        real, pres = out["real"], out["pres"]
+        if len(eg):
+            for f, v in eg.assign(f=pd.to_datetime(eg.fecha).dt.date).groupby("f").cantidad.sum().items():
+                if v:
+                    real.setdefault("ENGASTE", {})[f] = float(v)
+        for etapa, filtro in (("ENROLLADO", ac.actividad == "Enrollado"), ("ACONDICIONADO", ac.fuente == "DIGITADOR_ACONDICIONADO")):
+            x = ac[filtro].assign(f=pd.to_datetime(ac.fecha).dt.date).groupby("f").agg(c=("cantidad_neta", "sum"), p=("personas", "sum"))
+            for f, r in x.iterrows():
+                if r.c:
+                    real.setdefault(etapa, {})[f] = float(r.c)
+                    pres[(etapa, f)] = float(r.p)
+        if len(en):
+            en["f"] = pd.to_datetime(en.fecha).dt.date
+            for f, v in en.groupby("f").cantidad.sum().items():
+                if v:
+                    real.setdefault("ENCAJADO", {})[f] = float(v)
+            seg = semana.mapa_segmento(g)
+            en["seg"] = en.lote.astype(str).str.strip().map(seg).fillna("SIN_OF_EN_PCP")
+            for (f, s), v in en.groupby(["f", "seg"]).cantidad.sum().items():
+                out["pt_seg"].setdefault(s, {})[f] = float(v)
+        if len(asi):
+            asi["f"] = pd.to_datetime(asi.fecha).dt.date
+            out["asistencia"] = asi
+            for (f, p), v in asi.groupby(["f", "proceso_scm"]).asistio.sum().items():
+                for etapa, proc in ASISTENCIA_ETAPA.items():
+                    if p == proc and v:
+                        pres[(etapa, f)] = float(v)
+        for r in es.itertuples():
+            out["ester"][pd.to_datetime(r.fecha).date()] = {"ciclos": int(r.ciclos), "contenedores": int(r.contenedores or 0),
+                                                            "esterilizadores": int(r.esterilizadores), "horas": float(r.horas_ciclo or 0)}
+        out["ok"] = True
+    except Exception as ex:  # sin VPN / BD caída: se queda con el Gold
+        out["error"] = str(ex)[:300]
+        if "conectar" in out["error"]:
+            _SIN_RED.update(hasta=time.time() + 60, error=out["error"])
+        print(f"[tablero] producción en vivo no disponible: {ex}")
+    return out
+
+
 def _registro_pcp(desde: dt.date, hasta: dt.date) -> pd.DataFrame:
     """Registro por área de la BD del PCP (si ya existe); vacío si no."""
     try:
@@ -111,6 +196,16 @@ def datos(g: dict, generado: str = "") -> dict:
     mp = foto.get("meta_pcp_nov") or {}
     real = _real_etapa(g, foto)
     pres = _presentes(g)
+    hoy_sat = (dt.datetime.now() - dt.timedelta(hours=7)).date()  # día de Satélite en curso (07:00–06:59)
+    viv = _vivo(dt.date(2026, 11, 1), max(hoy, hoy_sat), g)
+    if viv["ok"]:
+        # Producción manda: reemplaza cada etapa completa y las personas (el Hub / Gold llegan con atraso)
+        hoy = max(hoy, hoy_sat)
+        for etapa in FUENTES:  # ninguna etapa conserva datos del Hub cuando hay conexión
+            real[etapa] = viv["real"].get(etapa, {})
+        pres = dict(viv["pres"])
+    if viv["ester"]:
+        real.pop("ESTERILIZADO", None)  # el esterilizado no tiene unidades: se muestra el avance en ciclos
     prod = g.get("dim_productividad_proceso", pd.DataFrame())
     upd = {r.proceso_scm: _num(r.und_persona_dia) for r in prod.itertuples()} if len(prod) else {}
     md = g.get("fact_monitor_dia", pd.DataFrame())
@@ -119,21 +214,37 @@ def datos(g: dict, generado: str = "") -> dict:
 
     # --- meta: vamos / falta por componente (vamos = producto terminado entregado) --------------------------
     sd = g.get("fact_semana_dia", pd.DataFrame())
-    pt_mx = 0.0
+    pt_mx, mx_hasta = 0.0, None
     if len(sd):
         x = sd[(sd.etapa == "ENCAJADO") & (sd.segmento == "LICITACION_MX")]
         pt_mx = float(x[pd.to_datetime(x.fecha).dt.date < hoy].real.fillna(0).sum())
+        conv = sd[(sd.etapa == "ENCAJADO") & (sd.real.fillna(0) > 0)]  # último día con PT por OF en el Hub
+        mx_hasta = pd.to_datetime(conv.fecha).max().date() if len(conv) else None
     pt_reg_nov = float(next((b["total"] for b in foto.get("backlog", []) if b["etapa"].startswith("PT")), 0) or 0)
     pt_dic = 0.0
     if hoy >= dt.date(2026, 12, 1) and len(sd):
         x = sd[(sd.etapa == "ENCAJADO") & (sd.segmento != "LICITACION_MX")]
         pt_dic = float(x[pd.to_datetime(x.fecha).dt.date >= dt.date(2026, 12, 1)].real.fillna(0).sum())
+    nota_mx = ("PT de OF México desde el 02/11 (Hub, por OF" + (f", datos hasta el {mx_hasta:%d/%m}" if mx_hasta else "")
+               + "); en proceso = engastado de México")
+    nota_nov = f"PT ingresado a almacén en noviembre (PCP {foto.get('fecha', '')})"
+    nota_dic = "Empieza el 01/12"
+    if viv["pt_seg"]:  # producción: Kardex entregado a almacén por lote, cruzado con el PCP (OF -> segmento)
+        ps = viv["pt_seg"]
+        suma = lambda segs, d1, d2: sum(v for s in segs for f, v in ps.get(s, {}).items() if d1 <= f <= d2)
+        otros = [s for s in ps if s != "LICITACION_MX"]
+        pt_mx = suma(["LICITACION_MX"], parte.INICIO, parte.FIN_PT)
+        pt_reg_nov = suma(otros, dt.date(2026, 11, 1), dt.date(2026, 11, 30))
+        pt_dic = suma(otros, dt.date(2026, 12, 1), parte.FIN_PT)
+        k = "Kardex en vivo (entregado a almacén por lote = OF, segmento del PCP)"
+        nota_mx = f"PT de OF México desde el 02/11 · {k}; en proceso = engastado de México"
+        nota_nov = f"PT regular + otras licitaciones entregado en noviembre · {k}"
+        nota_dic = f"PT regular entregado desde el 01/12 · {k}"
     comp = [
         {"id": "mexico", "nombre": "Proyecto México · 1.ª entrega", "meta": META["mexico"], "vamos": pt_mx,
-         "en_proceso": _num(ph.get("mexico_acumulado")), "nota": "PT de OF México desde el 02/11; en proceso = engastado de México"},
-        {"id": "reg_nov", "nombre": "Regulares noviembre", "meta": META["reg_nov"], "vamos": pt_reg_nov,
-         "nota": f"PT ingresado a almacén en noviembre (PCP {foto.get('fecha', '')})"},
-        {"id": "reg_dic", "nombre": "Regulares diciembre", "meta": META["reg_dic"], "vamos": pt_dic, "nota": "Empieza el 01/12"},
+         "en_proceso": _num(ph.get("mexico_acumulado")), "nota": nota_mx},
+        {"id": "reg_nov", "nombre": "Regulares noviembre", "meta": META["reg_nov"], "vamos": pt_reg_nov, "nota": nota_nov},
+        {"id": "reg_dic", "nombre": "Regulares diciembre", "meta": META["reg_dic"], "vamos": pt_dic, "nota": nota_dic},
     ]
     for c in comp:
         c["falta"] = max(0.0, c["meta"] - c["vamos"])
@@ -161,12 +272,20 @@ def datos(g: dict, generado: str = "") -> dict:
             h = r.get(d)
             p = pres.get((a["etapa"], d))
             deb = meta_dia.get(d, 0.0) if d in lab else 0.0
+            av = viv["ester"].get(d) if a["etapa"] == "ESTERILIZADO" else None
             filas.append({"fecha": str(d), "debimos": round(deb), "hicimos": h and round(h), "personas": p and int(p),
+                          "avance": f"{av['ciclos']} ciclos · {av['contenedores']} cont." if av else None,
                           "und_persona": round(h / p) if h and p else None,
                           "eficiencia": (h / (p * std)) if h and p and std else None,
                           "brecha": round(h - deb) if h is not None else (round(-deb) if d < hoy else None),
                           "en_curso": d >= hoy})
-        hecho = sum(v for d, v in r.items() if parte.INICIO <= d < hoy)
+        sin_fuente = FUENTES.get(a["etapa"], "") is None and not r
+        sin_unidades = a["etapa"] == "ESTERILIZADO" and not r  # hay ciclos, no unidades
+        hecho = None if sin_fuente or sin_unidades else sum(v for d, v in r.items() if parte.INICIO <= d < hoy)
+        avs = [f for f in filas if f.get("avance") and not f["en_curso"]]
+        ester = [v for d, v in viv["ester"].items() if parte.INICIO <= d < hoy] if a["etapa"] == "ESTERILIZADO" else []
+        avance_total = (f"{sum(v['ciclos'] for v in ester)} ciclos · {sum(v['contenedores'] for v in ester)} cont."
+                        if ester else None)
         # lo que falta: México pendiente + regulares nov pendientes (PCP) + diciembre
         f_reg = _num(mp.get(a["falta"]))
         if f_reg is not None:
@@ -174,6 +293,12 @@ def datos(g: dict, generado: str = "") -> dict:
         falta = max(0.0, META["mexico"] - mx_hecho) + (f_reg if f_reg is not None else META["reg_nov"]) + META["reg_dic"]
         if a["id"] == "engaste" and _num(ph.get("falta_engastar")):
             falta = float(ph["falta_engastar"])
+            pg = g.get("fact_parte_diario", pd.DataFrame())
+            if viv["ok"] and len(pg) and viv["real"].get("ENGASTE"):
+                # lo engastado después de generar el Gold también descuenta (Gold cada ~2 h; producción al minuto)
+                gold_total = float(pd.to_numeric(pg.engaste, errors="coerce").fillna(0).sum())
+                vivo_total = sum(v for d, v in viv["real"]["ENGASTE"].items() if d >= parte.INICIO)
+                falta = max(0.0, falta - max(0.0, vivo_total - gold_total))
         fin = parte.FIN_PT - dt.timedelta(days=a["lead"])
         dlv = [d for d in lab if hoy <= d <= fin]
         cerr = [f for f in filas if not f["en_curso"] and f["hicimos"] and f["debimos"]]  # solo días hábiles cerrados
@@ -183,7 +308,9 @@ def datos(g: dict, generado: str = "") -> dict:
         areas.append({**a, "dias": filas, "hecho": hecho, "falta": falta, "fin": str(fin), "dias_restantes": len(dlv),
                       "hoy_debe": hoy_debe and round(hoy_debe), "ritmo": ritmo and round(ritmo), "und_persona_std": std,
                       "personas_necesarias": math.ceil(hoy_debe / std) if hoy_debe and std else None,
-                      "ultimo": ult, "sin_datos": not cerr})
+                      "ultimo": ult, "sin_datos": not cerr and not avs, "sin_fuente": sin_fuente,
+                      "avance_total": avance_total, "ultimo_avance": avs[-1] if avs else None,
+                      "fuente": FUENTES.get(a["etapa"]) or "Sin sistema: el líder registra en /pcp"})
 
     # --- semáforo -------------------------------------------------------------------------------------
     eng = next(a for a in areas if a["id"] == "engaste")
@@ -207,12 +334,27 @@ def datos(g: dict, generado: str = "") -> dict:
     # --- asistencia por área ---------------------------------------------------------------------------
     pers = g.get("agg_personal_proceso", pd.DataFrame())
     asist = {"hub": registros(pers[["proceso_scm", "concepto", "asignados_hoy", "presentes_hoy", "pct_asistencia", "requeridos", "faltan"]])
-             if len(pers) else [], "foto": foto.get("asistencia_area")}
+             if len(pers) else [], "foto": foto.get("asistencia_area"), "fuente": "Hub (Gold)", "fecha": None}
+    av = viv["asistencia"]
+    if viv["ok"] and len(av):  # asistencia del ERP en vivo, último día con marcas
+        dia = av.f.max()
+        x = av[(av.f == dia) & av.proceso_scm.notna()].groupby("proceso_scm")[["programados", "asistio", "vacaciones", "permisos"]].sum()
+        req = {r.proceso_scm: _num(r.requeridos) for r in pers.itertuples()} if len(pers) and "requeridos" in pers else {}
+        filas = []
+        for proc, r in x.iterrows():
+            disp = r.programados - r.vacaciones - r.permisos
+            rq = req.get(proc)
+            filas.append({"proceso_scm": proc, "concepto": proc.replace("_", " ").capitalize(), "asignados_hoy": int(r.programados),
+                          "presentes_hoy": int(r.asistio), "pct_asistencia": (r.asistio / disp) if disp > 0 else None,
+                          "requeridos": rq, "faltan": max(0, int(rq - r.asistio)) if rq else None})
+        asist.update({"hub": filas, "fuente": "ERP en vivo (asistencia de producción)", "fecha": str(dia)})
 
     # --- simulación ------------------------------------------------------------------------------------
     p = g.get("fact_parte_diario", pd.DataFrame())
     real_eng = {str(pd.to_datetime(x.fecha).date()): float(x.engaste) for x in p.itertuples()
                 if pd.notna(x.engaste) and x.estado == "CERRADO"} if len(p) else {}
+    if viv["ok"] and viv["real"].get("ENGASTE"):  # engaste real en vivo (= SP de Satélite), días cerrados
+        real_eng = {str(f): v for f, v in viv["real"]["ENGASTE"].items() if simulacion.INICIO <= f < hoy}
     hecho_eng = sum(real_eng.values())
     sres = g.get("dim_simulacion_resumen", pd.DataFrame())
     ef = simulacion.eficiencia_real({dt.date.fromisoformat(k): v for k, v in real_eng.items()}, simulacion.INICIO, hoy)
@@ -229,7 +371,8 @@ def datos(g: dict, generado: str = "") -> dict:
                    f"biotensiles no suben el engaste registrado.")
     return {"generado": generado, "hoy": str(hoy), "meta": {**META, "entregado": entregado, "falta": META["total"] - entregado,
             "componentes": comp}, "alerta": alerta, "areas": areas, "backlog": backlog, "asistencia": asist, "parte": ph,
-            "simulacion": sim, "recomendaciones": recs}
+            "simulacion": sim, "recomendaciones": recs,
+            "vivo": {"ok": viv["ok"], "hora": viv["hora"], "error": viv["error"]}}
 
 
 def html(datos_: dict) -> str:
