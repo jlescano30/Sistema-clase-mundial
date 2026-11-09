@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c3f8f">
+<title>Registro PCP</title>
+<link rel="manifest" href="/static/manifest.webmanifest">
+<style>
+/* Variables y tema: los mismos de dashboard/torre.html */
+:root{color-scheme:light;
+  --page:#f3f7fc;--surface:#fff;--surface-2:#eaf2fb;--brand:#1c3f8f;--brand-dark:#0d2a63;--lime:#84bb2a;
+  --ink:#0d1b33;--ink-2:#33425b;--muted:#55627a;--grid:#e3e9f2;--axis:#c4cfde;--border:rgba(13,42,99,.12);
+  --s1:#1c5cab;--s2:#6da7ec;--s3:#9ec5f4;--s4:#84bb2a;--target:#0d2a63;
+  --good:#0b7a3e;--good-bg:#e3f4ea;--warn:#a86a00;--warn-bg:#fff2d6;--bad:#b3261e;--bad-bg:#fbe6e4;--na-bg:#eef2f7;
+  --shadow:0 2px 8px rgba(13,42,99,.06);font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
+  --grid:#26354f;--axis:#3a4b68;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;--s3:#2c4a7a;--target:#e5ecf6;
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--shadow:0 2px 8px rgba(0,0,0,.3)}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
+  --grid:#26354f;--axis:#3a4b68;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;--s3:#2c4a7a;--target:#e5ecf6;
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--shadow:0 2px 8px rgba(0,0,0,.3)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-size:15px;line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:0 16px 40px}
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;margin:0 -16px 8px;
+  background:linear-gradient(90deg,#fff 0%,#eaf2fb 55%,#cde2fb 100%);border-bottom:3px solid var(--brand)}
+:root[data-theme="dark"] .topbar{background:linear-gradient(90deg,#16213a,#1b2a48 60%,#203457)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .topbar{background:linear-gradient(90deg,#16213a,#1b2a48 60%,#203457)}
+  :root:not([data-theme="light"]) .logo{filter:brightness(0) invert(1)}}
+:root[data-theme="dark"] .logo{filter:brightness(0) invert(1)}
+.logo{height:36px;width:auto}
+.tb{flex:1 1 200px}.tb h1{margin:0;font-size:19px;color:var(--brand-dark)}.tb p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+.tbtn{display:flex;gap:6px;align-items:center}.tbtn a{color:var(--brand);font-size:13px}
+button{font:inherit;font-size:14px;border:1px solid var(--brand);color:var(--brand);background:var(--surface);border-radius:8px;padding:8px 12px;cursor:pointer}
+button:hover{background:var(--surface-2)}
+button.pri{background:var(--brand);color:#fff;font-weight:600}:root[data-theme="dark"] button.pri{color:#0e1626}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--brand);margin:4px -16px 12px;padding:6px 16px 0;overflow-x:auto;position:sticky;top:0;background:var(--page);z-index:6;scrollbar-width:thin}
+.tabs button{border:1px solid var(--border);border-bottom:0;border-radius:8px 8px 0 0;background:var(--surface);color:var(--ink-2);font-weight:600;padding:9px 13px;font-size:13.5px;white-space:nowrap;flex:none}
+.tabs button[aria-selected="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+:root[data-theme="dark"] .tabs button[aria-selected="true"]{color:#0e1626}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px;min-width:0;box-shadow:var(--shadow)}
+.card h2{margin:0 0 4px;font-size:16px;color:var(--brand)}.card h3{margin:12px 0 6px;font-size:14px;color:var(--ink-2)}
+.note{margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+.form .full{grid-column:1/-1}
+label{display:grid;gap:4px;font-size:12.5px;color:var(--ink-2);font-weight:600}
+label small{font-weight:400;color:var(--muted)}
+input,select,textarea{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--axis);border-radius:8px;background:var(--surface);color:var(--ink);width:100%;min-width:0}
+input[readonly]{background:var(--surface-2)}
+textarea{min-height:64px;resize:vertical}
+.req select{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad-bg)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.preview{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:13.5px}
+.chip{background:var(--surface-2);border-radius:999px;padding:3px 10px;font-size:12.5px;color:var(--ink-2)}
+.st{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.st.ok{background:var(--good-bg);color:var(--good)}.st.warn{background:var(--warn-bg);color:var(--warn)}.st.bad{background:var(--bad-bg);color:var(--bad)}.st.na{background:var(--na-bg);color:var(--muted)}
+.msg{padding:9px 12px;border-radius:8px;margin:10px 0 0;font-size:14px}.msg.ok{background:var(--good-bg);color:var(--good)}.msg.bad{background:var(--bad-bg);color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 13px;border-top:4px solid var(--s2);min-width:0}
+.kpi.acc{border-top-color:var(--brand)}.kpi.bad{border-top-color:var(--bad)}.kpi.ok{border-top-color:var(--good)}
+.kpi h3{margin:0 0 3px;font-size:12px;color:var(--ink-2);font-weight:600}
+.kpi output{display:block;font-size:22px;font-weight:700;color:var(--brand-dark);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi p{margin:3px 0 0;font-size:11.5px;color:var(--muted)}
+.tw{overflow:auto;border:1px solid var(--border);border-radius:8px;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{background:var(--surface-2);color:var(--ink-2);font-weight:600;position:sticky;top:0;z-index:1}
+td.l,th.l{text-align:left;white-space:normal}
+tr.tot td{font-weight:700;background:var(--surface-2)}
+td input{font-size:14px;padding:5px 6px;width:110px;text-align:right}
+.neg{color:var(--bad);font-weight:600}.pos{color:var(--good);font-weight:600}
+.src{font-size:11px;color:var(--muted)}
+.maq{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.m{border:1px solid var(--border);border-left:5px solid var(--good);border-radius:8px;padding:8px 10px;background:var(--surface)}
+.m.off{border-left-color:var(--bad)}.m b{font-size:14px}.m small{color:var(--muted);display:block}
+.m .row{display:flex;gap:6px;align-items:center;margin-top:6px}.m input{font-size:14px;padding:6px 8px}.m button{padding:6px 10px;font-size:13px}
+details.cfg{margin:6px 0 0;font-size:12.5px;color:var(--muted)}details.cfg input{max-width:280px;font-size:14px}
+[hidden]{display:none!important}
+@media (max-width:820px){.form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g2{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:1fr 1fr}}
+@media (max-width:480px){.form{grid-template-columns:minmax(0,1fr)}.tb p{display:none}.logo{height:28px}}
+</style>
+</head>
+<body>
+<main>
+<header class="topbar">
+  <img class="logo" src="/static/assets/logo_largo.png" alt="Unilene">
+  <div class="tb"><h1>Registro de Producción y PCP</h1><p>Reemplaza el registro en «UNIFICADO PCP.xlsm» · datos en base de datos</p></div>
+  <div class="tbtn"><a href="/torre">Torre de control →</a><button id="theme" type="button" aria-label="Cambiar tema">◐</button></div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="reg">Registro del turno</button>
+  <button role="tab" aria-selected="false" data-tab="asi">Asistencia</button>
+  <button role="tab" aria-selected="false" data-tab="bkl">Backlog PCP</button>
+  <button role="tab" aria-selected="false" data-tab="prg">Programa del día</button>
+  <button role="tab" aria-selected="false" data-tab="maq">Máquinas</button>
+  <button role="tab" aria-selected="false" data-tab="dh">Debimos vs hicimos</button>
+</nav>
+
+<!-- ============ Registro del turno ============ -->
+<section class="tab on" id="t-reg">
+  <div class="card">
+    <h2>Registro del turno</h2>
+    <p class="note" id="reg-dueno">Elija fecha, turno y área. «Debimos» se precarga de la meta del día o del programa de PCP; puede corregirlo.</p>
+    <form id="f-reg" class="form" autocomplete="off">
+      <label>Fecha<input type="date" name="fecha" required></label>
+      <label>Turno<select name="turno_codigo" required></select></label>
+      <label>Área<select name="area_codigo" required></select></label>
+      <label>Debimos <small id="deb-src"></small><input type="number" name="debimos" min="0" step="1" inputmode="numeric" required></label>
+      <label>Hicimos (und buenas)<input type="number" name="hicimos" min="0" step="1" inputmode="numeric" required></label>
+      <label>Merma (und)<input type="number" name="merma" min="0" step="1" inputmode="numeric" value="0"></label>
+      <label>Personas asignadas<input type="number" name="personas_asignadas" min="0" step="1" inputmode="numeric"></label>
+      <label>Personas presentes<input type="number" name="personas_presentes" min="0" step="1" inputmode="numeric"></label>
+      <label>Horas trabajadas<input type="number" name="horas" min="0" max="24" step="0.25" inputmode="decimal"></label>
+      <label id="lbl-causa">Causa de la brecha <small>(obligatoria si hicimos &lt; debimos)</small><select name="causa_codigo"></select></label>
+      <label class="full">Observación<textarea name="observacion" maxlength="500" placeholder="Qué pasó, qué se necesita"></textarea></label>
+    </form>
+    <div class="preview" id="reg-prev"></div>
+    <div class="actions"><button class="pri" id="b-reg" type="button">Guardar registro</button><span class="src">Si ya existe el registro de ese turno y área, se actualiza.</span></div>
+    <div id="m-reg"></div>
+  </div>
+  <div class="card">
+    <h2>Registrado el <span id="reg-fecha-lbl"></span></h2>
+    <div class="tw"><table id="tb-reg"></table></div>
+  </div>
+</section>
+
+<!-- ============ Asistencia ============ -->
+<section class="tab" id="t-asi">
+  <div class="card">
+    <h2>Asistencia del turno</h2>
+    <p class="note">Cantidad de personas por área. La suma no puede superar a los asignados.</p>
+    <form id="f-asi" class="form" autocomplete="off">
+      <label>Fecha<input type="date" name="fecha" required></label>
+      <label>Turno<select name="turno_codigo" required></select></label>
+      <label>Área<select name="area_codigo" required></select></label>
+      <label>Asignados<input type="number" name="asignados" min="0" inputmode="numeric"></label>
+      <label>Asistieron<input type="number" name="asistieron" min="0" inputmode="numeric" value="0"></label>
+      <label>Vacaciones<input type="number" name="vacaciones" min="0" inputmode="numeric" value="0"></label>
+      <label>Permiso<input type="number" name="permiso" min="0" inputmode="numeric" value="0"></label>
+      <label>Descanso médico<input type="number" name="descanso_medico" min="0" inputmode="numeric" value="0"></label>
+      <label>Falta injustificada<input type="number" name="injustificado" min="0" inputmode="numeric" value="0"></label>
+      <label class="full">Observación<textarea name="observacion" maxlength="300"></textarea></label>
+    </form>
+    <div class="preview" id="asi-prev"></div>
+    <div class="actions"><button class="pri" id="b-asi" type="button">Guardar asistencia</button></div>
+    <div id="m-asi"></div>
+  </div>
+  <div class="card"><h2>Asistencia registrada el <span id="asi-fecha-lbl"></span></h2><div class="tw"><table id="tb-asi"></table></div></div>
+</section>
+
+<!-- ============ Backlog ============ -->
+<section class="tab" id="t-bkl">
+  <div class="kpis" id="bkl-kpis"></div>
+  <div class="card">
+    <h2>Backlog por etapa y canal</h2>
+    <p class="note" id="bkl-nota"></p>
+    <div class="tw"><table id="tb-bkl"></table></div>
+    <h3>Pedidos por estado</h3>
+    <div class="tw"><table id="tb-est"></table></div>
+    <div class="actions"><button id="b-bkl-edit" type="button">Registrar nueva foto (PCP)</button></div>
+  </div>
+  <div class="card" id="bkl-edit" hidden>
+    <h2>Nueva foto de backlog</h2>
+    <p class="note">Precargada con la última foto. Escriba las cifras del corte; «Total reportado» es el total que PCP ve en su reporte (sirve para cuadrar).</p>
+    <div class="form"><label>Fecha de corte<input type="date" id="bk-fecha"></label>
+      <label>Falta engastar<input type="number" id="bk-fe"></label><label>Falta enrollar<input type="number" id="bk-fr"></label>
+      <label>Falta encajar<input type="number" id="bk-fc"></label><label>Meta del mes<input type="number" id="bk-meta" min="0"></label></div>
+    <h3>Etapa × canal</h3><div class="tw"><table id="tb-bk-edit"></table></div>
+    <h3>Estados (total)</h3><div class="tw"><table id="tb-bk-est"></table></div>
+    <div class="actions"><button class="pri" id="b-bkl" type="button">Guardar foto</button><button id="b-bkl-cancel" type="button">Cancelar</button></div>
+    <div id="m-bkl"></div>
+  </div>
+</section>
+
+<!-- ============ Programa ============ -->
+<section class="tab" id="t-prg">
+  <div class="card">
+    <h2>Programa del día</h2>
+    <div class="form"><label>Fecha<input type="date" id="prg-fecha"></label></div>
+    <p class="note">Por canal, por familia y total del día con horas programadas, horas instaladas y máquinas (antes: hoja PROGRAMACIÓN).</p>
+    <div class="tw"><table id="tb-prg"></table></div>
+    <div class="actions"><button id="b-prg-edit" type="button">Editar programa (PCP)</button></div>
+  </div>
+  <div class="card" id="prg-edit" hidden>
+    <h2>Editar programa</h2>
+    <div class="form"><label>Etapa<select id="pe-etapa"></select></label></div>
+    <div class="tw" style="margin-top:10px"><table id="tb-pe"></table></div>
+    <div class="actions"><button class="pri" id="b-prg" type="button">Guardar programa</button><button id="b-prg-cancel" type="button">Cancelar</button></div>
+    <div id="m-prg"></div>
+  </div>
+</section>
+
+<!-- ============ Máquinas ============ -->
+<section class="tab" id="t-maq">
+  <div class="card">
+    <h2>Estado de máquinas</h2>
+    <div class="form"><label>Fecha<input type="date" id="maq-fecha"></label></div>
+    <p class="note" id="maq-res"></p>
+    <div class="maq" id="maq-lista"></div>
+    <div id="m-maq"></div>
+  </div>
+</section>
+
+<!-- ============ Debimos vs hicimos ============ -->
+<section class="tab" id="t-dh">
+  <div class="kpis" id="meta-kpis"></div>
+  <div class="card">
+    <h2>Debimos vs hicimos</h2>
+    <div class="form">
+      <label>Desde<input type="date" id="dh-desde"></label><label>Hasta<input type="date" id="dh-hasta"></label>
+      <label>Área<select id="dh-area"><option value="">Todas</option></select></label>
+    </div>
+    <p class="note" id="dh-nota"></p>
+    <div class="tw"><table id="tb-dh"></table></div>
+    <h3>Total del periodo por área</h3>
+    <div class="tw"><table id="tb-dh-tot"></table></div>
+  </div>
+</section>
+
+<details class="cfg"><summary>Configuración</summary>
+  <p>Clave de API (solo si el servidor la exige y no hay inicio de sesión con Entra ID): <input id="apikey" type="password" autocomplete="off"></p>
+</details>
+</main>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const N=v=>v==null||v===""?"—":Number(v).toLocaleString("es-PE",{maximumFractionDigits:0});
+const P=v=>v==null?"—":(v*100).toLocaleString("es-PE",{maximumFractionDigits:0})+" %";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hoyISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const addDias=(iso,n)=>{const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let C=null,ULT=null;
+const SEM={VERDE:["ok","● En meta"],AMARILLO:["warn","● Cerca"],ROJO:["bad","● Brecha"],SIN_META:["na","Sin meta"]};
+const sem=s=>{const[c,t]=SEM[s]||SEM.SIN_META;return `<span class="st ${c}">${t}</span>`};
+const semDe=(d,h)=>{if(!d)return"SIN_META";const e=h/d,u=C?.semaforo||{verde:.95,amarillo:.85};return e>=u.verde?"VERDE":e>=u.amarillo?"AMARILLO":"ROJO"};
+const nom=(lista,cod)=>(C?.[lista]||[]).find(x=>x.codigo===cod)?.nombre||cod||"Total";
+
+async function api(url,opt={}){
+  const h={"Content-Type":"application/json"},k=ls.get("pcp_apikey");if(k)h["X-API-Key"]=k;
+  const r=await fetch(url,{...opt,headers:h});
+  let b=null;try{b=await r.json()}catch(e){}
+  if(!r.ok){let d=b?.detail;if(Array.isArray(d))d=d.map(x=>(x.msg||"").replace("Value error, ","")+(x.loc?.length>1?" ("+x.loc.slice(1).join(".")+")":"")).join(" · ");throw new Error(d||("Error "+r.status))}
+  return b;
+}
+const post=(url,d)=>api(url,{method:"POST",body:JSON.stringify(d)});
+function aviso(id,txt,ok){const el=$(id);el.innerHTML=`<div class="msg ${ok?"ok":"bad"}">${esc(txt)}</div>`;if(ok)setTimeout(()=>{el.innerHTML=""},4000)}
+function datos(form){const o={};new FormData(form).forEach((v,k)=>{o[k]=v===""?null:v});return o}
+const ENTEROS=["debimos","hicimos","merma","personas_asignadas","personas_presentes","asignados","asistieron","vacaciones","permiso","descanso_medico","injustificado"];
+function tipar(o){for(const k of Object.keys(o))if(o[k]==null)delete o[k];for(const k of ENTEROS)if(k in o)o[k]=parseInt(o[k],10);if(o.horas!=null)o.horas=parseFloat(o.horas);return o}
+function opciones(sel,lista,{vacio=null,filtro=()=>true,etq=x=>x.nombre}={}){sel.innerHTML=(vacio!=null?`<option value="">${esc(vacio)}</option>`:"")+lista.filter(filtro).map(x=>`<option value="${esc(x.codigo)}">${esc(etq(x))}</option>`).join("")}
+
+/* ---------- pestañas y tema ---------- */
+$$(".tabs button").forEach(b=>b.onclick=()=>{$$(".tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));$$(".tab").forEach(t=>t.classList.toggle("on",t.id==="t-"+b.dataset.tab));ls.set("pcp_tab",b.dataset.tab);CARGA[b.dataset.tab]?.()});
+$("#theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark";ls.set("pcp_tema",r.dataset.theme)};
+{const t=ls.get("pcp_tema");if(t)document.documentElement.dataset.theme=t}
+$("#apikey").value=ls.get("pcp_apikey")||"";$("#apikey").onchange=e=>ls.set("pcp_apikey",e.target.value.trim());
+
+/* ---------- Registro del turno ---------- */
+const fr=$("#f-reg");
+async function sugerir(){
+  const f=fr.fecha.value,t=fr.turno_codigo.value,a=fr.area_codigo.value;if(!f||!t||!a)return;
+  const ar=C.areas.find(x=>x.codigo===a);
+  $("#reg-dueno").textContent=`Área ${ar?.nombre||a} · dueño: ${ar?.dueno_nombre||"por confirmar"} · líder: ${ar?.lider_nombre||"por confirmar"}`;
+  try{const s=await api(`/api/pcp/debimos-sugerido?fecha=${f}&turno=${t}&area=${a}`);
+    const ya=(ULT||[]).find(r=>r.turno_codigo===t&&r.area_codigo===a);
+    if(ya){for(const k of ["debimos","hicimos","merma","personas_asignadas","personas_presentes","horas","causa_codigo","observacion"])fr[k].value=ya[k]??"";$("#deb-src").textContent="(ya registrado: se actualizará)"}
+    else{fr.debimos.value=s.debimos||"";fr.hicimos.value="";fr.observacion.value="";fr.causa_codigo.value="";
+      $("#deb-src").textContent=s.fuente==="META_DIA"?`(meta del día ${N(s.base_dia)} × ${Math.round(s.factor_turno*100)} %)`:s.fuente==="PROGRAMA_DIA"?`(programa PCP ${N(s.base_dia)} × ${Math.round(s.factor_turno*100)} %)`:"(sin meta: escríbalo)"}
+  }catch(e){$("#deb-src").textContent=""}
+  previsualizar();
+}
+function previsualizar(){
+  const d=+fr.debimos.value||0,h=fr.hicimos.value===""?null:+fr.hicimos.value,pp=+fr.personas_presentes.value||0;
+  const brecha=h!=null&&h<d;$("#lbl-causa").classList.toggle("req",brecha&&!fr.causa_codigo.value);
+  if(h==null){$("#reg-prev").innerHTML="";return}
+  $("#reg-prev").innerHTML=`${sem(semDe(d,h))}<span class="chip">Eficiencia ${d?P(h/d):"—"}</span><span class="chip">Brecha <b class="${d-h>0?"neg":"pos"}">${N(d-h)}</b></span>${pp?`<span class="chip">${N(h/pp)} und/persona</span>`:""}`;
+}
+async function listarReg(){
+  const f=fr.fecha.value;$("#reg-fecha-lbl").textContent=f;
+  ULT=await api("/api/pcp/registro?fecha="+f).catch(()=>[]);
+  const filas=ULT;
+  $("#tb-reg").innerHTML=`<thead><tr><th class="l">Área</th><th class="l">Turno</th><th>Debimos</th><th>Hicimos</th><th>Brecha</th><th>Eficiencia</th><th>Merma</th><th>Personas</th><th class="l">Causa</th><th class="l">Registró</th></tr></thead><tbody>`+
+   (filas.length?filas.map(r=>`<tr><td class="l">${esc(nom("areas",r.area_codigo))}</td><td class="l">${esc(r.turno_codigo)}</td><td>${N(r.debimos)}</td><td>${N(r.hicimos)}</td><td class="${r.debimos-r.hicimos>0?"neg":""}">${N(r.debimos-r.hicimos)}</td><td>${sem(semDe(r.debimos,r.hicimos))} ${P(r.eficiencia)}</td><td>${N(r.merma)}</td><td>${N(r.personas_presentes)}/${N(r.personas_asignadas)}</td><td class="l">${esc(r.causa_codigo?nom("causas",r.causa_codigo):"")}</td><td class="l src">${esc(r.registrado_por)}${r.fuente==="EXCEL"?" · Excel":""}</td></tr>`).join(""):`<tr><td class="l" colspan="10">Sin registros.</td></tr>`)+"</tbody>";
+}
+["fecha","turno_codigo","area_codigo"].forEach(n=>fr[n].addEventListener("change",async()=>{if(n==="fecha")await listarReg();ls.set("pcp_reg",JSON.stringify({t:fr.turno_codigo.value,a:fr.area_codigo.value}));sugerir()}));
+fr.addEventListener("input",previsualizar);
+$("#b-reg").onclick=async()=>{
+  if(!fr.reportValidity())return;const d=tipar(datos(fr));
+  if(d.hicimos<d.debimos&&!d.causa_codigo){aviso("#m-reg","Hay brecha: elija la causa.",false);fr.causa_codigo.focus();return}
+  $("#b-reg").disabled=true;
+  try{await post("/api/pcp/registro",d);aviso("#m-reg",`Guardado ✓ ${nom("areas",d.area_codigo)} · ${d.turno_codigo} · ${N(d.hicimos)} und`,true);await listarReg();sugerir()}
+  catch(e){aviso("#m-reg",e.message,false)}finally{$("#b-reg").disabled=false}
+};
+
+/* ---------- Asistencia ---------- */
+const fa=$("#f-asi");
+function prevAsi(){const d=tipar(datos(fa)),s=["asistieron","vacaciones","permiso","descanso_medico","injustificado"].reduce((a,k)=>a+(d[k]||0),0);
+  $("#asi-prev").innerHTML=d.asignados?`<span class="chip">Asistencia ${P((d.asistieron||0)/d.asignados)}</span><span class="chip ${s>d.asignados?"neg":""}">Suma ${N(s)} de ${N(d.asignados)}</span>${s<d.asignados?`<span class="chip">Sin explicar: ${N(d.asignados-s)}</span>`:""}`:""}
+fa.addEventListener("input",prevAsi);
+async function listarAsi(){const f=fa.fecha.value;$("#asi-fecha-lbl").textContent=f;const r=await api("/api/pcp/asistencia?fecha="+f).catch(()=>[]);
+  $("#tb-asi").innerHTML=`<thead><tr><th class="l">Área</th><th class="l">Turno</th><th>Asignados</th><th>Asistieron</th><th>Vacaciones</th><th>Permiso</th><th>Desc. médico</th><th>Injustificado</th><th>% asistencia</th></tr></thead><tbody>`+
+  (r.length?r.map(x=>`<tr><td class="l">${esc(nom("areas",x.area_codigo))}</td><td class="l">${esc(x.turno_codigo)}</td><td>${N(x.asignados)}</td><td>${N(x.asistieron)}</td><td>${N(x.vacaciones)}</td><td>${N(x.permiso)}</td><td>${N(x.descanso_medico)}</td><td class="${x.injustificado?"neg":""}">${N(x.injustificado)}</td><td>${x.asignados?P(x.asistieron/x.asignados):"—"}</td></tr>`).join(""):`<tr><td class="l" colspan="9">Sin registros.</td></tr>`)+"</tbody>"}
+fa.fecha.addEventListener("change",listarAsi);
+$("#b-asi").onclick=async()=>{if(!fa.reportValidity())return;$("#b-asi").disabled=true;
+  try{await post("/api/pcp/asistencia",tipar(datos(fa)));aviso("#m-asi","Asistencia guardada ✓",true);listarAsi()}catch(e){aviso("#m-asi",e.message,false)}finally{$("#b-asi").disabled=false}};
+
+/* ---------- Backlog ---------- */
+let BK=null;
+async function cargaBacklog(){
+  BK=await api("/api/pcp/backlog").catch(()=>null);
+  if(!BK?.foto){$("#bkl-nota").textContent="Aún no hay fotos de backlog. Use «Registrar nueva foto» o python -m scm.pcp_db --importar.";$("#tb-bkl").innerHTML="";$("#tb-est").innerHTML="";$("#bkl-kpis").innerHTML="";return}
+  const f=BK.foto,cs=BK.canales,eng=BK.etapas.find(e=>e.etapa_codigo==="ENGASTE"),tot=BK.estados.find(e=>e.estado==="TOTAL_PEDIDO"),sinmp=BK.estados.find(e=>e.estado==="SIN_MP");
+  $("#bkl-kpis").innerHTML=`<div class="kpi acc"><h3>Corte</h3><output>${esc(f.fecha_corte)}</output><p>${esc(f.fuente||"")}</p></div>
+   <div class="kpi"><h3>Por engastar</h3><output>${N(eng?.total_reportado??eng?.suma_canales)}</output><p>stand by ${N(eng?.stand_by)}</p></div>
+   <div class="kpi bad"><h3>Sin MP</h3><output>${N(sinmp?.total)}</output><p>pedidos detenidos por materia prima</p></div>
+   <div class="kpi"><h3>Total de pedido</h3><output>${N(tot?.total)}</output><p>meta del mes ${N(f.meta_mes)}</p></div>`;
+  $("#bkl-nota").innerHTML=`Foto del ${esc(f.fecha_corte)}. Stand by = pedidos de exportación en espera (no suman al total).${f.observacion?` <b>Nota:</b> ${esc(f.observacion)}`:""}`;
+  $("#tb-bkl").innerHTML=`<thead><tr><th class="l">Etapa</th><th>Stand by</th>${cs.map(c=>`<th>${esc(c.nombre)}</th>`).join("")}<th>Suma canales</th><th>Total reportado</th><th>Diferencia</th></tr></thead><tbody>`+
+   BK.etapas.map(e=>`<tr><td class="l">${esc(e.etapa_nombre)}</td><td>${N(e.stand_by)}</td>${cs.map(c=>`<td>${N(e.canales[c.codigo])}</td>`).join("")}<td><b>${N(e.suma_canales)}</b></td><td>${N(e.total_reportado)}</td><td>${e.diferencia?`<span class="st warn">${N(e.diferencia)} CONFIRMAR</span>`:"—"}</td></tr>`).join("")+"</tbody>";
+  $("#tb-est").innerHTML=`<thead><tr><th class="l">Estado</th>${cs.map(c=>`<th>${esc(c.nombre)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
+   BK.estados.map(s=>`<tr class="${s.estado==="TOTAL_PEDIDO"?"tot":""}"><td class="l">${esc(s.nombre)}</td>${cs.map(c=>`<td>${N(s.canales[c.codigo])}</td>`).join("")}<td>${N(s.total)}</td></tr>`).join("")+"</tbody>";
+}
+function editorBacklog(){
+  const cs=C.canales,et=C.etapas,get=(e,c)=>{const x=BK?.etapas.find(z=>z.etapa_codigo===e);return x?(c==null?x.total_reportado:x.canales[c]):null};
+  const sb=e=>BK?.etapas.find(z=>z.etapa_codigo===e)?.stand_by;
+  $("#bk-fecha").value=hoyISO();const f=BK?.foto||{};$("#bk-fe").value=f.falta_engastar??"";$("#bk-fr").value=f.falta_enrollar??"";$("#bk-fc").value=f.falta_encajar??"";$("#bk-meta").value=f.meta_mes??"";
+  $("#tb-bk-edit").innerHTML=`<thead><tr><th class="l">Etapa</th><th>Stand by (Exp.)</th>${cs.map(c=>`<th>${esc(c.nombre)}</th>`).join("")}<th>Total reportado</th></tr></thead><tbody>`+
+   et.map(e=>`<tr><td class="l">${esc(e.nombre)}</td><td><input type="number" min="0" data-sb="${e.codigo}" value="${sb(e.codigo)??""}"></td>${cs.map(c=>`<td><input type="number" data-e="${e.codigo}" data-c="${c.codigo}" value="${get(e.codigo,c.codigo)??""}"></td>`).join("")}<td><input type="number" data-e="${e.codigo}" data-c="" value="${get(e.codigo,null)??""}"></td></tr>`).join("")+"</tbody>";
+  $("#tb-bk-est").innerHTML=`<thead><tr>${C.estados_backlog.map(s=>`<th>${esc(s.nombre)}</th>`).join("")}</tr></thead><tbody><tr>${C.estados_backlog.map(s=>`<td><input type="number" data-est="${s.codigo}" value="${BK?.estados.find(x=>x.estado===s.codigo)?.total??""}"></td>`).join("")}</tr></tbody>`;
+  $("#bkl-edit").hidden=false;$("#bkl-edit").scrollIntoView({behavior:"smooth"});
+}
+$("#b-bkl-edit").onclick=editorBacklog;$("#b-bkl-cancel").onclick=()=>{$("#bkl-edit").hidden=true};
+$("#b-bkl").onclick=async()=>{
+  const num=v=>v===""?null:parseInt(v,10),detalle=[];
+  $$("#tb-bk-edit input[data-e]").forEach(i=>{if(i.value==="")return;const e=i.dataset.e,c=i.dataset.c||null;
+    detalle.push({etapa_codigo:e,canal_codigo:c,cantidad:num(i.value),stand_by:c==="EXP"?(num($(`#tb-bk-edit input[data-sb="${e}"]`).value)||0):0})});
+  const estados=$$("#tb-bk-est input").filter(i=>i.value!=="").map(i=>({estado:i.dataset.est,canal_codigo:null,cantidad:num(i.value)}));
+  if(!detalle.length){aviso("#m-bkl","Escriba al menos una cifra.",false);return}
+  try{await post("/api/pcp/backlog",{fecha_corte:$("#bk-fecha").value,detalle,estados,fuente:"Registro web PCP",meta_mes:num($("#bk-meta").value),
+      falta_engastar:num($("#bk-fe").value),falta_enrollar:num($("#bk-fr").value),falta_encajar:num($("#bk-fc").value)});
+    aviso("#m-bkl","Foto guardada ✓",true);$("#bkl-edit").hidden=true;cargaBacklog()}catch(e){aviso("#m-bkl",e.message,false)}
+};
+
+/* ---------- Programa ---------- */
+let PRG=[];
+async function cargaPrograma(){
+  const f=$("#prg-fecha").value;PRG=await api("/api/pcp/programa?fecha="+f).catch(()=>[]);
+  if(!PRG.length){$("#tb-prg").innerHTML=`<tbody><tr><td class="l">Sin programa para ${esc(f)}.</td></tr></tbody>`;return}
+  const et=C.etapas.filter(e=>PRG.some(p=>p.etapa_codigo===e.codigo)),v=(e,fn)=>PRG.find(p=>p.etapa_codigo===e&&fn(p));
+  let h=`<thead><tr><th class="l">Concepto</th>${et.map(e=>`<th>${esc(e.nombre)}</th>`).join("")}</tr></thead><tbody>`;
+  for(const c of C.canales)if(et.some(e=>v(e.codigo,p=>p.canal_codigo===c.codigo)))h+=`<tr><td class="l">${esc(c.nombre)}</td>${et.map(e=>`<td>${N(v(e.codigo,p=>p.canal_codigo===c.codigo)?.cantidad)}</td>`).join("")}</tr>`;
+  const T=e=>v(e,p=>!p.canal_codigo&&!p.familia_codigo);
+  h+=`<tr class="tot"><td class="l">Total programado</td>${et.map(e=>`<td>${N(T(e.codigo)?.cantidad)}</td>`).join("")}</tr>`;
+  h+=`<tr><td class="l">Horas programadas</td>${et.map(e=>`<td>${N(T(e.codigo)?.horas_programadas)}</td>`).join("")}</tr>`;
+  h+=`<tr><td class="l">Horas instaladas</td>${et.map(e=>{const t=T(e.codigo),r=t?.horas_instaladas?t.horas_programadas/t.horas_instaladas:null;return `<td>${N(t?.horas_instaladas)}${r?` <span class="st ${r>1?"bad":"ok"}">${P(r)} carga</span>`:""}</td>`}).join("")}</tr>`;
+  h+=`<tr><td class="l">Máquinas</td>${et.map(e=>`<td>${N(T(e.codigo)?.maquinas)}</td>`).join("")}</tr>`;
+  for(const fm of C.familias)if(et.some(e=>v(e.codigo,p=>p.familia_codigo===fm.codigo)))h+=`<tr><td class="l">${esc(fm.nombre)}</td>${et.map(e=>`<td>${N(v(e.codigo,p=>p.familia_codigo===fm.codigo)?.cantidad)}</td>`).join("")}</tr>`;
+  $("#tb-prg").innerHTML=h+"</tbody>";
+}
+function editorPrograma(){
+  const e=$("#pe-etapa").value,v=fn=>PRG.find(p=>p.etapa_codigo===e&&fn(p)),T=v(p=>!p.canal_codigo&&!p.familia_codigo)||{};
+  const fila=(lbl,attrs,val)=>`<tr><td class="l">${esc(lbl)}</td><td><input type="number" min="0" step="any" ${attrs} value="${val??""}"></td></tr>`;
+  $("#tb-pe").innerHTML=`<thead><tr><th class="l">Concepto</th><th>Valor</th></tr></thead><tbody>`+
+   C.canales.map(c=>fila(c.nombre,`data-canal="${c.codigo}"`,v(p=>p.canal_codigo===c.codigo)?.cantidad)).join("")+
+   fila("Total programado",'data-t="cantidad"',T.cantidad)+fila("Horas programadas",'data-t="horas_programadas"',T.horas_programadas)+
+   fila("Horas instaladas",'data-t="horas_instaladas"',T.horas_instaladas)+fila("Máquinas",'data-t="maquinas"',T.maquinas)+
+   C.familias.map(f=>fila(f.nombre,`data-fam="${f.codigo}"`,v(p=>p.familia_codigo===f.codigo)?.cantidad)).join("")+"</tbody>";
+}
+$("#b-prg-edit").onclick=()=>{$("#prg-edit").hidden=false;editorPrograma()};$("#b-prg-cancel").onclick=()=>{$("#prg-edit").hidden=true};
+$("#pe-etapa").onchange=editorPrograma;
+$("#b-prg").onclick=async()=>{
+  const fecha=$("#prg-fecha").value,etapa_codigo=$("#pe-etapa").value,filas=[],tot={fecha,etapa_codigo};
+  $$("#tb-pe input").forEach(i=>{if(i.value==="")return;const n=Number(i.value);
+    if(i.dataset.canal)filas.push({fecha,etapa_codigo,canal_codigo:i.dataset.canal,cantidad:Math.round(n)});
+    else if(i.dataset.fam)filas.push({fecha,etapa_codigo,familia_codigo:i.dataset.fam,cantidad:Math.round(n)});
+    else tot[i.dataset.t]=["cantidad","maquinas"].includes(i.dataset.t)?Math.round(n):n});
+  if(Object.keys(tot).length>2)filas.push(tot);
+  if(!filas.length){aviso("#m-prg","Escriba al menos un valor.",false);return}
+  try{await post("/api/pcp/programa",filas);aviso("#m-prg","Programa guardado ✓",true);cargaPrograma()}catch(e){aviso("#m-prg",e.message,false)}
+};
+$("#prg-fecha").onchange=cargaPrograma;
+
+/* ---------- Máquinas ---------- */
+async function cargaMaquinas(){
+  const f=$("#maq-fecha").value,M=await api("/api/pcp/maquinas?fecha="+f).catch(()=>[]);
+  const op=M.filter(m=>m.operativa_dia).length,reg=M.filter(m=>m.registrado_hoy).length;
+  $("#maq-res").innerHTML=`<b>${op}</b> de ${M.length} operativas · ${reg} con estado registrado el ${esc(f)} (el resto muestra el último estado conocido).`;
+  $("#maq-lista").innerHTML=M.map(m=>`<div class="m ${m.operativa_dia?"":"off"}" data-cod="${esc(m.codigo)}"><b>${esc(m.codigo)}</b> ${m.operativa_dia?'<span class="st ok">Operativa</span>':'<span class="st bad">Inoperativa</span>'}
+    <small>${esc(m.tipo_dado||"dado ?")} · ${N(m.estandar_turno)} und/turno${m.motivo?` · ${esc(m.motivo)}`:""}</small>
+    <div class="row"><input placeholder="Motivo si está inoperativa" value="${esc(m.motivo||"")}" maxlength="200">
+    <button type="button" data-op="${m.operativa_dia?0:1}">${m.operativa_dia?"Marcar inoperativa":"Marcar operativa"}</button></div></div>`).join("");
+}
+$("#maq-lista").addEventListener("click",async ev=>{
+  const b=ev.target.closest("button[data-op]");if(!b)return;const card=b.closest(".m"),operativa=b.dataset.op==="1",motivo=card.querySelector("input").value.trim()||null;
+  if(!operativa&&!motivo){aviso("#m-maq","Escriba el motivo antes de marcarla inoperativa.",false);card.querySelector("input").focus();return}
+  try{await post("/api/pcp/maquinas/estado",{fecha:$("#maq-fecha").value,maquina_codigo:card.dataset.cod,operativa,motivo});aviso("#m-maq",`${card.dataset.cod} actualizada ✓`,true);cargaMaquinas()}catch(e){aviso("#m-maq",e.message,false)}
+});
+$("#maq-fecha").onchange=cargaMaquinas;
+
+/* ---------- Debimos vs hicimos + avance de la meta ---------- */
+async function cargaDH(){
+  const d=$("#dh-desde").value,h=$("#dh-hasta").value,a=$("#dh-area").value;
+  const [R,M]=await Promise.all([api(`/api/pcp/debimos-hicimos?desde=${d}&hasta=${h}${a?"&area="+a:""}`).catch(()=>[]),api("/api/pcp/avance-meta").catch(()=>null)]);
+  if(M?.mes){const k=M.etapas,lbl={ENGASTE:"Engaste",ACONDICIONADO:"Acondicionado (enrollar)",ENCAJADO:"Encajado"};
+    $("#meta-kpis").innerHTML=`<div class="kpi acc"><h3>Meta ${esc(M.mes.slice(0,7))}</h3><output>${N(M.meta)}</output><p>${M.dias_habiles_restantes} días hábiles (L–V) restantes</p></div>`+
+     k.map(e=>`<div class="kpi ${e.falta_reportada_pcp>0?"bad":"ok"}"><h3>${lbl[e.etapa_codigo]}</h3><output>${N(e.producido)}</output><p>falta ${N(e.falta_reportada_pcp??e.falta_calculada)}${e.falta_reportada_pcp!=null?" (PCP "+esc(M.fecha_corte_pcp)+")":""} · ritmo ${N(e.ritmo_necesario_dia)}/día</p></div>`).join("")}
+  $("#dh-nota").textContent=`${R.length} filas. Eficiencia = Σ hicimos / Σ debimos. Semáforo: verde ≥ ${P(C.semaforo.verde)}, amarillo ≥ ${P(C.semaforo.amarillo)} (${C.semaforo.nota}). Si un área registró por turnos, el consolidado del Excel de ese día no se suma.`;
+  $("#tb-dh").innerHTML=`<thead><tr><th class="l">Fecha</th><th class="l">Área</th><th class="l">Turnos</th><th>Debimos</th><th>Hicimos</th><th>Brecha</th><th>Eficiencia</th><th class="l">Semáforo</th><th>Merma</th><th>Und/persona</th><th class="l">Causas</th></tr></thead><tbody>`+
+   (R.length?R.slice().reverse().map(r=>`<tr><td class="l">${esc(r.fecha)}</td><td class="l">${esc(r.area_nombre)}</td><td class="l src">${esc(r.turnos.join(", "))}</td><td>${N(r.debimos)}</td><td>${N(r.hicimos)}</td><td class="${r.brecha>0?"neg":"pos"}">${N(r.brecha)}</td><td>${P(r.eficiencia)}</td><td class="l">${sem(r.semaforo)}</td><td>${N(r.merma)}</td><td>${N(r.und_persona)}</td><td class="l">${esc(r.causas.map(c=>nom("causas",c)).join(", "))}</td></tr>`).join(""):`<tr><td class="l" colspan="11">Sin registros en el periodo.</td></tr>`)+"</tbody>";
+  const g={};for(const r of R){const x=g[r.area_codigo]??={n:r.area_nombre,d:0,h:0,m:0,dias:0};x.d+=r.debimos;x.h+=r.hicimos;x.m+=r.merma;x.dias++}
+  $("#tb-dh-tot").innerHTML=`<thead><tr><th class="l">Área</th><th>Días</th><th>Debimos</th><th>Hicimos</th><th>Brecha</th><th>Eficiencia</th><th class="l">Semáforo</th><th>Merma</th></tr></thead><tbody>`+
+   Object.values(g).map(x=>`<tr><td class="l">${esc(x.n)}</td><td>${x.dias}</td><td>${N(x.d)}</td><td>${N(x.h)}</td><td class="${x.d-x.h>0?"neg":"pos"}">${N(x.d-x.h)}</td><td>${x.d?P(x.h/x.d):"—"}</td><td class="l">${sem(semDe(x.d,x.h))}</td><td>${N(x.m)}</td></tr>`).join("")+"</tbody>";
+}
+["#dh-desde","#dh-hasta","#dh-area"].forEach(s=>$(s).onchange=cargaDH);
+
+const CARGA={reg:listarReg,asi:listarAsi,bkl:cargaBacklog,prg:cargaPrograma,maq:cargaMaquinas,dh:cargaDH};
+
+/* ---------- inicio ---------- */
+(async()=>{
+  try{C=await api("/api/pcp/catalogos")}catch(e){document.querySelector("main").insertAdjacentHTML("afterbegin",`<div class="msg bad">No se pudo conectar con /api/pcp: ${esc(e.message)}</div>`);return}
+  const turnos=C.turnos.filter(t=>t.codigo!=="DIA24"),hoy=hoyISO();
+  for(const f of [fr,fa]){opciones(f.turno_codigo,turnos);opciones(f.area_codigo,C.areas,{filtro:a=>a.activa!==false});f.fecha.value=hoy}
+  opciones(fr.causa_codigo,C.causas,{vacio:"— sin brecha —"});opciones($("#dh-area"),C.areas,{vacio:"Todas"});opciones($("#pe-etapa"),C.etapas.filter(e=>e.codigo!=="PT"));
+  $("#prg-fecha").value=hoy;$("#maq-fecha").value=hoy;$("#dh-hasta").value=hoy;$("#dh-desde").value=addDias(hoy,-13);
+  try{const u=JSON.parse(ls.get("pcp_reg")||"{}");if(u.t)fr.turno_codigo.value=fa.turno_codigo.value=u.t;if(u.a)fr.area_codigo.value=fa.area_codigo.value=u.a}catch(e){}
+  await listarReg();sugerir();
+  const t=ls.get("pcp_tab");if(t&&t!=="reg")$(`.tabs button[data-tab="${t}"]`)?.click();
+})();
+</script>
+</body>
+</html>

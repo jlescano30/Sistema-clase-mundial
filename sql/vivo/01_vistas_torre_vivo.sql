@@ -1,3 +1,6 @@
+/* NOTA 08/11/2026: para el seguimiento diario usar sql/ops/00_vistas_ops.sql (esquema ops). torre.vw_produccion_registro
+   agrupa el engaste por FechaEngaste (día calendario, como Power BI) y Estado <> 'E', y NO cuadra con el SP de Satélite
+   (día 07:00–06:59). Ver docs/16_Queries_PowerBI_en_SQL.md. Se conserva porque scm/vivo.py la referencia. */
 /* =====================================================================================
    TORRE DE CONTROL · VISTAS "EN VIVO" (producción digitada en SatelliteCore)
    Servidor: 172.168.60.20 (SatelliteCore + PROD_UNILENE2)

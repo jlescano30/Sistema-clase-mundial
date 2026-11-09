@@ -1,32 +1,213 @@
 {
-  "fuente": "UNIFICADO PCP · hoja REPORTE DE BACKLOG y programa semanal (foto enviada por el usuario el 06/11/2026)",
-  "fecha": "2026-11-06",
-  "canales": ["Compra Directa", "Exportación", "Licitaciones", "Stock Permanente", "Venta Horizontal"],
-  "backlog": [
-    {"etapa": "Engaste", "stand_by": 49032, "valores": [360, 408203, 35583, 130102, 240], "total": 574488},
-    {"etapa": "Acondicionado", "stand_by": 81016, "valores": [0, 802305, 55382, 16394, 0], "total": 850567},
-    {"etapa": "Encajado", "stand_by": 96855, "valores": [1203, 259841, 34591, 4826, 0], "total": 300461},
-    {"etapa": "PT ingresado a almacén (nov.)", "stand_by": 226903, "valores": [2492, 70500, 148, 3912, 0], "total": 77052}
-  ],
-  "pedidos": [
-    {"concepto": "Sin MP", "valores": [1740, 744974, 8904, 70872, 160], "total": 826650},
-    {"concepto": "Control de calidad", "valores": [0, 65700, 0, 1878, 80], "total": 67658},
-    {"concepto": "Por lotear", "valores": [360, 72728, 0, 56498, 0], "total": 129586},
-    {"concepto": "En proceso de fabricación", "valores": [3663, 2353751, 134460, 280570, 480], "total": 2749410},
-    {"concepto": "Total de pedido", "valores": [6155, 2424251, 134608, 284482, 480], "total": 2849976}
-  ],
-  "meta_pcp_nov": {"meta": 1650000, "falta_engastar": 421920, "falta_enrollar": 1272487, "falta_encajar": 1572948},
-  "programa": {
-    "fechas": ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"],
-    "engaste": [4330, 29346, 67094, 138769, 129394],
-    "acondicionado": [10973, 41155, 149389, 262560, 188672],
-    "encajado": [79488, 144, 81664, 184158, 288452]
+ "fuente": "UNIFICADO PCP · hoja REPORTE DE BACKLOG, PRODUCCIÓN y programa semanal (foto del 08/11/2026)",
+ "fecha": "2026-11-08",
+ "canales": [
+  "Compra Directa",
+  "Exportación",
+  "Licitaciones",
+  "Stock Permanente",
+  "Venta Horizontal"
+ ],
+ "backlog": [
+  {
+   "etapa": "Engaste",
+   "stand_by": 49032,
+   "valores": [
+    0,
+    382693,
+    20955,
+    153548,
+    1464
+   ],
+   "total": 558660
   },
-  "real_pcp": {
-    "fechas": ["2026-11-02", "2026-11-03", "2026-11-04"],
-    "engaste": [72942, 97852, 99591],
-    "acondicionado": [54956, 76066, 102295],
-    "encajado": [31744, 20996, 24312],
-    "meta_engaste": [79328, 74346, 75507]
+  {
+   "etapa": "Acondicionado",
+   "stand_by": 81016,
+   "valores": [
+    0,
+    795847,
+    53055,
+    31420,
+    0
+   ],
+   "total": 856622
+  },
+  {
+   "etapa": "Encajado",
+   "stand_by": 96855,
+   "valores": [
+    0,
+    358795,
+    51546,
+    2066,
+    240
+   ],
+   "total": 412647
+  },
+  {
+   "etapa": "PT ingresado a almacén (nov.)",
+   "stand_by": 226903,
+   "valores": [
+    4055,
+    182502,
+    148,
+    6672,
+    0
+   ],
+   "total": 193377
   }
+ ],
+ "pedidos": [
+  {
+   "concepto": "Sin MP",
+   "valores": [
+    1740,
+    729910,
+    8904,
+    37644,
+    362
+   ],
+   "total": 778560
+  },
+  {
+   "concepto": "Control de calidad",
+   "valores": [
+    0,
+    65700,
+    0,
+    1878,
+    80
+   ],
+   "total": 67658
+  },
+  {
+   "concepto": "Por lotear",
+   "valores": [
+    0,
+    10124,
+    0,
+    6492,
+    0
+   ],
+   "total": 16616
+  },
+  {
+   "concepto": "En proceso de fabricación",
+   "valores": [
+    1740,
+    2343069,
+    134460,
+    233048,
+    2146
+   ],
+   "total": 2690763
+  },
+  {
+   "concepto": "Total de pedido",
+   "valores": [
+    5795,
+    2525571,
+    134608,
+    239720,
+    2146
+   ],
+   "total": 2907840
+  }
+ ],
+ "meta_pcp_nov": {
+  "meta": 1650000,
+  "falta_engastar": 187354,
+  "falta_enrollar": 1043976,
+  "falta_encajar": 1456623
+ },
+ "programa": {
+  "fechas": [
+   "2026-11-02",
+   "2026-11-03",
+   "2026-11-04",
+   "2026-11-05",
+   "2026-11-06",
+   "2026-11-07"
+  ],
+  "engaste": [
+   1854,
+   26236,
+   33828,
+   79573,
+   124878,
+   0
+  ],
+  "acondicionado": [
+   29,
+   22358,
+   98062,
+   145380,
+   188432,
+   432
+  ],
+  "encajado": [
+   79488,
+   144,
+   81664,
+   184158,
+   288452,
+   0
+  ]
+ },
+ "real_pcp": {
+  "fechas": [
+   "2026-11-02",
+   "2026-11-03",
+   "2026-11-04",
+   "2026-11-05",
+   "2026-11-06"
+  ],
+  "engaste": [
+   72942,
+   97852,
+   99591,
+   103783,
+   0
+  ],
+  "acondicionado": [
+   54956,
+   76066,
+   102295,
+   113932,
+   123536
+  ],
+  "encajado": [
+   31744,
+   20996,
+   24312,
+   49671,
+   66654
+  ],
+  "meta_engaste": [
+   79328,
+   74346,
+   75507,
+   79420,
+   75832
+  ]
+ },
+ "asistencia_area": {
+  "fecha": "2026-11-08",
+  "fuente": "cuadro de asistencia de Producción (domingo)",
+  "areas": {
+   "engaste": 9,
+   "probadores": 2,
+   "oftálmico": 2,
+   "encargado engaste": 0,
+   "acondicionado": 31,
+   "encargado acondicionado": 1,
+   "blistera": 0,
+   "secado": 4,
+   "encajado": 13,
+   "troquelado": 9,
+   "rotulado": 0
+  },
+  "total": 71
+ }
 }

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import asesor, capacidad, ciclo, engine, mapping, monitor, parte, semana
+from scm import asesor, capacidad, ciclo, engine, mapping, monitor, parte, semana, simulacion
 from scm.excel import read_tables, write_tables
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -194,6 +194,7 @@ def main():
         gold.update(semana.construir(t, gold, hoy))  # avance desde el lunes: programado PCP vs real por segmento
         gold.update(capacidad.construir(t, hoy))  # engaste por turno día/noche + programa PCP del mes
         gold.update(parte.construir(gold, hoy))  # parte diario del agente: hicimos / faltó / qué hacer (meta 9,064,608)
+        gold.update(simulacion.construir(gold, hoy))  # simulación diaria 02/11–05/01 (actual, plan Excel, 3 turnos)
         if "dim_parte_hoy" in gold and "faq_asistente" in gold:  # la respuesta sirve también sin IA
             ph = gold["dim_parte_hoy"].iloc[0]
             faq = gold["faq_asistente"]

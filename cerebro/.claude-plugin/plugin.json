@@ -1,0 +1,10 @@
+{
+  "name": "cerebro-torre",
+  "version": "1.0.0",
+  "description": "Cerebro de la Torre de Control de Producción de Unilene (suturas): skills por área (meta, engaste, probado, acondicionado, sellado/esterilizado, etiquetado, producto terminado, gerencia, simulación, bienestar, backlog PCP, fuentes de datos) que usan el servidor MCP torre-unilene. Las cifras salen solo de las herramientas.",
+  "author": {
+    "name": "Data & Analytics e IA - Unilene"
+  },
+  "keywords": ["unilene", "produccion", "torre-de-control", "suturas", "mcp"],
+  "license": "UNLICENSED"
+}

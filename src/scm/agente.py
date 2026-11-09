@@ -15,6 +15,8 @@ import os
 import re
 import sys
 import unicodedata
+from functools import lru_cache
+from pathlib import Path
 
 import pandas as pd
 
@@ -41,6 +43,8 @@ Cómo respondes:
   (varias veces si hace falta comparar) y recomienda la combinación más barata que cumple: primero eficiencia y asistencia,
   luego horas extra y sábados, luego domingos/feriados, y por último contratar. Di cuántas personas por proceso.
 - Español claro, sin jerga técnica, máximo ~150 palabras salvo que pidan detalle. Indica la fecha de los datos.
+- Para calor, bienestar o la semana, usa clima_lima (si la máxima es ≥ 27 °C recomienda hidratación, pausas y rotación).
+- Nunca menciones nombres de personas (solo códigos).
 - Advierte cuando un dato es preliminar (asistencia de hoy antes de las marcaciones, engaste digitado con retraso,
   producto terminado registrado por lote)."""
 
@@ -89,7 +93,96 @@ HERRAMIENTAS = [
      "input_schema": {"type": "object", "properties": {"texto": {"type": "string"}, "solo_mexico": {"type": "boolean"}}}},
     {"name": "datos_faltantes", "description": "Fuentes de datos, hasta qué fecha llegan y qué falta registrar.",
      "input_schema": {"type": "object", "properties": {}}},
+    {"name": "clima_lima", "description": "Pronóstico de 7 días para Lima (Open-Meteo): máxima, mínima, sensación térmica y UV por día, "
+     "con recomendación de hidratación, pausas activas y rotación si la máxima es ≥ 27 °C. Úsala para calor, bienestar o "
+     "planificar la semana.",
+     "input_schema": {"type": "object", "properties": {"dias": {"type": "integer", "minimum": 1, "maximum": 16}}}},
 ]
+
+
+# --- Cerebro: las mismas skills que usan los líderes en su Claude (cerebro/skills/*/SKILL.md) -------------------------
+CEREBRO = Path(os.getenv("SCM_CEREBRO_DIR", Path(__file__).resolve().parents[2] / "cerebro"))
+MAX_SKILLS = 2                 # skills completas por pregunta
+MAX_CHARS_SKILLS = 7000        # presupuesto (~2,000 tokens) para las skills completas; el índice va aparte (~600 tokens)
+EQUIVALENCIAS = """Las skills nombran herramientas del servidor MCP; aquí usa sus equivalentes:
+estado_meta -> parte_diario + estado_general; debimos_hicimos -> ciclo_por_dia / produccion_periodo;
+personas_hoy -> personas_por_proceso; simular -> simular_plan; backlog_pcp -> pedidos + datos_faltantes;
+recomendaciones -> recomendaciones; clima_lima -> clima_lima; preguntar_asistente -> (eres tú)."""
+
+
+def _frontmatter(texto: str) -> tuple[dict, str]:
+    """({name, description}, cuerpo) de un SKILL.md."""
+    m = re.match(r"^---\s*\n(.*?)\n---\s*\n", texto, re.S)
+    if not m:
+        return {}, texto
+    meta = {}
+    for linea in m.group(1).splitlines():
+        if ":" in linea:
+            k, v = linea.split(":", 1)
+            meta[k.strip()] = v.strip()
+    return meta, texto[m.end():]
+
+
+@lru_cache(maxsize=4)
+def _cargar_cerebro(base: str, _mtime: float) -> tuple[tuple[str, str, str], ...]:
+    out = []
+    for p in sorted(Path(base).glob("skills/*/SKILL.md")):
+        meta, cuerpo = _frontmatter(p.read_text(encoding="utf-8"))
+        out.append((meta.get("name", p.parent.name), meta.get("description", ""), cuerpo.strip()))
+    return tuple(out)
+
+
+def cerebro(base: Path | None = None) -> tuple[tuple[str, str, str], ...]:
+    """(nombre, descripción, cuerpo) de cada skill del cerebro; se recarga si cambia la carpeta."""
+    base = Path(base or CEREBRO)
+    d = base / "skills"
+    if not d.is_dir():
+        return ()
+    mtime = max([d.stat().st_mtime] + [p.stat().st_mtime for p in d.glob("*/SKILL.md")])
+    return _cargar_cerebro(str(base), mtime)
+
+
+def indice_cerebro(base: Path | None = None) -> str:
+    sk = cerebro(base)
+    if not sk:
+        return ""
+    lineas = "\n".join(f"- {n}: {d[:220]}" for n, d, _ in sk)
+    return f"Cerebro (skills por área; abajo se incluyen las relevantes a la pregunta):\n{lineas}"
+
+
+def skills_relevantes(pregunta: str, base: Path | None = None, maximo: int = MAX_SKILLS,
+                      presupuesto: int = MAX_CHARS_SKILLS) -> list[tuple[str, str]]:
+    """Las skills cuyo nombre/descripción comparten más palabras con la pregunta, dentro del presupuesto de caracteres."""
+    q = _norm(pregunta)
+    puntajes = []
+    for n, d, cuerpo in cerebro(base):
+        nombre = _norm(n.replace("-", " "))
+        p = len(q & (nombre | _norm(d))) + 2 * len(q & nombre)
+        if p:
+            puntajes.append((p, n, cuerpo))
+    puntajes.sort(key=lambda x: -x[0])
+    elegidas, usado = [], 0
+    for _, n, cuerpo in puntajes[:maximo]:
+        resto = presupuesto - usado
+        if resto < 400:
+            break
+        texto = cuerpo if len(cuerpo) <= resto else cuerpo[:resto].rsplit("\n", 1)[0] + "\n[…recortado]"
+        elegidas.append((n, texto))
+        usado += len(texto)
+    return elegidas
+
+
+def sistema(pregunta: str, base: Path | None = None) -> list[dict]:
+    """Bloques de sistema: fijo + índice del cerebro (con caché) y las skills relevantes a la pregunta (sin caché)."""
+    fijo = SISTEMA
+    idx = indice_cerebro(base)
+    if idx:
+        fijo = f"{SISTEMA}\n\n{idx}\n\n{EQUIVALENCIAS}"
+    bloques = [{"type": "text", "text": fijo, "cache_control": {"type": "ephemeral"}}]
+    sk = skills_relevantes(pregunta, base)
+    if sk:
+        bloques.append({"type": "text", "text": "\n\n".join(f"### Skill {n}\n{t}" for n, t in sk)})
+    return bloques
 
 
 def _tabla(g: dict, nombre: str) -> pd.DataFrame:
@@ -163,6 +256,9 @@ def ejecutar(nombre: str, args: dict, g: dict) -> object:
                 "top": registros(p.sort_values("cant_pendiente", ascending=False).head(15))}
     if nombre == "datos_faltantes":
         return registros(_tabla(g, "dim_fuentes_datos"))
+    if nombre == "clima_lima":
+        from scm import clima
+        return clima.pronostico_lima(int(args.get("dias", 7) or 7))
     return {"error": f"herramienta desconocida: {nombre}"}
 
 
@@ -204,12 +300,13 @@ def responder(pregunta: str, historial: list[dict] | None = None, g: dict | None
     mensajes = [m for m in (historial or []) if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)][-10:]
     mensajes.append({"role": "user", "content": pregunta})
     usadas = []
+    bloques_sistema = sistema(pregunta)  # cerebro compartido con los líderes (cerebro/skills)
     try:
         for _ in range(MAX_VUELTAS):
             r = client.beta.messages.create(
                 model=MODELO, max_tokens=16000, tools=HERRAMIENTAS, messages=mensajes,
                 # caché de prompt: herramientas + sistema se cobran ~10% desde la 2a pregunta (ahorro de tokens)
-                system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
+                system=bloques_sistema,
                 output_config={"effort": "low"},
                 betas=["server-side-fallback-2026-07-01"], fallbacks="default",
             )

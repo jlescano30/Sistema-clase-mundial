@@ -1,0 +1,17 @@
+{
+  "name": "unilene-torre",
+  "owner": {
+    "name": "Data & Analytics e IA - Unilene"
+  },
+  "metadata": {
+    "description": "Plugins internos de la Torre de Control de Producción (Unilene)."
+  },
+  "plugins": [
+    {
+      "name": "cerebro-torre",
+      "source": "./cerebro",
+      "description": "Skills por área de la Torre de Control + conexión al servidor MCP torre-unilene.",
+      "version": "1.0.0"
+    }
+  ]
+}

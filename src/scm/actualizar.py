@@ -104,6 +104,7 @@ def pasos(sin_sharepoint: bool = False, hoy: str | None = None) -> list[tuple[st
     out.append(("Torre HTML", py + ["scm.reporte_torre", "--copia", str(d / "Torre_Control_Diaria.html")], False))
     fecha = hoy or str(dt.date.today())
     out.append(("Directorio HTML", py + ["scm.directorio", "--hoy", fecha, "--salida", str(ROOT / "data" / "gold" / "directorio.html")], False))
+    out.append(("Tablero HTML", py + ["scm.tablero", "--salida", str(ROOT / "data" / "gold" / "tablero.html")], False))
     return out
 
 

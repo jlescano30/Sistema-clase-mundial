@@ -19,11 +19,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl gnupg ca-c
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY pyproject.toml ./
-RUN pip install --no-cache-dir "pandas>=2.1" "openpyxl>=3.1" "fastapi>=0.110" "uvicorn[standard]>=0.29" "sqlalchemy>=2" "pyodbc>=5" "msal>=1.28" "requests>=2.31" "anthropic>=1.8"
+RUN pip install --no-cache-dir "pandas>=2.1" "openpyxl>=3.1" "fastapi>=0.110" "uvicorn[standard]>=0.29" "sqlalchemy>=2" "pyodbc>=5" "msal>=1.28" "requests>=2.31" "anthropic>=1.8" "mcp>=1.2"
 COPY src/ src/
 COPY dashboard/ dashboard/
 COPY scripts/ scripts/
 COPY config/ config/
+COPY cerebro/ cerebro/
 COPY --from=web /web/dist/scm-web/browser web/dist/scm-web/browser
 RUN useradd -m scm && mkdir -p data/gold data/input && chown -R scm /app
 USER scm
