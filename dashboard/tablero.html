@@ -178,6 +178,7 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const dm=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7):"—",DS=["dom","lun","mar","mié","jue","vie","sáb"];
 const dow=s=>new Date(s+"T00:00").getDay(),addD=(s,n)=>{const d=new Date(s+"T00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 const cls=r=>!nz(r)?"na":r>=1?"ok":r>=.85?"warn":"bad";
+const clsEf=(r,m)=>!nz(r)?"na":r>=m?"ok":r>=m-.10?"warn":"bad";  // eficiencia vs meta (65 %, Reporte de Producción)
 try{const t=localStorage.getItem("tablero_tema");if(t)document.documentElement.dataset.theme=t}catch(e){}
 $("#theme").onclick=()=>{const r=document.documentElement,n=(r.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))==="dark"?"light":"dark";r.dataset.theme=n;try{localStorage.setItem("tablero_tema",n)}catch(e){}};
 
@@ -201,14 +202,15 @@ function flujo(){$("#flujo").innerHTML=D.areas.map(a=>`<div class="etapa"><h3>${
   <div class="small">hasta el ${dm(a.fin)} · ${a.dias_restantes} días</div><div class="small" title="${esc(a.fuente)}">Fuente: ${esc(a.fuente)}</div></div>`).join("")}
 
 function areas(){$("#areas").innerHTML=D.areas.map(a=>{const u=a.ultimo,c=a.sin_datos?"na":cls(a.ritmo&&a.hoy_debe?a.ritmo/a.hoy_debe:null);
-  const fil=a.dias.map(f=>`<tr><td>${DS[dow(f.fecha)]} ${dm(f.fecha)}${f.en_curso?" <small>(en curso)</small>":""}</td><td>${fmt(f.debimos)}</td><td><b>${f.hicimos==null&&f.avance?`<small>${esc(f.avance)}</small>`:fmt(f.hicimos)}</b></td><td>${fmt(f.personas)}</td><td>${fmt(f.und_persona)}</td><td>${f.eficiencia!=null?`<span class="st ${cls(f.eficiencia)}">${pct(f.eficiencia)}</span>`:"—"}</td><td class="${f.brecha<0?"neg":"pos"}">${fmt(f.brecha)}</td></tr>`).join("");
+  const fil=a.dias.map(f=>`<tr><td>${DS[dow(f.fecha)]} ${dm(f.fecha)}${f.en_curso?" <small>(en curso)</small>":""}</td><td>${fmt(f.debimos)}</td><td><b>${f.hicimos==null&&f.avance?`<small>${esc(f.avance)}</small>`:fmt(f.hicimos)}</b></td><td>${fmt(f.personas)}</td><td>${fmt(f.und_persona)}</td><td>${f.eficiencia!=null?`<span class="st ${clsEf(f.eficiencia,a.eficiencia_meta)}">${pct(f.eficiencia)}</span>`:"—"}</td><td class="${f.brecha<0?"neg":"pos"}">${fmt(f.brecha)}</td></tr>`).join("");
   return `<div class="card area ${c}"><div class="lbl">Líder de ${esc(a.nombre.toLowerCase())}</div>
    <div class="debe">Hoy debes hacer<b>${fmt(a.hoy_debe)}</b></div>
    <div class="kv"><div><span>Ayer hiciste</span><b>${u?fmt(u.hicimos):a.ultimo_avance?`<small>${esc(a.ultimo_avance.avance)}</small>`:"—"}</b></div><div><span>Debías</span><b>${u?fmt(u.debimos):"—"}</b></div>
-   <div><span>Personas</span><b>${u?fmt(u.personas):"—"}</b>${a.personas_necesarias?`<small class="small"> / ${fmt(a.personas_necesarias)} nec.</small>`:""}</div><div><span>Efic. vs oct.</span><b>${u&&u.eficiencia!=null?pct(u.eficiencia):"—"}</b></div></div>
+   <div><span>Personas</span><b>${u?fmt(u.personas):"—"}</b>${a.personas_necesarias?`<small class="small"> / ${fmt(a.personas_necesarias)} nec.</small>`:""}</div><div title="${esc(a.eficiencia_fuente)}"><span>Eficiencia ayer</span><b>${u&&u.eficiencia!=null?pct(u.eficiencia):"—"}</b>${a.eficiencia_acum!=null?`<small class="small"> · acum. ${pct(a.eficiencia_acum)}</small>`:""}</div></div>
    ${a.sin_datos?`<p class="small">Sin registro diario: el líder debe registrar en <a href="/pcp">Registro PCP</a>.</p>`:""}
    <p class="small">Fuente: ${esc(a.fuente)}</p>
-   <details><summary>Día por día</summary><div class="tw" style="margin-top:6px"><table><thead><tr><th>Día</th><th>Debimos</th><th>Hicimos</th><th>Personas</th><th>Und/pers.</th><th>Efic. vs oct.</th><th>Brecha</th></tr></thead><tbody>${fil||'<tr><td colspan="7">Sin datos</td></tr>'}</tbody></table></div></details></div>`}).join("")}
+   <p class="small">Eficiencia (meta ${pct(a.eficiencia_meta)}): ${esc(a.eficiencia_fuente)}</p>
+   <details><summary>Día por día</summary><div class="tw" style="margin-top:6px"><table><thead><tr><th>Día</th><th>Debimos</th><th>Hicimos</th><th>Personas</th><th>Und/pers.</th><th title="${esc(a.eficiencia_fuente)}">Eficiencia (Power BI)</th><th>Brecha</th></tr></thead><tbody>${fil||'<tr><td colspan="7">Sin datos</td></tr>'}</tbody></table></div></details></div>`}).join("")}
 
 /* ---------------- simulador (misma lógica que scm/simulacion.py) ---------------- */
 const S={};let SE=null;
