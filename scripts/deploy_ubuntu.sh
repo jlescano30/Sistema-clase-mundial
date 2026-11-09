@@ -22,7 +22,7 @@ BRANCH=${BRANCH:-main}                          # mientras el PR no esté en mai
 # puerto y carpeta de datos: variable de entorno > .env del repo > valor por defecto
 leer_env() { [ -f "$APP_DIR/.env" ] && grep -E "^$1=" "$APP_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"\r' || true; }
 DATOS_DIR=${SCM_DATOS_HOST:-$(leer_env SCM_DATOS_HOST)}; DATOS_DIR=${DATOS_DIR:-/opt/produccion/scm-datos}
-PUERTO=${SCM_PUERTO:-$(leer_env SCM_PUERTO)}; PUERTO=${PUERTO:-8080}
+PUERTO=${SCM_PUERTO:-$(leer_env SCM_PUERTO)}; PUERTO=${PUERTO:-8280}   # 80, 8080 y 8180 ya los usan otros contenedores
 UID_CONTENEDOR=1000                             # usuario "scm" de la imagen
 
 ok()   { printf '\033[32m✔ %s\033[0m\n' "$*"; }
@@ -99,12 +99,17 @@ fi
 chmod 600 .env
 grep -q '^SCM_DATOS_HOST=' .env || echo "SCM_DATOS_HOST=$DATOS_DIR" >> .env
 grep -q '^TZ=' .env || echo "TZ=America/Lima" >> .env
+grep -q '^SCM_PUERTO=' .env || echo "SCM_PUERTO=$PUERTO" >> .env
 grep -Eq '^(SCM_SATELITE_USER|SCM_VIVO_USER)=.+' .env || warn "Satélite sin credenciales en .env: el engaste sale del Hub / Power BI"
 grep -Eq '^ANTHROPIC_API_KEY=.+' .env || warn "ANTHROPIC_API_KEY vacío: el asistente responde por reglas (sin Claude)"
 
 mkdir -p data/input data/gold
-[ -d "$DATOS_DIR" ] || die "No existe $DATOS_DIR: sudo bash $0 --instalar-docker (o créela y dé permisos al uid $UID_CONTENEDOR)"
-[ -f data/input/inputs_scm.xlsx ] || die "Falta data/input/inputs_scm.xlsx (parámetros, metas y feriados). Cópielo una vez desde la PC:
+# Los datos NO van en git ni bloquean el despliegue: el tablero lee producción en vivo (SQL, solo lectura)
+mkdir -p "$DATOS_DIR/hub" 2>/dev/null || sudo mkdir -p "$DATOS_DIR/hub" || warn "No se pudo crear $DATOS_DIR (se crea con --instalar-docker)"
+if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${PUERTO}\$" && ! docker ps --filter "publish=$PUERTO" --format '{{.Names}}' | grep -qE 'sistema-clase-mundial|scm'; then
+  die "El puerto $PUERTO ya lo usa otro servicio (docker ps / sudo ss -ltnp | grep :$PUERTO). Ponga otro libre en .env: SCM_PUERTO=8281"
+fi
+[ -f data/input/inputs_scm.xlsx ] || warn "Sin data/input/inputs_scm.xlsx: el tablero funciona igual con producción en vivo; el recálculo del Gold (meta, simulación, Torre detalle) lo espera. Cópielo una vez desde la PC:
   scp \"C:\\Unilene\\Proyectos IA\\sistema-clase-mundial\\data\\input\\inputs_scm.xlsx\" $USER@$(hostname -I | awk '{print $1}'):$APP_DIR/data/input/"
 n_hub=$(find "$DATOS_DIR/hub" -maxdepth 1 -name '*.csv' 2>/dev/null | wc -l)
 [ "$n_hub" -gt 0 ] || warn "$DATOS_DIR/hub no tiene CSV del Hub de Datos (ver 'Cómo llegan los datos' en docs/10_Despliegue_Ubuntu.md)"
@@ -124,10 +129,11 @@ smoke() {
   local base="http://localhost:$PUERTO"
   curl -fsS "$base/api/health" >/dev/null || { warn "/api/health no responde"; return 1; }
   curl -fsS "$base/torre" | grep -q "Torre de Control" || { warn "/torre no devuelve la página"; return 1; }
+  curl -fsS -m 90 "$base/api/tablero" | grep -q '"meta"' || { warn "/api/tablero no devuelve datos"; return 1; }
   if [ -f data/gold/gold_scm.xlsx ]; then
     curl -fsS "$base/api/torre" | grep -q '"estado"' || { warn "/api/torre no devuelve datos"; return 1; }
   fi
-  ok "Pruebas OK: /api/health, /torre, /api/torre"
+  ok "Pruebas OK: /api/health, /torre, /api/tablero"
 }
 
 desplegar() {
@@ -144,6 +150,7 @@ if desplegar; then
   echo "$nuevo" > "$LAST_GOOD"
   "${DC[@]}" ps
   ok "Despliegue ${nuevo:0:7} terminado"
+  echo "   Tablero:    http://$(hostname -I | awk '{print $1}'):$PUERTO/tablero"
   echo "   Torre:      http://$(hostname -I | awk '{print $1}'):$PUERTO/torre"
   echo "   HTML:       $DATOS_DIR/Torre_Control_Diaria.html (se regenera cada hora 06-22 h)"
   echo "   Logs job:   docker compose -f $APP_DIR/docker-compose.yml logs -f job"

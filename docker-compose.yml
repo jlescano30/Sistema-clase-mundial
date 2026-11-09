@@ -6,7 +6,7 @@ services:
     build: .
     image: scm:latest
     restart: unless-stopped
-    ports: ["${SCM_PUERTO:-8080}:8080"]
+    ports: ["${SCM_PUERTO:-8280}:8080"]
     env_file: .env
     environment:
       SCM_GOLD_SOURCE: ${SCM_GOLD_SOURCE:-excel}     # excel (Gold en data/gold) | sql (gold_scm en 60.28)
