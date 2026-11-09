@@ -23,7 +23,13 @@ try {
     $a = @("-m", "scm.actualizar")
     if ($SinSharePoint) { $a += "--sin-sharepoint" }
     & $Python @a
-    if ($LASTEXITCODE) { throw "La actualización terminó con error (ver arriba)" }
+    if ($LASTEXITCODE) {
+        $goldPrevio = Join-Path $repo "data\gold\gold_scm.xlsx"
+        if ($Servidor -and (Test-Path $goldPrevio)) {
+            # Sin red de planta/VPN no hay SQL: se levanta igual con el último Gold para poder revisar el tablero
+            Write-Warning ("La actualización falló (¿VPN/red de planta?). Se usa el último Gold del " + (Get-Item $goldPrevio).LastWriteTime)
+        } else { throw "La actualización terminó con error (ver arriba)" }
+    }
     if ($Servidor) {
         # Si quedó una Torre anterior escuchando en 8080 (python), se detiene para no ver la versión vieja
         foreach ($c in (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue)) {
@@ -33,8 +39,8 @@ try {
                 Stop-Process -Id $proc.Id -Force
             } elseif ($proc) { throw "El puerto 8080 lo usa '$($proc.ProcessName)' (PID $($proc.Id)). Use: cd src; python -m uvicorn scm.api:app --port 8099" }
         }
-        Write-Host "App en http://localhost:8080/torre y /directorio  (Ctrl+C para detener)" -ForegroundColor Green
-        Start-Process "http://localhost:8080/torre"
+        Write-Host "App en http://localhost:8080/tablero, /torre, /directorio y /pcp  (Ctrl+C para detener)" -ForegroundColor Green
+        Start-Process "http://localhost:8080/tablero"
         & $Python -m uvicorn scm.api:app --host 0.0.0.0 --port 8080
     } else {
         Start-Process (Join-Path $datos "Torre_Control_Diaria.html")

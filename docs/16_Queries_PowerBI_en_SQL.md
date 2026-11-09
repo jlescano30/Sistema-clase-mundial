@@ -183,3 +183,26 @@ defecto), `SCM_OPS_TTL` (60), `SCM_OPS_TIMEOUT` (20). Sin red o sin respuesta �
 - Asistencia de Capacidad PCP con LEFT JOIN a marcaciones tarda > 5 min en vivo; ops usa la versión EXISTS de LC_Engaste.
   Diferencia de definición: en ops, permisos/vacaciones solo cuentan a quien **no** marcó (en el .pbix se cuentan aunque haya marcado).
 - `torre_lector` todavía no existe: hoy se prueba con `usrData`.
+
+## Actualización 09/11/2026: el tablero toma todo de producción, no del Hub
+
+El Hub llega con unas 2 horas de atraso, y algunos archivos, como el PT por OF, con días. Por eso el tablero `/tablero` toma cada etapa **directo de producción** con `scm.ops`. Todas las consultas son de solo lectura y usan una sola conexión con caché de 60 s.
+
+| Etapa | Consulta | Tabla de producción | Cuadra con |
+|---|---|---|---|
+| Engaste | SP de Satélite | `usp_Satelite_ReporteEngasteDigitador` (día 07:00–06:59) | Satélite (Power BI corta el día a medianoche: 08/11 PBI 2,279 = 1,397 + 882 del turno noche) |
+| Enrollado | `07_acondicionado_dia` | `TBDRecordProdDetalle`, actividad ENR | LC_Acondicionado |
+| Acondicionado (sellado) | `07_acondicionado_dia` | `TBMAcondicionadoDigitador` | Capacidad PCP, que lo rotula «Enrollado» |
+| **Esterilizado** (nueva) | `13_esterilizacion_dia` | `TBMEsterilizacionProgramacion` + `TBDEsterilizacionProgramacionDetalle` | Ciclos y contenedores. **No registra unidades** |
+| Etiquetado y troquelado | — | **No existe tabla.** El record `ETI` (Etiquetado AluPol) no se usa desde el 20/08/2026 | El líder registra en `/pcp` |
+| PT entregado | `11_entregado_almacen` | Kardex NI/CCI hacia almacenes de PT | Capacidad PCP «Cantidad Entregada Almacén» |
+| **PT México / regulares** (nueva) | `14_entregado_almacen_lote` | El mismo Kardex, por lote. El lote es la OF; se cruza con el PCP (OF → LICITACION_MX / REGULAR) | Del 02/11 al 08/11: México 152,316; regulares y otras licitaciones 153,327; total 305,643 |
+| Personas de engaste y encajado | `08_asistencia_area` | Asistencia del ERP | — |
+
+**Rendimiento medido el 09/11 con la VPN:**
+- La mayoría de las consultas tarda menos de 1 s.
+- `14_entregado_almacen_lote` tarda 1.5 s.
+- `09_pendiente_produccion` tarda unos 4.8 s. Solo la usa `/api/ops/hoy`, con caché.
+- El tablero completo se arma en unos 4 s; con la caché, en menos de 1 s.
+
+Si no hay VPN, el tablero vuelve solo al Gold.

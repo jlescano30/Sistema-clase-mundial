@@ -202,6 +202,11 @@ def ops_hoy(fecha: dt.date | None = None):
         raise HTTPException(503, f"Producción en vivo no disponible: {ex}")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(WEB / "img" / "unilene-icono.png", media_type="image/png")
+
+
 @app.get("/tablero")
 def pagina_tablero():
     return FileResponse(WEB / "tablero.html")

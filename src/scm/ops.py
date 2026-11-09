@@ -42,6 +42,8 @@ CONSULTAS = {
     "pedidos_ingresados": "10_pedidos_ingresados.sql",
     "entregado_almacen": "11_entregado_almacen.sql",
     "tiempos_activacion": "12_tiempos_activacion.sql",
+    "esterilizacion_dia": "13_esterilizacion_dia.sql",
+    "entregado_almacen_lote": "14_entregado_almacen_lote.sql",
 }
 PARAMETROS = "DECLARE @desde date = ?, @hasta date = ?;"
 RX_PARAM = re.compile(r"--\s*<parametros>.*?--\s*</parametros>", re.S | re.I)
