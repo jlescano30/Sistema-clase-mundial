@@ -18,7 +18,7 @@ BRANCH=${BRANCH:-main}
 # puerto y carpeta de datos: variable de entorno > .env del repo > valor por defecto
 leer_env() { [ -f "$APP_DIR/.env" ] && grep -E "^$1=" "$APP_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"\r' || true; }
 DATOS_DIR=${SCM_DATOS_HOST:-$(leer_env SCM_DATOS_HOST)}; DATOS_DIR=${DATOS_DIR:-/opt/produccion/scm-datos}
-PUERTO=${SCM_PUERTO:-$(leer_env SCM_PUERTO)}; PUERTO=${PUERTO:-8080}
+PUERTO=${SCM_PUERTO:-$(leer_env SCM_PUERTO)}; PUERTO=${PUERTO:-8280}   # 80, 8080 y 8180 ya los usan otros contenedores
 IMG=scm:latest
 IMG_RB=scm:rollback
 UID_CONT=1000
@@ -96,7 +96,7 @@ else
 fi
 sat=$(grep -E '^(SCM_SATELITE_SERVER|SCM_VIVO_SERVER)=' .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"' || true); sat=${sat:-172.168.60.20}
 (exec 3<>"/dev/tcp/$sat/1433") 2>/dev/null && ok "SQL Server de Satélite responde ($sat:1433)" || warn "No se llega a $sat:1433 desde el servidor (firewall)"
-[ -f data/input/inputs_scm.xlsx ] && ok "data/input/inputs_scm.xlsx ($(du -h data/input/inputs_scm.xlsx | cut -f1))" || fail "Falta data/input/inputs_scm.xlsx (cópielo por scp desde la PC)"
+[ -f data/input/inputs_scm.xlsx ] && ok "data/input/inputs_scm.xlsx ($(du -h data/input/inputs_scm.xlsx | cut -f1))" || warn "Sin data/input/inputs_scm.xlsx: el tablero funciona con producción en vivo; el Gold (meta, simulación) lo espera (scp desde la PC)"
 if [ -d "$DATOS_DIR" ]; then
   ok "Carpeta de datos $DATOS_DIR"
   n=$(find "$DATOS_DIR/hub" -maxdepth 1 -name '*.csv' -size +0 2>/dev/null | wc -l)
@@ -112,7 +112,8 @@ if [ -d "$DATOS_DIR" ]; then
   [ -f "$DATOS_DIR/Reales_Validados.csv" ] && { head -1 "$DATOS_DIR/Reales_Validados.csv" | grep -q '^fecha,operacion,cantidad' && ok "Reales_Validados.csv con encabezado correcto" || fail "Reales_Validados.csv con encabezado inválido"; }
   [ -w "$DATOS_DIR" ] && ok "Escritura en $DATOS_DIR" || warn "Su usuario no escribe en $DATOS_DIR (el contenedor sí: se ajusta en el paso 4)"
 else
-  fail "No existe $DATOS_DIR (scripts/deploy_ubuntu.sh --instalar-docker)"
+  mkdir -p "$DATOS_DIR/hub" 2>/dev/null && warn "Se creó $DATOS_DIR vacía (los datos se leen de producción en vivo)" \
+    || warn "No existe $DATOS_DIR y no se pudo crear (sudo mkdir -p $DATOS_DIR/hub)"
 fi
 ocupado=$(ss -ltn 2>/dev/null | awk -v p=":$PUERTO" '$4 ~ p"$"' || true)
 if [ -z "$ocupado" ]; then ok "Puerto $PUERTO libre"

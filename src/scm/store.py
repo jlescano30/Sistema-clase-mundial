@@ -49,6 +49,8 @@ class GoldStore:
         if self.fuente == "sql":
             from scm import sources
             return {t: sources.query(f"SELECT * FROM gold_scm.{t}") for t in GOLD_TABLAS}
+        if not self.path.exists():  # servidor recién instalado: sin Gold aún, el tablero sigue con producción en vivo
+            return {}
         m = self.path.stat().st_mtime
         if self._cache is None or m != self._mtime:  # se recarga solo cuando el job regenera el archivo
             self._cache, self._mtime = pd.read_excel(self.path, sheet_name=None), m

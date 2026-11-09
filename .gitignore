@@ -1,4 +1,5 @@
 # datos reales y personales: NUNCA a git
+# (el servidor no los necesita del repo: el tablero lee producción en vivo y el job regenera data/gold)
 data/
 *.xlsx
 *.xls

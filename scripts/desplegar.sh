@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")/.."
 [ -f .env ] || { cp .env.example .env; chmod 600 .env; echo "Se creó .env (complete SCM_SATELITE_USER / SCM_SATELITE_PASSWORD)"; }
-PUERTO=$(grep -E '^SCM_PUERTO=' .env | tail -1 | cut -d= -f2 | tr -d '"\r'); PUERTO=${PUERTO:-8080}
+PUERTO=$(grep -E '^SCM_PUERTO=' .env | tail -1 | cut -d= -f2 | tr -d '"\r'); PUERTO=${PUERTO:-8280}
 DATOS=$(grep -E '^SCM_DATOS_HOST=' .env | tail -1 | cut -d= -f2 | tr -d '"\r'); DATOS=${DATOS:-/opt/produccion/scm-datos}
 mkdir -p data/input data/gold
 [ -d "$DATOS" ] || sudo mkdir -p "$DATOS/hub"
