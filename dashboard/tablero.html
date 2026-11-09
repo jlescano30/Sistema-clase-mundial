@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meta 05/01 · Torre de Control</title>
+<style>
+:root{color-scheme:light;
+  --page:#f3f7fc;--surface:#fff;--surface-2:#eaf2fb;--brand:#1c3f8f;--brand-dark:#0d2a63;--lime:#84bb2a;
+  --ink:#0d1b33;--ink-2:#33425b;--muted:#55627a;--grid:#e3e9f2;--border:rgba(13,42,99,.12);
+  --s1:#1c5cab;--s2:#6da7ec;--good:#0b7a3e;--good-bg:#e3f4ea;--warn:#a86a00;--warn-bg:#fff2d6;--bad:#b3261e;--bad-bg:#fbe6e4;--na-bg:#eef2f7;
+  --shadow:0 2px 10px rgba(13,42,99,.07);font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
+  --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--shadow:0 2px 10px rgba(0,0,0,.3)}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
+  --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--shadow:0 2px 10px rgba(0,0,0,.3)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-size:14px;line-height:1.45}
+main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 18px;margin:0 -16px 16px;background:var(--surface);border-bottom:3px solid var(--brand)}
+.top h1{margin:0;font-size:19px;color:var(--brand-dark)}.top p{margin:0;color:var(--muted);font-size:12.5px}
+.top .sp{flex:1}.top nav{display:flex;gap:6px;flex-wrap:wrap}
+button,.btn{font:inherit;font-size:13px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none}
+button.pri,.btn.pri{background:var(--brand);color:#fff;border-color:var(--brand)}:root[data-theme="dark"] button.pri{color:#0e1626}
+button:disabled{opacity:.6;cursor:wait}
+h2{font-size:15px;margin:0 0 10px;color:var(--brand-dark)}h3{font-size:13.5px;margin:0 0 6px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);min-width:0}
+.row{display:grid;gap:14px;margin-bottom:14px}
+.r-hero{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.r3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.r-areas{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1000px){.r-hero,.r3,.r-areas{grid-template-columns:1fr}}
+.lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.big{font-size:44px;font-weight:800;color:var(--brand-dark);line-height:1.05;font-variant-numeric:tabular-nums}
+.mid{font-size:30px;font-weight:800;color:var(--brand-dark);font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums}
+.bar{height:12px;border-radius:6px;background:var(--na-bg);overflow:hidden;margin:10px 0 6px}.bar>i{display:block;height:100%;background:var(--s1);border-radius:6px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tile{border-radius:10px;padding:10px 12px}.tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.tile span{font-size:12px;color:var(--muted);font-weight:600}
+.tile.ok{background:var(--good-bg)}.tile.ok b{color:var(--good)}.tile.bad{background:var(--bad-bg)}.tile.bad b{color:var(--bad)}.tile.na{background:var(--na-bg)}
+.small{font-size:12px;color:var(--muted)}
+.alerta{display:flex;gap:16px;align-items:center}.sema{flex:0 0 92px;height:92px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;text-align:center}
+.sema b{font-size:30px;line-height:1}.ROJO{background:var(--bad)}.AMARILLO{background:#d99a00}.VERDE{background:var(--good)}.SIN_DATO{background:var(--muted)}
+.alerta.ROJO,.alerta.AMARILLO,.alerta.VERDE{background:none}
+.flujo{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}@media (max-width:1000px){.flujo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.etapa{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--surface-2);position:relative}
+.etapa h3{font-size:13px;color:var(--brand-dark)}.etapa .k{display:flex;justify-content:space-between;font-size:12.5px;margin:2px 0}.etapa .k b{font-variant-numeric:tabular-nums}
+.area{display:flex;flex-direction:column;gap:6px;border-top:5px solid var(--s1)}.area.bad{border-top-color:var(--bad)}.area.warn{border-top-color:#d99a00}.area.ok{border-top-color:var(--good)}.area.na{border-top-color:var(--muted)}
+.area .debe{font-size:13px}.area .debe b{font-size:24px;color:var(--brand-dark);display:block;font-variant-numeric:tabular-nums}
+.kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.kv div{background:var(--surface-2);border-radius:8px;padding:6px 8px}.kv span{display:block;font-size:11px;color:var(--muted)}.kv b{font-variant-numeric:tabular-nums}
+details summary{cursor:pointer;color:var(--s1);font-size:12.5px;font-weight:600}
+.tw{overflow-x:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}th{color:var(--muted);font-weight:600;background:var(--surface-2);position:sticky;top:0}
+td:first-child,th:first-child{text-align:left}.neg{color:var(--bad);font-weight:600}.pos{color:var(--good);font-weight:600}
+tr.real td{background:color-mix(in srgb,var(--good-bg) 45%,transparent)}tr.fer td{color:var(--muted);font-style:italic}tr.fin td{background:var(--surface-2)}
+.st{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:700}.st.ok{background:var(--good-bg);color:var(--good)}.st.warn{background:var(--warn-bg);color:var(--warn)}.st.bad{background:var(--bad-bg);color:var(--bad)}.st.na{background:var(--na-bg);color:var(--muted)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tabs button[aria-selected="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.tab{display:none}.tab.on{display:block}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.ctl label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}.ctl input,.ctl select{font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
+.ops{width:100%}.ops input{width:64px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;text-align:right}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--surface-2);border-radius:10px;padding:10px 12px}.kpi span{font-size:11.5px;color:var(--muted);display:block}.kpi b{font-size:20px;font-variant-numeric:tabular-nums}
+.ans{border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:600}.ans.ok{background:var(--good-bg);color:var(--good)}.ans.bad{background:var(--bad-bg);color:var(--bad)}
+ol.recs{margin:0;padding-left:20px}ol.recs li{margin:6px 0}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:900px){.cols2{grid-template-columns:1fr}}
+.hbar{display:grid;grid-template-columns:200px 1fr 90px;gap:8px;align-items:center;margin:6px 0;font-size:13px}.hbar i{display:block;height:14px;border-radius:4px}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;padding:4px}.msg{border-radius:10px;padding:8px 12px;max-width:85%;white-space:pre-wrap}
+.msg.u{align-self:flex-end;background:var(--brand);color:#fff}.msg.b{align-self:flex-start;background:var(--surface-2)}
+.ask{display:flex;gap:8px;margin-top:8px}.ask input{flex:1;font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips button{font-size:12px;padding:5px 10px}
+svg text{fill:var(--muted);font-size:11px}
+@media print{.top nav,.tabs,.ask,.chips{display:none}.tab{display:block}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+  <div><h1>Torre de Control · Meta 05/01/2027</h1><p id="sub">Suturas · Proyecto México + regulares</p></div>
+  <div class="sp"></div>
+  <nav>
+    <button id="refrescar" class="pri" type="button" title="Trae Satélite, SharePoint y PCP al momento y recalcula (1–2 min)">⟳ Actualizar</button>
+    <a class="btn" href="/torre">Torre detalle</a><a class="btn" href="/directorio">Directorio</a><a class="btn" href="/pcp">Registro PCP</a>
+    <button id="theme" type="button" aria-label="Cambiar tema">◐</button>
+  </nav>
+</header>
+
+<section class="row r-hero">
+  <div class="card" id="hero"></div>
+  <div class="card" id="alerta"></div>
+</section>
+<section class="row r3" id="comp"></section>
+
+<section class="card row" style="display:block">
+  <h2>Flujo pendiente · desde el 02/11 hasta el PT del 04/01</h2>
+  <div class="flujo" id="flujo"></div>
+</section>
+
+<section style="margin-bottom:14px">
+  <h2>Debimos vs hicimos por líder de área (desde el 02/11)</h2>
+  <p class="small" style="margin:-4px 0 10px">Cada líder es responsable de que su área cumpla. «Hoy debes hacer» = lo que falta en tu área ÷ días hábiles que quedan antes de que pase a la siguiente.</p>
+  <div class="row r-areas" id="areas"></div>
+</section>
+
+<section class="card">
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-t="sim" aria-selected="true">Simulador diario 02/11 → 05/01</button>
+    <button role="tab" data-t="cumplir">Qué hacemos para cumplir</button>
+    <button role="tab" data-t="backlog">Backlog: qué va y qué no va</button>
+    <button role="tab" data-t="pers">Personas que asistieron</button>
+    <button role="tab" data-t="ia">Asistente IA</button>
+  </div>
+
+  <div class="tab on" id="t-sim">
+    <div class="ctl">
+      <label>Escenario<select id="s-esc"></select></label>
+      <label>Eficiencia <span id="s-efv"></span><input id="s-ef" type="range" min="40" max="110" step="1"></label>
+      <label>Und por probador por turno<input id="s-up" type="number" step="100"></label>
+      <label>Feriados 08/12, 09/12, 25/12, 01/01<select id="s-fer"><option value="0">No se trabaja</option><option value="1">Se trabaja (como L-V)</option></select></label>
+      <label>Desde (aplicar cambios)<input id="s-desde" type="date"></label>
+    </div>
+    <div class="tw"><table class="ops" id="s-ops"></table></div>
+    <p class="small">Engaste del turno = operarios × estándar (8 h) × horas ÷ 8 × eficiencia; tope = probadores × und por probador. Hasta ayer se usa el real de Satélite (verde).</p>
+    <div id="s-ans"></div>
+    <div class="kpis" id="s-kpi"></div>
+    <div id="s-chart"></div>
+    <details><summary>Tabla día por día (02/11 → 05/01)</summary><div class="tw" style="max-height:520px;margin-top:8px"><table id="s-tab"></table></div></details>
+  </div>
+
+  <div class="tab" id="t-cumplir">
+    <div class="cols2">
+      <div><h3>Lo que recomienda el asistente hoy</h3><ol class="recs" id="recs"></ol></div>
+      <div><h3>Escenarios comparados (al cierre de engaste)</h3><div class="tw"><table id="esc-tab"></table></div>
+        <p class="small">«Necesario» = engastado desde el 02/11 + lo que falta engastar (México + regulares nov del PCP + diciembre).</p></div>
+    </div>
+  </div>
+
+  <div class="tab" id="t-backlog">
+    <div class="cols2">
+      <div><h3>Pedidos: qué va y qué no va</h3><div id="bk-va"></div><p class="small" id="bk-f"></p></div>
+      <div><h3>Backlog por etapa y canal</h3><div class="tw"><table id="bk-tab"></table></div></div>
+    </div>
+  </div>
+
+  <div class="tab" id="t-pers">
+    <div class="cols2">
+      <div><h3>Por proceso (Hub de asistencia)</h3><div class="tw"><table id="ps-tab"></table></div></div>
+      <div><h3 id="ps-ft">Foto de Producción</h3><div id="ps-foto"></div></div>
+    </div>
+  </div>
+
+  <div class="tab" id="t-ia">
+    <p class="small">Pregunte en lenguaje natural. Las cifras salen de la Torre (Satélite, PCP, Hub); el asistente explica y recomienda. Sin clave de IA responde con el parte determinista.</p>
+    <div class="chips" id="ia-q"></div>
+    <div class="chat" id="ia-msgs"></div>
+    <form class="ask" id="ia-f"><input id="ia-in" placeholder="¿Cómo cumplimos la meta si el 8 y 9 de diciembre son feriados?" autocomplete="off"><button class="pri">Preguntar</button></form>
+  </div>
+</section>
+<p class="small" id="pie" style="margin-top:12px"></p>
+</main>
+<script>
+let D=/*__DATA__*/null;
+const $=s=>document.querySelector(s),nz=v=>v!==null&&v!==undefined&&v!==""&&!Number.isNaN(+v);
+const fmt=n=>nz(n)?Math.round(+n).toLocaleString("es-PE"):"—",pct=v=>nz(v)?Math.round(v*100)+" %":"—";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dm=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7):"—",DS=["dom","lun","mar","mié","jue","vie","sáb"];
+const dow=s=>new Date(s+"T00:00").getDay(),addD=(s,n)=>{const d=new Date(s+"T00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+const cls=r=>!nz(r)?"na":r>=1?"ok":r>=.85?"warn":"bad";
+try{const t=localStorage.getItem("tablero_tema");if(t)document.documentElement.dataset.theme=t}catch(e){}
+$("#theme").onclick=()=>{const r=document.documentElement,n=(r.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))==="dark"?"light":"dark";r.dataset.theme=n;try{localStorage.setItem("tablero_tema",n)}catch(e){}};
+
+function hero(){const M=D.meta,p=M.entregado/M.total,dias=Math.max(0,Math.round((new Date("2027-01-05")-new Date(D.hoy+"T00:00"))/864e5));
+  $("#hero").innerHTML=`<div class="lbl">Total a entregar al 05/01 · México + regulares</div><div class="big">${fmt(M.total)}</div>
+   <div class="bar"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i></div>
+   <div class="pair"><div class="tile ok"><span>Entregado (PT)</span><b>${fmt(M.entregado)}</b></div><div class="tile bad"><span>Nos falta</span><b>${fmt(M.falta)}</b></div></div>
+   <p class="small" style="margin:8px 0 0">${pct(p)} entregado · quedan ${dias} días calendario · datos al ${dm(D.hoy)}</p>`;
+  const A=D.alerta,lab={VERDE:["✔","Vamos bien"],AMARILLO:["▲","Atención"],ROJO:["✖","No llegamos"],SIN_DATO:["?","Sin datos"]}[A.semaforo];
+  $("#alerta").innerHTML=`<div class="lbl">Alerta</div><div class="alerta" style="margin-top:8px"><div class="sema ${A.semaforo}"><b>${lab[0]}</b>${lab[1]}</div>
+   <div><h3 style="font-size:15px">${esc(A.titulo||"")}</h3><p style="margin:4px 0">${esc(A.frase)}</p><p class="small">${nz(A.ratio)?`El ritmo cubre ${pct(A.ratio)} de lo necesario.`:""}</p></div></div>`}
+
+function comp(){$("#comp").innerHTML=D.meta.componentes.map(c=>`<div class="card"><div class="lbl">${esc(c.nombre)}</div><div class="mid">${fmt(c.meta)}</div>
+  <div class="bar"><i style="width:${Math.min(100,c.pct*100).toFixed(1)}%;background:var(--lime)"></i></div>
+  <div class="pair"><div class="tile ok"><span>Vamos</span><b>${fmt(c.vamos)}</b></div><div class="tile bad"><span>Nos falta</span><b>${fmt(c.falta)}</b></div></div>
+  <p class="small" style="margin:8px 0 0">${pct(c.pct)}${nz(c.en_proceso)?` · en proceso (engastado) ${fmt(c.en_proceso)}`:""} · ${esc(c.nota)}</p></div>`).join("")}
+
+function flujo(){$("#flujo").innerHTML=D.areas.map(a=>`<div class="etapa"><h3>${esc(a.nombre)}</h3>
+  <div class="k"><span>Hecho</span><b>${fmt(a.hecho)}</b></div><div class="k"><span>Falta</span><b class="neg">${fmt(a.falta)}</b></div>
+  <div class="k"><span>Hoy debe</span><b>${fmt(a.hoy_debe)}</b></div><div class="k"><span>Ritmo</span><b>${fmt(a.ritmo)}</b></div>
+  <div class="small">hasta el ${dm(a.fin)} · ${a.dias_restantes} días</div></div>`).join("")}
+
+function areas(){$("#areas").innerHTML=D.areas.map(a=>{const u=a.ultimo,c=a.sin_datos?"na":cls(a.ritmo&&a.hoy_debe?a.ritmo/a.hoy_debe:null);
+  const fil=a.dias.map(f=>`<tr><td>${DS[dow(f.fecha)]} ${dm(f.fecha)}${f.en_curso?" <small>(en curso)</small>":""}</td><td>${fmt(f.debimos)}</td><td><b>${fmt(f.hicimos)}</b></td><td>${fmt(f.personas)}</td><td>${fmt(f.und_persona)}</td><td>${f.eficiencia!=null?`<span class="st ${cls(f.eficiencia)}">${pct(f.eficiencia)}</span>`:"—"}</td><td class="${f.brecha<0?"neg":"pos"}">${fmt(f.brecha)}</td></tr>`).join("");
+  return `<div class="card area ${c}"><div class="lbl">Líder de ${esc(a.nombre.toLowerCase())}</div>
+   <div class="debe">Hoy debes hacer<b>${fmt(a.hoy_debe)}</b></div>
+   <div class="kv"><div><span>Ayer hiciste</span><b>${u?fmt(u.hicimos):"—"}</b></div><div><span>Debías</span><b>${u?fmt(u.debimos):"—"}</b></div>
+   <div><span>Personas</span><b>${u?fmt(u.personas):"—"}</b>${a.personas_necesarias?`<small class="small"> / ${fmt(a.personas_necesarias)} nec.</small>`:""}</div><div><span>Efic. vs oct.</span><b>${u&&u.eficiencia!=null?pct(u.eficiencia):"—"}</b></div></div>
+   ${a.sin_datos?`<p class="small">Sin registro diario: el líder debe registrar en <a href="/pcp">Registro PCP</a>.</p>`:""}
+   <details><summary>Día por día</summary><div class="tw" style="margin-top:6px"><table><thead><tr><th>Día</th><th>Debimos</th><th>Hicimos</th><th>Personas</th><th>Und/pers.</th><th>Efic. vs oct.</th><th>Brecha</th></tr></thead><tbody>${fil||'<tr><td colspan="7">Sin datos</td></tr>'}</tbody></table></div></details></div>`}).join("")}
+
+/* ---------------- simulador (misma lógica que scm/simulacion.py) ---------------- */
+const S={};let SE=null;
+function simInit(){const P=D.simulacion;S.P=P;
+  $("#s-esc").innerHTML=Object.entries(P.escenarios).map(([k,e])=>`<option value="${k}">${esc(e.nombre)}</option>`).join("")+`<option value="custom">Personalizado (editar abajo)</option>`;
+  $("#s-ef").value=Math.round((P.eficiencia_real||1)*100);$("#s-up").value=P.und_probador;$("#s-desde").value=D.hoy;
+  $("#s-esc").onchange=()=>{SE=JSON.parse(JSON.stringify(P.escenarios[$("#s-esc").value]||SE));opsTabla();sim()};
+  ["#s-ef","#s-up","#s-fer","#s-desde"].forEach(s=>$(s).oninput=sim);
+  SE=JSON.parse(JSON.stringify(P.escenarios.actual));opsTabla();sim()}
+function tramo(e,d){let t=e.tramos[0];e.tramos.forEach(x=>{if(x.desde<=d)t=x});return t}
+function opsTabla(){const P=S.P,t=tramo(SE,$("#s-desde").value||D.hoy),G=Object.keys(P.grupos);
+  $("#s-ops").innerHTML=`<thead><tr><th>Operarios por turno</th>${G.map(g=>`<th>${esc(P.grupos[g].nombre)}<br><small>${fmt(P.grupos[g].estandar)} / 8 h</small></th>`).join("")}<th>Probadores</th></tr></thead><tbody>
+   ${["lv","sab","dom"].map(k=>`<tr><td>${{lv:"Lunes a viernes (8 h)",sab:"Sábado (6 h)",dom:"Domingo (5 h)"}[k]}</td>${G.map(g=>`<td><input type="number" min="0" data-k="${k}" data-g="${g}" value="${(t[k]||{})[g]||0}"></td>`).join("")}<td>${k==="lv"?G.map(g=>`<input type="number" min="0" title="${g}" data-p="${g}" value="${SE.probadores[g]||0}" style="width:48px">`).join(" "):""}</td></tr>`).join("")}</tbody>`;
+  $("#s-ops").querySelectorAll("input").forEach(i=>i.oninput=()=>{$("#s-esc").value="custom";const desde=$("#s-desde").value||D.hoy;
+    if(i.dataset.p){SE.probadores[i.dataset.p]=+i.value||0}else{let t=SE.tramos.find(x=>x.desde===desde);
+      if(!t){t=JSON.parse(JSON.stringify(tramo(SE,desde)));t.desde=desde;SE.tramos.push(t);SE.tramos.sort((a,b)=>a.desde<b.desde?-1:1)}
+      (t[i.dataset.k]=t[i.dataset.k]||{})[i.dataset.g]=+i.value||0}sim()})}
+function tipo(d,P){return P.feriados.includes(d)?"feriado":dow(d)===6?"sab":dow(d)===0?"dom":"lv"}
+function simular(){const P=S.P,ef=(+$("#s-ef").value||100)/100,up=+$("#s-up").value||P.und_probador,fer=$("#s-fer").value==="1",out=[];let acum=0;
+  const lv=[];for(let d=P.inicio;d<=P.fin;d=addD(d,1))if(tipo(d,P)==="lv")lv.push(d);
+  for(let d=P.inicio;d<=P.fin;d=addD(d,1)){const td=tipo(d,P),base=td==="feriado"&&fer?"lv":td,ops=td==="feriado"&&!fer?{}:(tramo(SE,d)[base]||{}),h=P.horas[base]||0;
+    let teo=0,nprob=0,op=0;for(const g in ops){const G=P.grupos[g];if(!G)continue;teo+=Math.min(ops[g],G.max)*G.estandar;op+=ops[g];if(ops[g])nprob+=SE.probadores[g]||0}
+    teo=teo*h/8;const simv=teo*ef,cap=nprob*up*h/8,lim=cap?Math.min(simv,cap):simv,r=d<D.hoy?P.real[d]:undefined,us=r!=null?r:(d>=D.hoy?lim:0);acum+=us||0;
+    const nec=P.necesario?P.necesario*lv.filter(x=>x<=d).length/lv.length:null;
+    out.push({d,td,h,ops,op,teo,simv,cap,lim:cap&&simv>cap,r,us,acum,nec})}return out}
+function sim(){const P=S.P,R=simular(),nec=P.necesario,fin=R[R.length-1],llega=nec?R.find(x=>x.acum>=nec):null,fut=R.filter(x=>x.d>=D.hoy&&x.td==="lv");
+  $("#s-efv").textContent=$("#s-ef").value+" %"+(P.eficiencia_real?` (real Satélite ${pct(P.eficiencia_real)})`:"");
+  const prom=fut.length?fut.reduce((a,x)=>a+(x.lim?x.cap:x.simv),0)/fut.length:0,req=nec&&fut.length?(nec-P.hecho)/R.filter(x=>x.d>=D.hoy&&x.td==="lv"&&x.d<=addD(P.fin,-9)).length:null;
+  const ok=nec&&fin.acum>=nec;
+  $("#s-ans").innerHTML=nec?`<div class="ans ${ok?"ok":"bad"}">${ok?`Con este escenario llegamos: el engaste necesario se completa el ${dm(llega.d)}.`:`Con este escenario NO llegamos: al 05/01 se engastan ${fmt(fin.acum)} de ${fmt(nec)} (faltan ${fmt(nec-fin.acum)}).`}</div>`:"";
+  $("#s-kpi").innerHTML=[["Necesario de engaste",fmt(nec)],["Engastado al cierre",fmt(fin.acum)],["Promedio L-V desde hoy",fmt(prom)],["Requerido por día L-V",fmt(req)],
+    ["Días que limita el probado",fut.filter(x=>x.lim).length],["Operarios L-V máx.",fmt(Math.max(0,...fut.map(x=>x.op)))]].map(([a,b])=>`<div class="kpi"><span>${a}</span><b>${b}</b></div>`).join("");
+  chart(R,nec);const G=Object.keys(P.grupos);
+  $("#s-tab").innerHTML=`<thead><tr><th>Día</th><th>Tipo</th><th>Horas</th>${G.map(g=>`<th>${esc(P.grupos[g].nombre.split(" (")[0].replace("Turno ",""))}</th>`).join("")}<th>Teórico</th><th>Simulado</th><th>Tope probado</th><th>Real Satélite</th><th>Acumulado</th><th>Necesario</th><th>Brecha</th></tr></thead><tbody>${R.map(x=>
+    `<tr class="${x.r!=null?"real":x.td==="feriado"?"fer":""}"><td>${DS[dow(x.d)]} ${dm(x.d)}</td><td>${{lv:"L-V",sab:"Sáb",dom:"Dom",feriado:"Feriado"}[x.td]}</td><td>${x.h}</td>${G.map(g=>`<td>${x.ops[g]||""}</td>`).join("")}
+    <td>${fmt(x.teo)}</td><td>${fmt(x.simv)}</td><td class="${x.lim?"neg":""}">${fmt(x.cap)}</td><td>${fmt(x.r)}</td><td><b>${fmt(x.acum)}</b></td><td>${fmt(x.nec)}</td><td class="${x.nec&&x.acum<x.nec?"neg":"pos"}">${x.nec?fmt(x.acum-x.nec):"—"}</td></tr>`).join("")}</tbody>`}
+function chart(R,nec){const W=1100,H=230,pl=60,pb=24,mx=Math.max(nec||0,R[R.length-1].acum)*1.05||1,x=i=>pl+i*(W-pl-10)/(R.length-1),y=v=>H-pb-(v/mx)*(H-pb-10);
+  const line=(f,c,dash)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" ${dash?'stroke-dasharray="6 5"':""} points="${R.map((r,i)=>f(r)!=null?`${x(i).toFixed(1)},${y(f(r)).toFixed(1)}`:"").join(" ")}"/>`;
+  const hoyI=R.findIndex(r=>r.d>=D.hoy),ticks=[0,.25,.5,.75,1].map(t=>`<line x1="${pl}" x2="${W-10}" y1="${y(mx*t)}" y2="${y(mx*t)}" stroke="var(--grid)"/><text x="${pl-6}" y="${y(mx*t)+4}" text-anchor="end">${(mx*t/1e6).toFixed(1)} M</text>`).join("");
+  const xl=R.map((r,i)=>r.d.slice(8)==="01"||i===0?`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${dm(r.d)}</text>`:"").join("");
+  $("#s-chart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Engaste acumulado frente a lo necesario">${ticks}${xl}
+   ${hoyI>0?`<line x1="${x(hoyI)}" x2="${x(hoyI)}" y1="10" y2="${H-pb}" stroke="var(--muted)" stroke-dasharray="3 3"/><text x="${x(hoyI)+4}" y="20">hoy</text>`:""}
+   ${nec?line(r=>r.nec,"var(--bad)",true):""}${line(r=>r.acum,"var(--s1)")}</svg>
+   <p class="small"><span style="color:var(--s1)">━</span> engaste acumulado (real hasta ayer, simulado desde hoy) · <span style="color:var(--bad)">╍</span> necesario para llegar</p>`}
+
+function cumplir(){$("#recs").innerHTML=(D.recomendaciones||[]).map(r=>`<li>${esc(r)}</li>`).join("")||"<li>Sin recomendaciones</li>";
+  const R=(D.simulacion.resumen||[]);$("#esc-tab").innerHTML=`<thead><tr><th>Escenario</th><th>Eficiencia</th><th>Al cierre</th><th>¿Llega?</th><th>Fecha</th><th>Prom. L-V</th><th>Operarios</th></tr></thead><tbody>${R.map(r=>
+   `<tr><td>${esc(r.nombre)}</td><td>${pct(r.eficiencia)}</td><td>${fmt(r.total_al_cierre)}</td><td><span class="st ${r.cumple?"ok":"bad"}">${r.cumple?"Sí":"No"}</span></td><td>${r.fecha_llega?dm(r.fecha_llega):"—"}</td><td>${fmt(r.promedio_lv_desde_hoy)}</td><td>${fmt(r.operarios_lv_max)}</td></tr>`).join("")}</tbody>`}
+
+function backlog(){const B=D.backlog,all=[...B.va.map(x=>({...x,ok:1})),...B.no_va],mx=Math.max(1,...all.map(x=>+x.cantidad||0));
+  $("#bk-va").innerHTML=all.map(x=>`<div class="hbar"><span>${x.ok?"✔ Va · ":"✖ No va · "}${esc(x.concepto)}</span><i style="width:${(100*(+x.cantidad||0)/mx).toFixed(1)}%;background:${x.ok?"var(--good)":"var(--bad)"}"></i><b class="num">${fmt(x.cantidad)}</b></div>`).join("");
+  $("#bk-f").textContent=`Foto del PCP al ${dm(B.fecha)} (UNIFICADO PCP · REPORTE DE BACKLOG). «No va» no puede producirse hoy: falta MP, está en control de calidad, por lotear o en stand by.`;
+  $("#bk-tab").innerHTML=`<thead><tr><th>Etapa</th><th>Stand by</th>${B.canales.map(c=>`<th>${esc(c)}</th>`).join("")}<th>Total</th></tr></thead><tbody>${B.etapas.map(e=>`<tr><td>${esc(e.etapa)}</td><td>${fmt(e.stand_by)}</td>${e.valores.map(v=>`<td>${fmt(v)}</td>`).join("")}<td><b>${fmt(e.total)}</b></td></tr>`).join("")}
+   ${B.pedidos.map(e=>`<tr class="fin"><td>${esc(e.concepto)}</td><td></td>${e.valores.map(v=>`<td>${fmt(v)}</td>`).join("")}<td><b>${fmt(e.total)}</b></td></tr>`).join("")}</tbody>`}
+
+function personas(){const H=D.asistencia.hub||[],F=D.asistencia.foto;
+  $("#ps-tab").innerHTML=`<thead><tr><th>Proceso</th><th>Asignados</th><th>Presentes</th><th>Asistencia</th><th>Necesarios</th><th>Faltan</th></tr></thead><tbody>${H.map(r=>`<tr><td>${esc(String(r.concepto||r.proceso_scm).replace("Personas en ",""))}</td><td>${fmt(r.asignados_hoy)}</td><td>${fmt(r.presentes_hoy)}</td><td><span class="st ${cls(r.pct_asistencia/0.9)}">${pct(r.pct_asistencia)}</span></td><td>${fmt(r.requeridos)}</td><td class="${r.faltan>0?"neg":""}">${fmt(r.faltan)}</td></tr>`).join("")}</tbody>`;
+  if(F){$("#ps-ft").textContent=`Asistencia del ${dm(F.fecha)} (${F.fuente})`;const mx=Math.max(1,...Object.values(F.areas));
+   $("#ps-foto").innerHTML=Object.entries(F.areas).map(([k,v])=>`<div class="hbar"><span>${esc(k)}</span><i style="width:${(100*v/mx).toFixed(1)}%;background:var(--s2)"></i><b class="num">${v}</b></div>`).join("")+`<p><b>Total ${F.total}</b></p>`}}
+
+const PREG=["¿Cómo vamos hoy y cuánto nos falta?","¿Cuánto engastamos ayer y qué hacemos?","El 8 y 9 de diciembre son feriados: ¿trabajan todos o algunos?","¿Cuál es el cuello de botella y tiene materia prima?","La próxima semana hará calor: ¿cómo cuido la eficiencia de las personas?","¿Conviene pasar a 3 turnos (07–15, 15–23, 23–07)?","¿Damos bono por productividad?"];
+function ia(){$("#ia-q").innerHTML=PREG.map(p=>`<button type="button">${esc(p)}</button>`).join("");$("#ia-q").querySelectorAll("button").forEach(b=>b.onclick=()=>preg(b.textContent));
+  pinta(`${D.parte?.mensaje||"Pregunte por la meta, la producción o qué hacer para cumplir."}`,"b");
+  $("#ia-f").onsubmit=e=>{e.preventDefault();const q=$("#ia-in").value.trim();if(q){preg(q);$("#ia-in").value=""}}}
+function pinta(t,c){const m=document.createElement("div");m.className="msg "+c;m.textContent=t;$("#ia-msgs").appendChild(m);$("#ia-msgs").scrollTop=1e9;return m}
+let HIST=[];async function preg(q){pinta(q,"u");const w=pinta("Pensando…","b");
+  try{const r=await fetch("/api/asistente",{method:"POST",headers:{"Content-Type":"application/json",...(KEY()?{"X-Api-Key":KEY()}:{})},body:JSON.stringify({pregunta:q,historial:HIST.slice(-6)})});
+    if(!r.ok)throw new Error(r.status);const j=await r.json();w.textContent=j.respuesta+(j.modo==="reglas"?"\n(respuesta sin IA: reglas del parte diario)":"");HIST.push({role:"user",content:q},{role:"assistant",content:j.respuesta})}
+  catch(e){w.textContent="El asistente necesita la app (http://…/tablero). Parte de hoy:\n"+(D.parte?.mensaje||"")+"\n"+(D.recomendaciones||[]).join("\n")}}
+const KEY=()=>{try{return sessionStorage.getItem("scm_key")||""}catch(e){return ""}};
+
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.id==="t-"+b.dataset.t))});
+
+$("#refrescar").onclick=async()=>{const b=$("#refrescar");if(location.protocol==="file:"){alert("Para actualizar abra la app (http://servidor:8080/tablero) o ejecute scripts\\actualizar_torre.ps1");return}
+  b.disabled=true;let r=await fetch("/api/actualizar",{method:"POST",headers:KEY()?{"X-Api-Key":KEY()}:{}});
+  if(r.status===401){const k=prompt("Clave de la API (SCM_API_KEY):");if(!k){b.disabled=false;return}try{sessionStorage.setItem("scm_key",k)}catch(e){}r=await fetch("/api/actualizar",{method:"POST",headers:{"X-Api-Key":k}})}
+  const t0=Date.now(),paso=async()=>{const e=await fetch("/api/actualizar").then(x=>x.json()).catch(()=>({corriendo:true}));
+    if(e.corriendo){b.textContent=`⟳ Actualizando… ${Math.round((Date.now()-t0)/1000)} s`;return setTimeout(paso,3000)}
+    b.disabled=false;b.textContent=e.ok?"⟳ Actualizar":"⟳ Error (ver /api/actualizar)";if(e.ok)await cargar()};setTimeout(paso,1500)};
+
+function pintar(){$("#sub").textContent=`Datos al ${dm(D.hoy)} · generado ${D.generado||"—"} · engaste de Satélite, PCP ${dm(D.backlog.fecha)}`;
+  hero();comp();flujo();areas();simInit();cumplir();backlog();personas();if(!$("#ia-msgs").children.length)ia();
+  $("#pie").textContent="Fuentes: Satélite (SP usp_Satelite_ReporteEngasteDigitador, día 07:00–06:59), UNIFICADO PCP (backlog, metas), Hub de Datos (asistencia, acondicionado, PT). Meta L-V sin feriados."}
+async function cargar(){if(location.protocol!=="file:"){try{const r=await fetch("/api/tablero");if(r.ok)D=await r.json()}catch(e){}}
+  if(D)pintar();else document.querySelector("main").insertAdjacentHTML("beforeend","<p>Sin datos: ejecute la actualización.</p>")}
+cargar();
+</script>
+</body>
+</html>

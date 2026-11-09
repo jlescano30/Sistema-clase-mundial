@@ -19,6 +19,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from scm import mapping
+from scm.api_pcp import router as router_pcp
+from scm.seguridad import usuario  # dependencia de usuario (compartida con los routers)
 from scm.store import CaptureStore, GoldStore, asistencia_ajuste, registro_turno, registros
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +29,7 @@ WEB = ROOT / "dashboard"
 app = FastAPI(title="Sistema de Producción Clase Mundial", version="0.2.0")
 gold = GoldStore()
 _captura: CaptureStore | None = None
+app.include_router(router_pcp)  # PCP en base de datos: /api/pcp/*
 
 
 def captura() -> CaptureStore:
@@ -34,15 +37,6 @@ def captura() -> CaptureStore:
     if _captura is None:
         _captura = CaptureStore()
     return _captura
-
-
-def usuario(x_ms_client_principal_name: str | None = Header(None), x_api_key: str | None = Header(None)) -> str:
-    if x_ms_client_principal_name:
-        return x_ms_client_principal_name
-    clave = os.environ.get("SCM_API_KEY")
-    if clave and x_api_key != clave:
-        raise HTTPException(401, "No autenticado")
-    return "desarrollo"
 
 
 CAUSAS_MERMA = ["Aguja defectuosa", "Hebra rota", "Engaste flojo", "Sellado defectuoso", "Etiqueta errada", "Contaminación", "Otro"]
@@ -198,6 +192,28 @@ def pagina_directorio():
     return FileResponse(f)
 
 
+@app.get("/api/ops/hoy")
+def ops_hoy(fecha: dt.date | None = None):
+    """Seguimiento operativo EN VIVO (consultas sql/ops directas a producción, solo lectura, caché 60 s)."""
+    from scm import ops
+    try:
+        return ops.resumen_hoy(fecha or dt.date.today())
+    except Exception as ex:  # BD no disponible: el tablero sigue con el Gold
+        raise HTTPException(503, f"Producción en vivo no disponible: {ex}")
+
+
+@app.get("/tablero")
+def pagina_tablero():
+    return FileResponse(WEB / "tablero.html")
+
+
+@app.get("/api/tablero")
+def api_tablero():
+    """Meta 05/01: vamos / falta, alerta, flujo, debimos vs hicimos por área, backlog, personas, parte y simulación."""
+    from scm import tablero
+    return tablero.datos(gold.tablas(), gold.generado())
+
+
 @app.get("/monitor")
 def pagina_monitor():
     return FileResponse(WEB / "monitor.html")
@@ -242,6 +258,11 @@ def inicio():
 @app.get("/captura")
 def pagina_captura():
     return FileResponse(WEB / "captura.html")
+
+
+@app.get("/pcp")
+def pagina_pcp():
+    return FileResponse(WEB / "pcp.html")
 
 
 app.mount("/static", StaticFiles(directory=WEB), name="static")

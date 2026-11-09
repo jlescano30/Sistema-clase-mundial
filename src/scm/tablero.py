@@ -1,0 +1,251 @@
+"""Tablero «Meta 05/01»: la pantalla principal para Gerencia y líderes de área (dashboard/tablero.html).
+
+Una sola respuesta JSON (GET /api/tablero) con:
+  meta        9,064,608 = México 5,764,608 + regulares nov 1,600,000 + dic 1,700,000: vamos (entregado PT) y falta
+  alerta      semáforo y frase corta (ayer vs meta, requerido por día)
+  flujo       por etapa (engaste → enrollado → acondicionado → esterilizado → PT): hecho desde el 02/11 y lo que falta
+  areas       por líder de área: día por día debimos / hicimos / personas / und por persona / eficiencia / brecha,
+              y cuánto debe hacer HOY para llegar
+  backlog     foto del PCP: qué va (en fabricación) y qué no va (sin MP, control de calidad, por lotear, stand by)
+  asistencia  personas por área (Hub / captura / foto de Producción)
+  parte       parte diario del asistente (scm.parte)
+  simulacion  parámetros, real de Satélite y lo necesario para la simulación diaria 02/11–05/01 (scm.simulacion)
+Todo determinista: sale del Gold y de la foto del PCP. Si existe la BD del PCP (scm.pcp_db), su registro por área
+completa los días y áreas que el Gold no trae (etiquetado, troquelado...).
+
+Uso: python -m scm.tablero --salida data/gold/tablero.html     (HTML autocontenido con los datos)
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import math
+from pathlib import Path
+
+import pandas as pd
+
+from scm import monitor, parte, simulacion
+from scm.store import GoldStore, registros
+
+ROOT = Path(__file__).resolve().parents[2]
+WEB = ROOT / "dashboard"
+META = {"total": monitor.META_TOTAL, "mexico": 5_764_608, "reg_nov": 1_600_000, "reg_dic": 1_700_000}
+# Áreas con dueño. etapa_gold: de dónde sale el real; lead: días calendario que el área debe terminar antes del PT (04/01)
+AREAS = [
+    {"id": "engaste", "nombre": "Engaste", "etapa": "ENGASTE", "proceso": "ENGASTE", "lead": 8, "falta": "falta_engastar"},
+    {"id": "enrollado", "nombre": "Enrollado y ensobrado", "etapa": "ENROLLADO", "proceso": "ENROLLADO_ENSOBRADO", "lead": 6, "falta": "falta_enrollar"},
+    {"id": "acondicionado", "nombre": "Acondicionado", "etapa": "ACONDICIONADO", "proceso": "ENROLLADO_ENSOBRADO", "lead": 5, "falta": "falta_enrollar"},
+    {"id": "esterilizado", "nombre": "Esterilizado", "etapa": "ESTERILIZADO", "proceso": "ESTERILIZADO", "lead": 3, "falta": "falta_encajar"},
+    {"id": "etiquetado", "nombre": "Etiquetado y troquelado", "etapa": "ETIQUETADO", "proceso": "ETIQUETADO", "lead": 1, "falta": "falta_encajar"},
+    {"id": "pt", "nombre": "Producto terminado (encajado)", "etapa": "ENCAJADO", "proceso": "ENCAJADO", "lead": 0, "falta": "falta_encajar"},
+]
+
+
+def _num(v) -> float | None:
+    try:
+        f = float(v)
+        return None if math.isnan(f) else f
+    except (TypeError, ValueError):
+        return None
+
+
+def _foto_pcp() -> dict:
+    try:
+        return json.loads(parte.FOTO_PCP.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _real_etapa(g: dict, foto: dict) -> dict[str, dict]:
+    """etapa -> {fecha: cantidad}. Gold (Satélite / Hub) y, donde falta, el real diario del PCP."""
+    out: dict[str, dict] = {}
+    cd = g.get("fact_ciclo_dia", pd.DataFrame())
+    if len(cd):
+        for r in cd.itertuples():
+            v = _num(r.real)
+            if v:
+                out.setdefault(r.etapa, {})[pd.to_datetime(r.fecha).date()] = v
+    sd = g.get("fact_semana_dia", pd.DataFrame())
+    if len(sd):
+        e = sd[sd.etapa == "ENROLLADO"].assign(f=pd.to_datetime(sd.fecha).dt.date).groupby("f").real.sum()
+        for f, v in e.items():
+            if v:
+                out.setdefault("ENROLLADO", {})[f] = float(v)
+    rp = foto.get("real_pcp") or {}
+    for etapa, k in (("ACONDICIONADO", "acondicionado"), ("ENCAJADO", "encajado")):
+        for f, v in zip(rp.get("fechas", []), rp.get(k, [])):
+            d = dt.date.fromisoformat(f)
+            if v and not out.get(etapa, {}).get(d):
+                out.setdefault(etapa, {})[d] = float(v)
+    return out
+
+
+def _registro_pcp(desde: dt.date, hasta: dt.date) -> pd.DataFrame:
+    """Registro por área de la BD del PCP (si ya existe); vacío si no."""
+    try:
+        from scm import pcp_db
+        return pd.DataFrame(pcp_db.debimos_hicimos(None, desde, hasta))
+    except Exception:
+        return pd.DataFrame()
+
+
+def _presentes(g: dict) -> dict:
+    """(etapa, fecha) -> presentes, y proceso -> und por persona por día (estándar real de octubre)."""
+    cd = g.get("fact_ciclo_dia", pd.DataFrame())
+    pres = {}
+    if len(cd):
+        for r in cd.itertuples():
+            v = _num(r.presentes)
+            if v:
+                pres[(r.etapa, pd.to_datetime(r.fecha).date())] = v
+    return pres
+
+
+def datos(g: dict, generado: str = "") -> dict:
+    est = g.get("dim_estado_general", pd.DataFrame())
+    hoy = pd.to_datetime(est.fecha.iloc[0]).date() if len(est) else dt.date.today()
+    ph = g.get("dim_parte_hoy", pd.DataFrame())
+    ph = registros(ph)[0] if len(ph) else {}
+    foto = _foto_pcp()
+    mp = foto.get("meta_pcp_nov") or {}
+    real = _real_etapa(g, foto)
+    pres = _presentes(g)
+    prod = g.get("dim_productividad_proceso", pd.DataFrame())
+    upd = {r.proceso_scm: _num(r.und_persona_dia) for r in prod.itertuples()} if len(prod) else {}
+    md = g.get("fact_monitor_dia", pd.DataFrame())
+    meta_dia = {pd.to_datetime(r.fecha).date(): float(r.meta_dia) for r in md.itertuples()} if len(md) else {}
+    lab = {pd.to_datetime(r.fecha).date() for r in md.itertuples() if bool(r.laborable)} if len(md) else set()
+
+    # --- meta: vamos / falta por componente (vamos = producto terminado entregado) --------------------------
+    sd = g.get("fact_semana_dia", pd.DataFrame())
+    pt_mx = 0.0
+    if len(sd):
+        x = sd[(sd.etapa == "ENCAJADO") & (sd.segmento == "LICITACION_MX")]
+        pt_mx = float(x[pd.to_datetime(x.fecha).dt.date < hoy].real.fillna(0).sum())
+    pt_reg_nov = float(next((b["total"] for b in foto.get("backlog", []) if b["etapa"].startswith("PT")), 0) or 0)
+    pt_dic = 0.0
+    if hoy >= dt.date(2026, 12, 1) and len(sd):
+        x = sd[(sd.etapa == "ENCAJADO") & (sd.segmento != "LICITACION_MX")]
+        pt_dic = float(x[pd.to_datetime(x.fecha).dt.date >= dt.date(2026, 12, 1)].real.fillna(0).sum())
+    comp = [
+        {"id": "mexico", "nombre": "Proyecto México · 1.ª entrega", "meta": META["mexico"], "vamos": pt_mx,
+         "en_proceso": _num(ph.get("mexico_acumulado")), "nota": "PT de OF México desde el 02/11; en proceso = engastado de México"},
+        {"id": "reg_nov", "nombre": "Regulares noviembre", "meta": META["reg_nov"], "vamos": pt_reg_nov,
+         "nota": f"PT ingresado a almacén en noviembre (PCP {foto.get('fecha', '')})"},
+        {"id": "reg_dic", "nombre": "Regulares diciembre", "meta": META["reg_dic"], "vamos": pt_dic, "nota": "Empieza el 01/12"},
+    ]
+    for c in comp:
+        c["falta"] = max(0.0, c["meta"] - c["vamos"])
+        c["pct"] = c["vamos"] / c["meta"] if c["meta"] else 0
+    entregado = sum(c["vamos"] for c in comp)
+
+    # --- áreas: debimos / hicimos por día ---------------------------------------------------------------
+    reg = _registro_pcp(parte.INICIO, hoy)
+    dias = [d.date() for d in pd.date_range(parte.INICIO, hoy)]
+    areas = []
+    mx_hecho = _num(ph.get("mexico_acumulado")) or 0.0
+    for a in AREAS:
+        r = dict(real.get(a["etapa"], {}))
+        if len(reg) and {"area_codigo", "fecha", "hicimos"} <= set(reg.columns):
+            cod = {a["etapa"], a["id"].upper()} | ({"TROQUELADO"} if a["id"] == "etiquetado" else set())
+            for x in reg[reg.area_codigo.astype(str).str.upper().isin(cod)].itertuples():
+                d = pd.to_datetime(x.fecha).date()
+                if _num(x.hicimos) and not r.get(d):
+                    r[d] = float(x.hicimos)
+        std = upd.get(a["proceso"])
+        filas = []
+        for d in dias:
+            if d not in lab and not r.get(d):
+                continue
+            h = r.get(d)
+            p = pres.get((a["etapa"], d))
+            deb = meta_dia.get(d, 0.0) if d in lab else 0.0
+            filas.append({"fecha": str(d), "debimos": round(deb), "hicimos": h and round(h), "personas": p and int(p),
+                          "und_persona": round(h / p) if h and p else None,
+                          "eficiencia": (h / (p * std)) if h and p and std else None,
+                          "brecha": round(h - deb) if h is not None else (round(-deb) if d < hoy else None),
+                          "en_curso": d >= hoy})
+        hecho = sum(v for d, v in r.items() if parte.INICIO <= d < hoy)
+        # lo que falta: México pendiente + regulares nov pendientes (PCP) + diciembre
+        f_reg = _num(mp.get(a["falta"]))
+        if f_reg is not None:
+            f_reg = max(0.0, f_reg - ((mp.get("meta") or META["reg_nov"]) - META["reg_nov"]))
+        falta = max(0.0, META["mexico"] - mx_hecho) + (f_reg if f_reg is not None else META["reg_nov"]) + META["reg_dic"]
+        if a["id"] == "engaste" and _num(ph.get("falta_engastar")):
+            falta = float(ph["falta_engastar"])
+        fin = parte.FIN_PT - dt.timedelta(days=a["lead"])
+        dlv = [d for d in lab if hoy <= d <= fin]
+        cerr = [f for f in filas if not f["en_curso"] and f["hicimos"] and f["debimos"]]  # solo días hábiles cerrados
+        ritmo = sum(f["hicimos"] for f in cerr[-5:]) / len(cerr[-5:]) if cerr else None
+        hoy_debe = falta / len(dlv) if dlv else None
+        ult = cerr[-1] if cerr else None
+        areas.append({**a, "dias": filas, "hecho": hecho, "falta": falta, "fin": str(fin), "dias_restantes": len(dlv),
+                      "hoy_debe": hoy_debe and round(hoy_debe), "ritmo": ritmo and round(ritmo), "und_persona_std": std,
+                      "personas_necesarias": math.ceil(hoy_debe / std) if hoy_debe and std else None,
+                      "ultimo": ult, "sin_datos": not cerr})
+
+    # --- semáforo -------------------------------------------------------------------------------------
+    eng = next(a for a in areas if a["id"] == "engaste")
+    ratio = (eng["ritmo"] / eng["hoy_debe"]) if eng["ritmo"] and eng["hoy_debe"] else None
+    sem = "SIN_DATO" if ratio is None else "VERDE" if ratio >= 1 else "AMARILLO" if ratio >= .85 else "ROJO"
+    alerta = {"semaforo": sem, "ratio": ratio, "titulo": ph.get("titulo"),
+              "frase": (f"Engaste: hoy hay que hacer {eng['hoy_debe']:,.0f} y el ritmo es {eng['ritmo']:,.0f}"
+                        if eng["hoy_debe"] and eng["ritmo"] else "Sin datos de engaste")}
+
+    # --- backlog: qué va / qué no va ---------------------------------------------------------------------
+    ped = {p["concepto"]: p["total"] for p in foto.get("pedidos", [])}
+    stand = sum(b.get("stand_by", 0) or 0 for b in foto.get("backlog", [])[:3])
+    backlog = {"fecha": foto.get("fecha"), "canales": foto.get("canales", []), "etapas": foto.get("backlog", []),
+               "pedidos": foto.get("pedidos", []),
+               "va": [{"concepto": "En proceso de fabricación", "cantidad": ped.get("En proceso de fabricación")}],
+               "no_va": [{"concepto": "Sin materia prima", "cantidad": ped.get("Sin MP")},
+                         {"concepto": "MP en control de calidad", "cantidad": ped.get("Control de calidad")},
+                         {"concepto": "Por lotear", "cantidad": ped.get("Por lotear")},
+                         {"concepto": "Stand by (engaste + acond. + encajado)", "cantidad": stand}]}
+
+    # --- asistencia por área ---------------------------------------------------------------------------
+    pers = g.get("agg_personal_proceso", pd.DataFrame())
+    asist = {"hub": registros(pers[["proceso_scm", "concepto", "asignados_hoy", "presentes_hoy", "pct_asistencia", "requeridos", "faltan"]])
+             if len(pers) else [], "foto": foto.get("asistencia_area")}
+
+    # --- simulación ------------------------------------------------------------------------------------
+    p = g.get("fact_parte_diario", pd.DataFrame())
+    real_eng = {str(pd.to_datetime(x.fecha).date()): float(x.engaste) for x in p.itertuples()
+                if pd.notna(x.engaste) and x.estado == "CERRADO"} if len(p) else {}
+    hecho_eng = sum(real_eng.values())
+    sres = g.get("dim_simulacion_resumen", pd.DataFrame())
+    ef = simulacion.eficiencia_real({dt.date.fromisoformat(k): v for k, v in real_eng.items()}, simulacion.INICIO, hoy)
+    sim = {**simulacion.parametros_json(), "real": real_eng, "hecho": hecho_eng,
+           "necesario": hecho_eng + float(ph["falta_engastar"]) if _num(ph.get("falta_engastar")) else None,
+           "eficiencia_real": ef, "resumen": registros(sres) if len(sres) else []}
+
+    recs = [x for x in str(ph.get("recomendaciones") or "").split("\n") if x]
+    if ef:
+        recs.insert(0, f"El cuadro de Producción supone 100 % de eficiencia; Satélite muestra {ef:.0%} en los días L-V cerrados. "
+                       f"Planificar con la eficiencia real o subirla (bono por productividad, pausas, abastecimiento de agujas).")
+    recs.insert(1, f"El probado limita: {sum(simulacion.PROBADORES.values())} probadores × ~{simulacion.UND_PROBADOR:,} = "
+                   f"{sum(simulacion.PROBADORES.values()) * simulacion.UND_PROBADOR:,} por día. Más máquinas sin más probadores y "
+                   f"biotensiles no suben el engaste registrado.")
+    return {"generado": generado, "hoy": str(hoy), "meta": {**META, "entregado": entregado, "falta": META["total"] - entregado,
+            "componentes": comp}, "alerta": alerta, "areas": areas, "backlog": backlog, "asistencia": asist, "parte": ph,
+            "simulacion": sim, "recomendaciones": recs}
+
+
+def html(datos_: dict) -> str:
+    plantilla = (WEB / "tablero.html").read_text(encoding="utf-8")
+    return plantilla.replace("/*__DATA__*/null", json.dumps(datos_, ensure_ascii=False, default=str, allow_nan=False))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--salida", default=str(ROOT / "data" / "gold" / "tablero.html"))
+    a = ap.parse_args()
+    s = GoldStore()
+    out = Path(a.salida)
+    out.write_text(html(datos(s.tablas(), s.generado())), encoding="utf-8")
+    print(f"OK {out}")
+
+
+if __name__ == "__main__":
+    main()
