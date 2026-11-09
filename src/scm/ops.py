@@ -250,7 +250,9 @@ def engaste_dia_turno(desde, hasta=None, con=None) -> pd.DataFrame:
     if len(df):
         df["fecha"] = pd.to_datetime(df.fecha).dt.date
         df["eficiencia"] = [_ef(a, b) for a, b in zip(df.cantidad_con_estandar, df.cantidad_esperada)]
-        df["eficiencia_pbi"] = [_ef(a, b) for a, b in zip(df.cantidad, df.cantidad_esperada)]  # Σcant/Σesperada (Power BI)
+        # LC_Engaste[Eficiencia] = [Engastes] (ítems PS% con ISTAG) / Σ cantidad esperada
+        num = df.cantidad_pbi if "cantidad_pbi" in df.columns else df.cantidad
+        df["eficiencia_pbi"] = [_ef(a, b) for a, b in zip(num, df.cantidad_esperada)]
     return df
 
 

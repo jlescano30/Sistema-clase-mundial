@@ -206,3 +206,25 @@ El Hub llega con unas 2 horas de atraso, y algunos archivos, como el PT por OF, 
 - El tablero completo se arma en unos 4 s; con la caché, en menos de 1 s.
 
 Si no hay VPN, el tablero vuelve solo al Gold.
+
+---
+
+## 7. Eficiencia del tablero = medida de Power BI con datos de producción (09/11/2026)
+
+Antes el tablero mostraba «Efic. vs oct.» = hicimos ÷ (personas × und/persona promedio de octubre del Gold). No era la
+medida de Power BI y dependía de cuántas personas se contaban (acondicionado salía 778 % con 15 selladores). Se reemplazó por:
+
+| Área | Medida Power BI | Cálculo en vivo (scm.ops) |
+|---|---|---|
+| Engaste | LC_Engaste `Eficiencia = DIVIDE([Engastes], SUM(Engaste[TiempoMin]))` | Σ `cantidad_pbi` (ítems PS% con ISTAG) ÷ Σ `cantidad_esperada` (minutos × und/h teórica AlambresBonoCP ÷ 60) · `01_engaste_dia_turno.sql`, día Satélite |
+| Enrollado y ensobrado | LC_Acondicionado `Eficiencia = DIVIDE([Acondicionado], SUM(CantidadEsperada))` | Σ cantidad ÷ Σ esperada (segundos netos ÷ segundos estándar tiemposAcond_Det), todas las actividades del record · `07_acondicionado_dia.sql` |
+| Acondicionado (sellado), esterilizado, etiquetado, encajado | — (Power BI no tiene estándar de tiempo) | «—»: no se inventa |
+
+Meta 65 % (Reporte de Producción.xlsx, hoja «Producción- Eficiencia»). Semáforo: ≥ 65 % verde · 55–65 % ámbar · < 55 % rojo.
+«acum.» = Σ/Σ desde el 02/11 (nunca promedio de porcentajes). Personas necesarias = hoy debe ÷ und/persona real de los
+últimos 5 días hábiles cerrados (producción), ya no el estándar de octubre.
+
+Validado en vivo 09/11: Engaste 02/11 85,0 % · 03/11 84,6 % · 04/11 77,7 % · 05/11 77,5 % · 06/11 69,0 %;
+Enrollado 54,9 % · 56,4 % · 64,1 % · 66,0 % · 53,7 %.
+Ojo: ~25 % de las unidades de engaste no encuentran su alambre en AlambresBonoCP; Power BI las cuenta arriba pero no abajo,
+lo que infla la eficiencia (con solo unidades con estándar daría ~59 %). Se replica a Power BI; corregir AlambresBonoCP es tarea de Producción/TI.

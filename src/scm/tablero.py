@@ -92,6 +92,13 @@ FUENTES = {
     "ENCAJADO": "Kardex · NI/CCI entregado a almacén (Capacidad PCP «Cantidad Entregada Almacén»)",
 }
 ASISTENCIA_ETAPA = {"ENGASTE": "ENGASTE", "ENCAJADO": "ENCAJADO"}  # etapa -> proceso_scm de la asistencia en vivo
+# Eficiencia = la misma medida DAX de Power BI, calculada con los datos de producción (Σ/Σ, nunca promedio de %).
+META_EFICIENCIA = 0.65  # meta por área del «Reporte de Producción.xlsx» (columna Metas, hoja Producción- Eficiencia)
+EFICIENCIA_PBI = {
+    "ENGASTE": "LC_Engaste · Eficiencia = [Engastes] ÷ Σ cantidad esperada (minutos × und/h teórica de AlambresBonoCP ÷ 60)",
+    "ENROLLADO": "LC_Acondicionado · Eficiencia = Σ cantidad ÷ Σ cantidad esperada (segundos netos ÷ segundos estándar de tiemposAcond_Det)",
+}
+SIN_EFICIENCIA = "Power BI no tiene medida de eficiencia para esta área (no hay estándar de tiempo en producción)"
 
 
 _SIN_RED = {"hasta": 0.0, "error": None}
@@ -102,7 +109,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
 
     real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · ester {fecha: {ciclos, contenedores, ...}}
     pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
-    out = {"real": {}, "pres": {}, "ester": {}, "pt_seg": {}, "asistencia": pd.DataFrame(), "ok": False, "error": None,
+    out = {"real": {}, "pres": {}, "ester": {}, "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(), "ok": False, "error": None,
            "hora": dt.datetime.now().strftime("%d/%m %H:%M")}
     if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
         out["error"] = _SIN_RED["error"]
@@ -127,11 +134,21 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             es = ops.consultar("esterilizacion_dia", desde, hasta, cn)
         finally:
             cn.close()
-        real, pres = out["real"], out["pres"]
+        real, pres, efic = out["real"], out["pres"], out["efic"]
         if len(eg):
-            for f, v in eg.assign(f=pd.to_datetime(eg.fecha).dt.date).groupby("f").cantidad.sum().items():
+            eg = eg.assign(f=pd.to_datetime(eg.fecha).dt.date)
+            for f, v in eg.groupby("f").cantidad.sum().items():
                 if v:
                     real.setdefault("ENGASTE", {})[f] = float(v)
+            # LC_Engaste: numerador = unidades de ítems PS% con ISTAG (cantidad_pbi), denominador = cantidad esperada
+            num = "cantidad_pbi" if "cantidad_pbi" in eg.columns else "cantidad"
+            for f, r in eg.groupby("f")[[num, "cantidad_esperada"]].sum().iterrows():
+                efic[("ENGASTE", f)] = (_num(r[num]) or 0.0, _num(r.cantidad_esperada) or 0.0)
+        rp = ac[ac.fuente == "RECORD_PRODUCCION"] if len(ac) else ac
+        if len(rp):  # LC_Acondicionado[Eficiencia]: todas las actividades del record (ENR, ENS, ALU, ETI)
+            rp = rp.assign(f=pd.to_datetime(rp.fecha).dt.date)
+            for f, r in rp.groupby("f")[["cantidad", "cantidad_esperada"]].sum().iterrows():
+                efic[("ENROLLADO", f)] = (_num(r.cantidad) or 0.0, _num(r.cantidad_esperada) or 0.0)
         for etapa, filtro in (("ENROLLADO", ac.actividad == "Enrollado"), ("ACONDICIONADO", ac.fuente == "DIGITADOR_ACONDICIONADO")):
             x = ac[filtro].assign(f=pd.to_datetime(ac.fecha).dt.date).groupby("f").agg(c=("cantidad_neta", "sum"), p=("personas", "sum"))
             for f, r in x.iterrows():
@@ -271,12 +288,13 @@ def datos(g: dict, generado: str = "") -> dict:
                 continue
             h = r.get(d)
             p = pres.get((a["etapa"], d))
+            e = viv["efic"].get((a["etapa"], d))
             deb = meta_dia.get(d, 0.0) if d in lab else 0.0
             av = viv["ester"].get(d) if a["etapa"] == "ESTERILIZADO" else None
             filas.append({"fecha": str(d), "debimos": round(deb), "hicimos": h and round(h), "personas": p and int(p),
                           "avance": f"{av['ciclos']} ciclos · {av['contenedores']} cont." if av else None,
                           "und_persona": round(h / p) if h and p else None,
-                          "eficiencia": (h / (p * std)) if h and p and std else None,
+                          "eficiencia": (e[0] / e[1]) if e and e[1] else None,  # medida DAX de Power BI
                           "brecha": round(h - deb) if h is not None else (round(-deb) if d < hoy else None),
                           "en_curso": d >= hoy})
         sin_fuente = FUENTES.get(a["etapa"], "") is None and not r
@@ -305,11 +323,20 @@ def datos(g: dict, generado: str = "") -> dict:
         ritmo = sum(f["hicimos"] for f in cerr[-5:]) / len(cerr[-5:]) if cerr else None
         hoy_debe = falta / len(dlv) if dlv else None
         ult = cerr[-1] if cerr else None
+        # und por persona real de producción (últimos 5 días hábiles cerrados); si no hay, el estándar de octubre del Gold
+        u5 = [f for f in cerr if f["personas"]][-5:]
+        if u5:
+            std = sum(f["hicimos"] for f in u5) / sum(f["personas"] for f in u5)
+        ef_d = [viv["efic"][(a["etapa"], d)] for d in dias if d < hoy and (a["etapa"], d) in viv["efic"]]
+        ef_den = sum(x[1] for x in ef_d)
         areas.append({**a, "dias": filas, "hecho": hecho, "falta": falta, "fin": str(fin), "dias_restantes": len(dlv),
-                      "hoy_debe": hoy_debe and round(hoy_debe), "ritmo": ritmo and round(ritmo), "und_persona_std": std,
+                      "hoy_debe": hoy_debe and round(hoy_debe), "ritmo": ritmo and round(ritmo), "und_persona_std": std and round(std),
                       "personas_necesarias": math.ceil(hoy_debe / std) if hoy_debe and std else None,
                       "ultimo": ult, "sin_datos": not cerr and not avs, "sin_fuente": sin_fuente,
                       "avance_total": avance_total, "ultimo_avance": avs[-1] if avs else None,
+                      "eficiencia_acum": (sum(x[0] for x in ef_d) / ef_den) if ef_den else None,
+                      "eficiencia_meta": META_EFICIENCIA,
+                      "eficiencia_fuente": EFICIENCIA_PBI.get(a["etapa"], SIN_EFICIENCIA),
                       "fuente": FUENTES.get(a["etapa"]) or "Sin sistema: el líder registra en /pcp"})
 
     # --- semáforo -------------------------------------------------------------------------------------
