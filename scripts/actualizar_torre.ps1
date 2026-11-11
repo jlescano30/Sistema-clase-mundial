@@ -1,9 +1,12 @@
 ﻿# Actualiza la Torre y el Directorio (y opcionalmente levanta la app).
-#   .\scripts\actualizar_torre.ps1             -> Satélite (SP oficial) + SharePoint + Hub + PCP -> Gold -> HTML y los abre
-#   .\scripts\actualizar_torre.ps1 -Servidor   -> además levanta http://localhost:8080/torre (botón «Actualizar» en vivo)
+#   .\scripts\actualizar_torre.ps1 -Servidor        -> Satélite + Hub + PCP -> Gold y levanta http://localhost:8080/tablero
+#   .\scripts\actualizar_torre.ps1 -SoloServidor    -> solo levanta la app (el tablero lee producción en vivo; no espera la ingesta)
+#   .\scripts\actualizar_torre.ps1 -ConSharePoint   -> además descarga de SharePoint (requiere que TI habilite la app o
+#                                                     SCM_CLIENT_SECRET; si no, el inicio de sesión queda esperando)
 # Toda la lógica está en python -m scm.actualizar (la misma que usa el botón de la app y el job del servidor).
 # Requisitos: Python con las dependencias del repo (pip install -e ".[api,lakehouse]") y .env con SCM_SATELITE_* (o SCM_VIVO_*).
-param([switch]$Servidor, [switch]$SinSharePoint, [string]$Python = $env:SCM_PYTHON)
+param([switch]$Servidor, [switch]$SoloServidor, [switch]$ConSharePoint, [switch]$SinSharePoint, [string]$Python = $env:SCM_PYTHON)
+if ($SoloServidor) { $Servidor = [switch]$true }
 
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
@@ -21,8 +24,8 @@ $env:PYTHONIOENCODING = "utf-8"
 Push-Location (Join-Path $repo "src")
 try {
     $a = @("-m", "scm.actualizar")
-    if ($SinSharePoint) { $a += "--sin-sharepoint" }
-    & $Python @a
+    if (-not $ConSharePoint) { $a += "--sin-sharepoint" }  # por defecto sin SharePoint (ver encabezado)
+    if ($SoloServidor) { $global:LASTEXITCODE = 0 } else { & $Python @a }
     if ($LASTEXITCODE) {
         $goldPrevio = Join-Path $repo "data\gold\gold_scm.xlsx"
         if ($Servidor -and (Test-Path $goldPrevio)) {
