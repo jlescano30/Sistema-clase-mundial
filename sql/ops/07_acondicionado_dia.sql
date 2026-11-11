@@ -10,7 +10,7 @@
    2) DIGITADOR DE ACONDICIONADO (TBMAcondicionadoDigitador) = Capacidad PCP[Enrollado (2)] (lo rotula «Enrollado»
       desde el 18/05/2026): cantidad_neta = Cantidad − MermaSobre (igual que Power BI), por CodigoSellador.
       cantidad = Cantidad producción + reproceso (Power BI); cantidad_produccion = solo TipoProceso P (pantalla Satélite con
-      filtro Producción); cantidad_neta_corregida = neto de producción con la merma de cada registro topada en su cantidad
+      filtro Producción); cantidad_neta_corregida = neto con la merma de cada registro topada en su cantidad
       (registros_merma_anomala = cuántos registros tenían merma > cantidad).
    Estados = los de Satélite: record cabecera y detalle 'R' (usp_Satelite_ReporteRecordProductividad), digitador 'R'
    (usp_Satelite_ListaAcondicionadoDigitador; la tabla solo tiene R y E, así que coincide con el «<> E» de Power BI).
@@ -83,9 +83,8 @@ SELECT CAST(a.FechaProduccion AS date), 'DIGITADOR_ACONDICIONADO', 'Acondicionad
        CAST(NULL AS int), CAST(NULL AS decimal(18,2)), CAST(NULL AS decimal(18,0)),
        COUNT(DISTINCT a.CodigoSellador), COUNT(*),
        -- merma de sobre mayor que la cantidad del registro = error de digitación (p. ej. 23 927 en 02/11 y 07/11): se topa
-       -- neto corregido solo de Producción (TipoProceso P): el reproceso (R) son unidades que ya se contaron
-       SUM(CASE WHEN a.TipoProceso = 'P'
-                THEN a.Cantidad - CASE WHEN ISNULL(a.MermaSobre, 0) > a.Cantidad THEN a.Cantidad ELSE ISNULL(a.MermaSobre, 0) END END),
+       -- neto con la merma de cada registro topada en su cantidad: solo para medir cuánto resta de más un error de digitación
+       SUM(a.Cantidad - CASE WHEN ISNULL(a.MermaSobre, 0) > a.Cantidad THEN a.Cantidad ELSE ISNULL(a.MermaSobre, 0) END),
        SUM(CASE WHEN ISNULL(a.MermaSobre, 0) > a.Cantidad THEN 1 ELSE 0 END),
        -- = pantalla Satélite con filtro «Producción» = Excel 07.Enrollado (verificado 07/11 61 219, 08/11 23 763, 09/11 89 555)
        SUM(CASE WHEN a.TipoProceso = 'P' THEN a.Cantidad END)
