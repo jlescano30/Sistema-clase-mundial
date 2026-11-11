@@ -91,7 +91,7 @@ svg text{fill:var(--muted);font-size:11px}
   <div><h1>Torre de Control · Meta 05/01/2027</h1><p id="sub">Suturas · Proyecto México + regulares</p></div>
   <div class="sp"></div>
   <nav>
-    <button id="refrescar" class="pri" type="button" title="Trae Satélite, SharePoint y PCP al momento y recalcula (1–2 min)">⟳ Actualizar</button>
+    <button id="refrescar" class="pri" type="button" title="Recalcula el Gold (Satélite, Hub y PCP); las cifras del tablero ya son en vivo de producción">⟳ Actualizar</button>
     <a class="btn" href="/torre">Torre detalle</a><a class="btn" href="/directorio">Directorio</a><a class="btn" href="/pcp">Registro PCP</a>
     <button id="theme" type="button" aria-label="Cambiar tema">◐</button>
   </nav>
@@ -188,7 +188,8 @@ function hero(){const M=D.meta,p=M.entregado/M.total,dias=Math.max(0,Math.round(
    <div class="pair"><div class="tile ok"><span>Entregado (PT)</span><b>${fmt(M.entregado)}</b></div><div class="tile bad"><span>Nos falta</span><b>${fmt(M.falta)}</b></div></div>
    <p class="small" style="margin:8px 0 0">${pct(p)} entregado · quedan ${dias} días calendario · datos al ${dm(D.hoy)}</p>`;
   const A=D.alerta,lab={VERDE:["✔","Vamos bien"],AMARILLO:["▲","Atención"],ROJO:["✖","No llegamos"],SIN_DATO:["?","Sin datos"]}[A.semaforo];
-  $("#alerta").innerHTML=`<div class="lbl">Alerta</div><div class="alerta" style="margin-top:8px"><div class="sema ${A.semaforo}"><b>${lab[0]}</b>${lab[1]}</div>
+  const AN=(D.anomalias||[]);
+  $("#alerta").innerHTML=(AN.length?`<div class="small" style="margin-bottom:8px;color:var(--bad,#b42318)">▲ Datos a corregir en Satélite: ${AN.map(esc).join(" · ")}</div>`:"")+`<div class="lbl">Alerta</div><div class="alerta" style="margin-top:8px"><div class="sema ${A.semaforo}"><b>${lab[0]}</b>${lab[1]}</div>
    <div><h3 style="font-size:15px">${esc(A.titulo||"")}</h3><p style="margin:4px 0">${esc(A.frase)}</p><p class="small">${nz(A.ratio)?`El ritmo cubre ${pct(A.ratio)} de lo necesario.`:""}</p></div></div>`}
 
 function comp(){$("#comp").innerHTML=D.meta.componentes.map(c=>`<div class="card"><div class="lbl">${esc(c.nombre)}</div><div class="mid">${fmt(c.meta)}</div>
@@ -197,20 +198,24 @@ function comp(){$("#comp").innerHTML=D.meta.componentes.map(c=>`<div class="card
   <p class="small" style="margin:8px 0 0">${pct(c.pct)}${nz(c.en_proceso)?` · en proceso (engastado) ${fmt(c.en_proceso)}`:""} · ${esc(c.nota)}</p></div>`).join("")}
 
 function flujo(){$("#flujo").innerHTML=D.areas.map(a=>`<div class="etapa"><h3>${esc(a.nombre)}</h3>
-  <div class="k"><span>Hecho</span><b>${a.sin_fuente?"sin fuente":a.avance_total&&a.hecho==null?esc(a.avance_total):fmt(a.hecho)}</b></div><div class="k"><span>Falta</span><b class="neg">${fmt(a.falta)}</b></div>
+  <div class="k"><span>Hecho</span><b>${a.sin_fuente?"sin fuente":fmt(a.hecho)}</b></div><div class="k"><span>Falta</span><b class="neg">${fmt(a.falta)}</b></div>
+  ${a.cola?`<div class="k" title="Foto actual de la pantalla de Satélite"><span>En cola</span><b>${fmt(a.cola.cantidad)}</b></div>`:""}
   <div class="k"><span>Hoy debe</span><b>${fmt(a.hoy_debe)}</b></div><div class="k"><span>Ritmo</span><b>${fmt(a.ritmo)}</b></div>
   <div class="small">hasta el ${dm(a.fin)} · ${a.dias_restantes} días</div><div class="small" title="${esc(a.fuente)}">Fuente: ${esc(a.fuente)}</div></div>`).join("")}
 
 function areas(){$("#areas").innerHTML=D.areas.map(a=>{const u=a.ultimo,c=a.sin_datos?"na":cls(a.ritmo&&a.hoy_debe?a.ritmo/a.hoy_debe:null);
-  const fil=a.dias.map(f=>`<tr><td>${DS[dow(f.fecha)]} ${dm(f.fecha)}${f.en_curso?" <small>(en curso)</small>":""}</td><td>${fmt(f.debimos)}</td><td><b>${f.hicimos==null&&f.avance?`<small>${esc(f.avance)}</small>`:fmt(f.hicimos)}</b></td><td>${fmt(f.personas)}</td><td>${fmt(f.und_persona)}</td><td>${f.eficiencia!=null?`<span class="st ${clsEf(f.eficiencia,a.eficiencia_meta)}">${pct(f.eficiencia)}</span>`:"—"}</td><td class="${f.brecha<0?"neg":"pos"}">${fmt(f.brecha)}</td></tr>`).join("");
+  const SB=(a.subs||[]).filter(n=>a.dias.some(f=>f.sub&&f.sub[n]!=null));
+  const fil=a.dias.map(f=>`<tr><td>${DS[dow(f.fecha)]} ${dm(f.fecha)}${f.en_curso?" <small>(en curso)</small>":""}</td><td>${fmt(f.debimos)}</td><td><b>${fmt(f.hicimos)}</b></td>${SB.map(n=>`<td class="small">${fmt((f.sub||{})[n])}</td>`).join("")}<td>${fmt(f.personas)}</td><td>${fmt(f.und_persona)}</td><td>${f.eficiencia!=null?`<span class="st ${clsEf(f.eficiencia,a.eficiencia_meta)}">${pct(f.eficiencia)}</span>`:"—"}</td><td class="${f.brecha<0?"neg":"pos"}">${fmt(f.brecha)}</td></tr>`).join("");
   return `<div class="card area ${c}"><div class="lbl">Líder de ${esc(a.nombre.toLowerCase())}</div>
    <div class="debe">Hoy debes hacer<b>${fmt(a.hoy_debe)}</b></div>
-   <div class="kv"><div><span>Ayer hiciste</span><b>${u?fmt(u.hicimos):a.ultimo_avance?`<small>${esc(a.ultimo_avance.avance)}</small>`:"—"}</b></div><div><span>Debías</span><b>${u?fmt(u.debimos):"—"}</b></div>
+   <div class="kv"><div><span>Ayer hiciste</span><b>${u?fmt(u.hicimos):"—"}</b></div><div><span>Debías</span><b>${u?fmt(u.debimos):"—"}</b></div>
    <div><span>Personas</span><b>${u?fmt(u.personas):"—"}</b>${a.personas_necesarias?`<small class="small"> / ${fmt(a.personas_necesarias)} nec.</small>`:""}</div><div title="${esc(a.eficiencia_fuente)}"><span>Eficiencia ayer</span><b>${u&&u.eficiencia!=null?pct(u.eficiencia):"—"}</b>${a.eficiencia_acum!=null?`<small class="small"> · acum. ${pct(a.eficiencia_acum)}</small>`:""}</div></div>
    ${a.sin_datos?`<p class="small">Sin registro diario: el líder debe registrar en <a href="/pcp">Registro PCP</a>.</p>`:""}
+   ${SB.length?`<p class="small">Desde el 02/11: ${SB.map(n=>`${esc(n)} <b>${fmt((a.sub_total||{})[n])}</b>`).join(" · ")}</p>`:""}
+   ${a.cola?`<p class="small" title="Misma pantalla de Satélite">En cola para ${esc(a.nombre.toLowerCase())} ahora: <b>${fmt(a.cola.cantidad)}</b> und en ${fmt(a.cola.contenedores)} ${a.etapa==="SECADO"?"bolsas (Satélite · Secado · Pendientes)":"contenedores (Satélite · Esterilizado · Recoger)"}</p>`:""}
    <p class="small">Fuente: ${esc(a.fuente)}</p>
    <p class="small">Eficiencia (meta ${pct(a.eficiencia_meta)}): ${esc(a.eficiencia_fuente)}</p>
-   <details><summary>Día por día</summary><div class="tw" style="margin-top:6px"><table><thead><tr><th>Día</th><th>Debimos</th><th>Hicimos</th><th>Personas</th><th>Und/pers.</th><th title="${esc(a.eficiencia_fuente)}">Eficiencia (Power BI)</th><th>Brecha</th></tr></thead><tbody>${fil||'<tr><td colspan="7">Sin datos</td></tr>'}</tbody></table></div></details></div>`}).join("")}
+   <details><summary>Día por día</summary><div class="tw" style="margin-top:6px"><table><thead><tr><th>Día</th><th>Debimos</th><th>Hicimos</th>${SB.map(n=>`<th class="small">${esc(n)}</th>`).join("")}<th>Personas</th><th>Und/pers.</th><th title="${esc(a.eficiencia_fuente)}">Eficiencia (Power BI)</th><th>Brecha</th></tr></thead><tbody>${fil||`<tr><td colspan="${7+SB.length}">Sin datos</td></tr>`}</tbody></table></div></details></div>`}).join("")}
 
 /* ---------------- simulador (misma lógica que scm/simulacion.py) ---------------- */
 const S={};let SE=null;
@@ -298,7 +303,7 @@ function pintar(){const V=D.vivo||{};$("#sub").innerHTML=`Datos al ${dm(D.hoy)} 
     :`Gold del ${esc(D.generado||"—")}<span class="fuente gold" title="${esc(V.error||"")}">▲ Sin conexión a producción (VPN): datos del último Gold</span>`)
     +` · PCP ${dm(D.backlog.fecha)}`;
   hero();comp();flujo();areas();simInit();cumplir();backlog();personas();if(!$("#ia-msgs").children.length)ia();
-  $("#pie").textContent="Fuentes (producción, solo lectura): Satélite (engaste = SP usp_Satelite_ReporteEngasteDigitador día 07:00–06:59; enrollado, acondicionado y esterilización), ERP PROD_UNILENE2 (Kardex de PT por lote, asistencia), UNIFICADO PCP (backlog, metas, OF de México). Sin conexión se usa el último Gold. Meta L-V sin feriados."}
+  $("#pie").textContent="Fuentes (producción, solo lectura): las mismas reglas de las pantallas de Satélite (engaste digitador, engastes probados, record productividad, acondicionado digitador, esterilización, secado) y de Power BI (Capacidad PCP, LC_Engaste, LC_Acondicionado), leídas en vivo y solo lectura de SatelliteCore y PROD_UNILENE2; PT = Kardex entregado a almacén por lote; caja final = UNIFICADO PCP, UNIFICADO PCP (backlog, metas, OF de México). Sin conexión se usa el último Gold. Meta L-V sin feriados."}
 async function cargar(){if(location.protocol!=="file:"){try{const r=await fetch("/api/tablero");if(r.ok)D=await r.json()}catch(e){}}
   if(D)pintar();else document.querySelector("main").insertAdjacentHTML("beforeend","<p>Sin datos: ejecute la actualización.</p>")}
 cargar();

@@ -33,13 +33,19 @@ ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "dashboard"
 META = {"total": monitor.META_TOTAL, "mexico": 5_764_608, "reg_nov": 1_600_000, "reg_dic": 1_700_000}
 # Áreas con dueño. etapa_gold: de dónde sale el real; lead: días calendario que el área debe terminar antes del PT (04/01)
+# Flujo de fabricación (FlujoFabricacionSutura.png): engastar -> acondicionar (enrollado, ensobrado, etiquetado, sellado)
+# -> esterilizar -> secado -> encajado -> control de calidad. Una tarjeta por líder; «subs» = columnas extra del día a día.
 AREAS = [
-    {"id": "engaste", "nombre": "Engaste", "etapa": "ENGASTE", "proceso": "ENGASTE", "lead": 8, "falta": "falta_engastar"},
-    {"id": "enrollado", "nombre": "Enrollado y ensobrado", "etapa": "ENROLLADO", "proceso": "ENROLLADO_ENSOBRADO", "lead": 6, "falta": "falta_enrollar"},
-    {"id": "acondicionado", "nombre": "Acondicionado", "etapa": "ACONDICIONADO", "proceso": "ENROLLADO_ENSOBRADO", "lead": 5, "falta": "falta_enrollar"},
-    {"id": "esterilizado", "nombre": "Esterilizado", "etapa": "ESTERILIZADO", "proceso": "ESTERILIZADO", "lead": 3, "falta": "falta_encajar"},
-    {"id": "etiquetado", "nombre": "Etiquetado y troquelado", "etapa": "ETIQUETADO", "proceso": "ETIQUETADO", "lead": 1, "falta": "falta_encajar"},
-    {"id": "pt", "nombre": "Producto terminado (encajado)", "etapa": "ENCAJADO", "proceso": "ENCAJADO", "lead": 0, "falta": "falta_encajar"},
+    {"id": "engaste", "nombre": "Engaste", "etapa": "ENGASTE", "proceso": "ENGASTE", "lead": 8, "falta": "falta_engastar",
+     "subs": ["Probado"]},
+    {"id": "acondicionado", "nombre": "Acondicionado", "etapa": "ACONDICIONADO", "proceso": "ENROLLADO_ENSOBRADO", "lead": 5,
+     "falta": "falta_enrollar", "subs": ["Enrollado", "Ensobrado", "Etiquetado", "Sellado (Satélite)", "Merma sobre", "Power BI"]},
+    {"id": "esterilizado", "nombre": "Esterilizado", "etapa": "ESTERILIZADO", "proceso": "ESTERILIZADO", "lead": 3,
+     "falta": "falta_encajar", "subs": ["Ciclos", "Contenedores"]},
+    {"id": "secado", "nombre": "Secado", "etapa": "SECADO", "proceso": "SECADO", "lead": 2, "falta": "falta_encajar",
+     "subs": ["Ciclos", "Bandejas"]},
+    {"id": "pt", "nombre": "Producto terminado (encajado)", "etapa": "ENCAJADO", "proceso": "ENCAJADO", "lead": 0,
+     "falta": "falta_encajar", "subs": ["Caja final (PCP)", "Producido a CC"]},
 ]
 
 
@@ -84,19 +90,28 @@ def _real_etapa(g: dict, foto: dict) -> dict[str, dict]:
 
 # Fuente oficial por etapa (las mismas tablas que Capacidad PCP / LC_Acondicionado). Sin fuente = no hay sistema.
 FUENTES = {
-    "ENGASTE": "Satélite · SP usp_Satelite_ReporteEngasteDigitador (día 07:00–06:59)",
-    "ENROLLADO": "Satélite · Record de producción, actividad Enrollado (LC_Acondicionado)",
-    "ACONDICIONADO": "Satélite · TBMAcondicionadoDigitador (Power BI Capacidad PCP lo rotula «Enrollado»)",
-    "ESTERILIZADO": "Satélite · TBMEsterilizacionProgramacion (ciclos y contenedores; no registra unidades)",
-    "ETIQUETADO": None,  # no existe tabla en Satélite ni en el ERP (el record ETI dejó de usarse el 20/08/2026)
-    "ENCAJADO": "Kardex · NI/CCI entregado a almacén (Capacidad PCP «Cantidad Entregada Almacén»)",
+    "ENGASTE": "Satélite «Listado de engaste digitador» = Power BI Capacidad PCP «Engaste» (FechaEngaste, Estado R) · "
+               "Probado = Satélite «Engastes probados» · personas = asistencia centro 4",
+    "ACONDICIONADO": "Hicimos = sellado bueno de Producción (Satélite TBMAcondicionadoDigitador, TipoProceso P, Cantidad − "
+                     "MermaSobre, merma topada a la cantidad del registro) · Sellado (Satélite) = pantalla con filtro Producción "
+                     "= Excel 07.Enrollado · Power BI incluye reproceso · Enrollado / Ensobrado / Etiquetado = Satélite «Record productividad» · "
+                     "Power BI Capacidad PCP lo rotula «Enrollado» · personas = asistencia centro 21",
+    "ESTERILIZADO": "Satélite «Módulo de Esterilización» (usp_Esterilizacion_Esterilizacion_Listar): unidades de las bolsas "
+                    "y bandejas de los ciclos iniciados ese día",
+    "SECADO": "Satélite «Módulo de Secado» (usp_Secado_Reporte): unidades de las bandejas de los ciclos iniciados ese día · "
+              "personas = asistencia centro 6",
+    "ENCAJADO": "Power BI Capacidad PCP «Cantidad Entregada Almacén» · Kardex NI/CCI · Caja final = encajado del UNIFICADO PCP · "
+                "personas = asistencia centro 7",
 }
-ASISTENCIA_ETAPA = {"ENGASTE": "ENGASTE", "ENCAJADO": "ENCAJADO"}  # etapa -> proceso_scm de la asistencia en vivo
+# etapa -> centro de proceso cuya asistencia son sus «Operarios» (Capacidad PCP: Operarios en Engaste = centro 4 completo,
+# Operarios en Enrollado = centro 21; encajado = centro 7)
+ASISTENCIA_ETAPA = {"ENGASTE": 4, "ACONDICIONADO": 21, "SECADO": 6, "ENCAJADO": 7}
 # Eficiencia = la misma medida DAX de Power BI, calculada con los datos de producción (Σ/Σ, nunca promedio de %).
 META_EFICIENCIA = 0.65  # meta por área del «Reporte de Producción.xlsx» (columna Metas, hoja Producción- Eficiencia)
 EFICIENCIA_PBI = {
     "ENGASTE": "LC_Engaste · Eficiencia = [Engastes] ÷ Σ cantidad esperada (minutos × und/h teórica de AlambresBonoCP ÷ 60)",
-    "ENROLLADO": "LC_Acondicionado · Eficiencia = Σ cantidad ÷ Σ cantidad esperada (segundos netos ÷ segundos estándar de tiemposAcond_Det)",
+    "ACONDICIONADO": "LC_Acondicionado · Eficiencia = Σ cantidad ÷ Σ cantidad esperada del record de producción "
+                     "(segundos netos ÷ segundos estándar de tiemposAcond_Det)",
 }
 SIN_EFICIENCIA = "Power BI no tiene medida de eficiencia para esta área (no hay estándar de tiempo en producción)"
 
@@ -107,9 +122,9 @@ _SIN_RED = {"hasta": 0.0, "error": None}
 def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
     """Todo directo de producción (scm.ops, solo lectura, una sola conexión). Vacío si no hay VPN / credenciales.
 
-    real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · ester {fecha: {ciclos, contenedores, ...}}
+    real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · sub {etapa: {columna: {fecha: valor}}} · colas {etapa: foto}
     pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
-    out = {"real": {}, "pres": {}, "ester": {}, "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(), "ok": False, "error": None,
+    out = {"real": {}, "pres": {}, "sub": {}, "colas": {}, "anomalias": [], "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(), "ok": False, "error": None,
            "hora": dt.datetime.now().strftime("%d/%m %H:%M")}
     if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
         out["error"] = _SIN_RED["error"]
@@ -127,14 +142,25 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             raise ops.OpsError(f"No se pudo conectar a {srv}:1433 (¿VPN / red de planta?)")
         cn = ops.conexion()
         try:
-            eg = ops.consultar("engaste_dia_turno", desde, hasta, cn)  # = SP de Satélite (día 07:00–06:59)
+            eg = ops.consultar("engaste_corte_powerbi", desde, hasta, cn)  # = Capacidad PCP[Engaste] (día calendario)
             ac = ops.consultar("acondicionado_dia", desde, hasta, cn)
             en = ops.consultar("entregado_almacen_lote", desde, hasta, cn)
             asi = ops.consultar("asistencia_area", desde, hasta, cn)
             es = ops.consultar("esterilizacion_dia", desde, hasta, cn)
+            se = ops.consultar("secado_dia", desde, hasta, cn)
+            pr = ops.consultar("probado_dia", desde, hasta, cn)
+            kx = ops.consultar("entregado_almacen", desde, hasta, cn)
+            ce = ops.consultar("cola_esterilizacion", hasta, hasta, cn, usar_cache=False)
+            cs = ops.consultar("cola_secado", hasta, hasta, cn, usar_cache=False)
         finally:
             cn.close()
-        real, pres, efic = out["real"], out["pres"], out["efic"]
+        real, pres, efic, sub = out["real"], out["pres"], out["efic"], out["sub"]
+
+        def _sub(etapa, nombre, df, col, fecha="fecha"):
+            if len(df):
+                for f, v in df.assign(_f=pd.to_datetime(df[fecha]).dt.date).groupby("_f")[col].sum().items():
+                    if _num(v):
+                        sub.setdefault(etapa, {}).setdefault(nombre, {})[f] = float(v)
         if len(eg):
             eg = eg.assign(f=pd.to_datetime(eg.fecha).dt.date)
             for f, v in eg.groupby("f").cantidad.sum().items():
@@ -144,17 +170,44 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             num = "cantidad_pbi" if "cantidad_pbi" in eg.columns else "cantidad"
             for f, r in eg.groupby("f")[[num, "cantidad_esperada"]].sum().iterrows():
                 efic[("ENGASTE", f)] = (_num(r[num]) or 0.0, _num(r.cantidad_esperada) or 0.0)
+        _sub("ENGASTE", "Probado", pr, "cantidad_probada")
         rp = ac[ac.fuente == "RECORD_PRODUCCION"] if len(ac) else ac
         if len(rp):  # LC_Acondicionado[Eficiencia]: todas las actividades del record (ENR, ENS, ALU, ETI)
             rp = rp.assign(f=pd.to_datetime(rp.fecha).dt.date)
             for f, r in rp.groupby("f")[["cantidad", "cantidad_esperada"]].sum().iterrows():
-                efic[("ENROLLADO", f)] = (_num(r.cantidad) or 0.0, _num(r.cantidad_esperada) or 0.0)
-        for etapa, filtro in (("ENROLLADO", ac.actividad == "Enrollado"), ("ACONDICIONADO", ac.fuente == "DIGITADOR_ACONDICIONADO")):
-            x = ac[filtro].assign(f=pd.to_datetime(ac.fecha).dt.date).groupby("f").agg(c=("cantidad_neta", "sum"), p=("personas", "sum"))
-            for f, r in x.iterrows():
-                if r.c:
-                    real.setdefault(etapa, {})[f] = float(r.c)
-                    pres[(etapa, f)] = float(r.p)
+                efic[("ACONDICIONADO", f)] = (_num(r.cantidad) or 0.0, _num(r.cantidad_esperada) or 0.0)
+            _sub("ACONDICIONADO", "Enrollado", rp[rp.actividad == "Enrollado"], "cantidad")
+            _sub("ACONDICIONADO", "Ensobrado", rp[rp.actividad.isin(["Ensobrado", "Ensobrado AluPol"])], "cantidad")
+            _sub("ACONDICIONADO", "Etiquetado", rp[rp.actividad == "Etiquetado AluPol"], "cantidad")
+        dg = ac[ac.fuente == "DIGITADOR_ACONDICIONADO"] if len(ac) else ac
+        if len(dg):
+            col = "cantidad_neta_corregida" if "cantidad_neta_corregida" in dg.columns else "cantidad_neta"
+            _sub("ACONDICIONADO", "Sellado (Satélite)", dg,
+                 "cantidad_produccion" if "cantidad_produccion" in dg.columns else "cantidad")  # filtro «Producción»
+            _sub("ACONDICIONADO", "Merma sobre", dg, "merma")
+            _sub("ACONDICIONADO", "Power BI", dg, "cantidad_neta")
+            for r in dg.assign(f=pd.to_datetime(dg.fecha).dt.date).itertuples():
+                if _num(getattr(r, col)):
+                    real.setdefault("ACONDICIONADO", {})[r.f] = real.get("ACONDICIONADO", {}).get(r.f, 0.0) + float(getattr(r, col))
+                if _num(getattr(r, "registros_merma_anomala", 0)):
+                    de_mas = float(r.merma) - (float(getattr(r, "cantidad_produccion", r.cantidad)) - float(r.cantidad_neta_corregida))
+                    out["anomalias"].append(
+                        f"Sellado {r.f:%d/%m}: {int(r.registros_merma_anomala)} registro(s) con merma de sobre mayor que su "
+                        f"cantidad; Power BI resta {de_mas:,.0f} und de más. Corregir en Satélite > Acondicionado digitador.")
+        # Esterilizado y secado: unidades de Satélite (antes solo ciclos)
+        for etapa, df, extra in (("ESTERILIZADO", es, (("Ciclos", "ciclos"), ("Contenedores", "contenedores"))),
+                                 ("SECADO", se, (("Ciclos", "ciclos"), ("Bandejas", "bandejas")))):
+            _sub(etapa, "_", df, "cantidad")
+            real[etapa] = sub.get(etapa, {}).pop("_", {})
+            for nombre, c in extra:
+                _sub(etapa, nombre, df, c)
+        if len(kx):
+            _sub("ENCAJADO", "Producido a CC", kx[kx.movimiento == "PRODUCIDA_CC"], "cantidad")
+        for etapa, df, n in (("ESTERILIZADO", ce, "contenedores"), ("SECADO", cs, "bolsas")):
+            if len(df):  # foto actual de lo que espera entrar a la etapa (mismas pantallas «Recoger» / «Pendientes»)
+                out["colas"][etapa] = {"cantidad": float(pd.to_numeric(df.cantidad).sum()),
+                                       "contenedores": int(pd.to_numeric(df[n]).sum()),
+                                       "detalle": registros(df)}
         if len(en):
             en["f"] = pd.to_datetime(en.fecha).dt.date
             for f, v in en.groupby("f").cantidad.sum().items():
@@ -167,13 +220,10 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
         if len(asi):
             asi["f"] = pd.to_datetime(asi.fecha).dt.date
             out["asistencia"] = asi
-            for (f, p), v in asi.groupby(["f", "proceso_scm"]).asistio.sum().items():
-                for etapa, proc in ASISTENCIA_ETAPA.items():
-                    if p == proc and v:
+            for (f, c), v in asi.groupby(["f", "id_centro_proceso"]).asistio.sum().items():
+                for etapa, centro in ASISTENCIA_ETAPA.items():
+                    if int(c) == centro and v:
                         pres[(etapa, f)] = float(v)
-        for r in es.itertuples():
-            out["ester"][pd.to_datetime(r.fecha).date()] = {"ciclos": int(r.ciclos), "contenedores": int(r.contenedores or 0),
-                                                            "esterilizadores": int(r.esterilizadores), "horas": float(r.horas_ciclo or 0)}
         out["ok"] = True
     except Exception as ex:  # sin VPN / BD caída: se queda con el Gold
         out["error"] = str(ex)[:300]
@@ -213,7 +263,7 @@ def datos(g: dict, generado: str = "") -> dict:
     mp = foto.get("meta_pcp_nov") or {}
     real = _real_etapa(g, foto)
     pres = _presentes(g)
-    hoy_sat = (dt.datetime.now() - dt.timedelta(hours=7)).date()  # día de Satélite en curso (07:00–06:59)
+    hoy_sat = dt.date.today()  # corte de Power BI: día calendario (00:00–23:59)
     viv = _vivo(dt.date(2026, 11, 1), max(hoy, hoy_sat), g)
     if viv["ok"]:
         # Producción manda: reemplaza cada etapa completa y las personas (el Hub / Gold llegan con atraso)
@@ -221,8 +271,11 @@ def datos(g: dict, generado: str = "") -> dict:
         for etapa in FUENTES:  # ninguna etapa conserva datos del Hub cuando hay conexión
             real[etapa] = viv["real"].get(etapa, {})
         pres = dict(viv["pres"])
-    if viv["ester"]:
-        real.pop("ESTERILIZADO", None)  # el esterilizado no tiene unidades: se muestra el avance en ciclos
+    sub = {e: {n: dict(v) for n, v in d.items()} for e, d in viv["sub"].items()}
+    rp = foto.get("real_pcp") or {}
+    for f, v in zip(rp.get("fechas", []), rp.get("encajado", [])):  # encajado «caja final» que anota el PCP
+        if _num(v):
+            sub.setdefault("ENCAJADO", {}).setdefault("Caja final (PCP)", {})[dt.date.fromisoformat(f)] = float(v)
     prod = g.get("dim_productividad_proceso", pd.DataFrame())
     upd = {r.proceso_scm: _num(r.und_persona_dia) for r in prod.itertuples()} if len(prod) else {}
     md = g.get("fact_monitor_dia", pd.DataFrame())
@@ -276,7 +329,7 @@ def datos(g: dict, generado: str = "") -> dict:
     for a in AREAS:
         r = dict(real.get(a["etapa"], {}))
         if len(reg) and {"area_codigo", "fecha", "hicimos"} <= set(reg.columns):
-            cod = {a["etapa"], a["id"].upper()} | ({"TROQUELADO"} if a["id"] == "etiquetado" else set())
+            cod = {a["etapa"], a["id"].upper()}
             for x in reg[reg.area_codigo.astype(str).str.upper().isin(cod)].itertuples():
                 d = pd.to_datetime(x.fecha).date()
                 if _num(x.hicimos) and not r.get(d):
@@ -290,20 +343,17 @@ def datos(g: dict, generado: str = "") -> dict:
             p = pres.get((a["etapa"], d))
             e = viv["efic"].get((a["etapa"], d))
             deb = meta_dia.get(d, 0.0) if d in lab else 0.0
-            av = viv["ester"].get(d) if a["etapa"] == "ESTERILIZADO" else None
+            sd_ = {n: round(v[d]) for n, v in sub.get(a["etapa"], {}).items() if v.get(d) is not None}
             filas.append({"fecha": str(d), "debimos": round(deb), "hicimos": h and round(h), "personas": p and int(p),
-                          "avance": f"{av['ciclos']} ciclos · {av['contenedores']} cont." if av else None,
+                          "sub": sd_,
                           "und_persona": round(h / p) if h and p else None,
                           "eficiencia": (e[0] / e[1]) if e and e[1] else None,  # medida DAX de Power BI
                           "brecha": round(h - deb) if h is not None else (round(-deb) if d < hoy else None),
                           "en_curso": d >= hoy})
         sin_fuente = FUENTES.get(a["etapa"], "") is None and not r
-        sin_unidades = a["etapa"] == "ESTERILIZADO" and not r  # hay ciclos, no unidades
-        hecho = None if sin_fuente or sin_unidades else sum(v for d, v in r.items() if parte.INICIO <= d < hoy)
-        avs = [f for f in filas if f.get("avance") and not f["en_curso"]]
-        ester = [v for d, v in viv["ester"].items() if parte.INICIO <= d < hoy] if a["etapa"] == "ESTERILIZADO" else []
-        avance_total = (f"{sum(v['ciclos'] for v in ester)} ciclos · {sum(v['contenedores'] for v in ester)} cont."
-                        if ester else None)
+        hecho = None if sin_fuente else sum(v for d, v in r.items() if parte.INICIO <= d < hoy)
+        sub_tot = {n: round(sum(v for d, v in vals.items() if parte.INICIO <= d < hoy))
+                   for n, vals in sub.get(a["etapa"], {}).items()}
         # lo que falta: México pendiente + regulares nov pendientes (PCP) + diciembre
         f_reg = _num(mp.get(a["falta"]))
         if f_reg is not None:
@@ -332,8 +382,8 @@ def datos(g: dict, generado: str = "") -> dict:
         areas.append({**a, "dias": filas, "hecho": hecho, "falta": falta, "fin": str(fin), "dias_restantes": len(dlv),
                       "hoy_debe": hoy_debe and round(hoy_debe), "ritmo": ritmo and round(ritmo), "und_persona_std": std and round(std),
                       "personas_necesarias": math.ceil(hoy_debe / std) if hoy_debe and std else None,
-                      "ultimo": ult, "sin_datos": not cerr and not avs, "sin_fuente": sin_fuente,
-                      "avance_total": avance_total, "ultimo_avance": avs[-1] if avs else None,
+                      "ultimo": ult, "sin_datos": not cerr, "sin_fuente": sin_fuente,
+                      "sub_total": sub_tot, "cola": viv["colas"].get(a["etapa"]),
                       "eficiencia_acum": (sum(x[0] for x in ef_d) / ef_den) if ef_den else None,
                       "eficiencia_meta": META_EFICIENCIA,
                       "eficiencia_fuente": EFICIENCIA_PBI.get(a["etapa"], SIN_EFICIENCIA),
@@ -399,7 +449,7 @@ def datos(g: dict, generado: str = "") -> dict:
     return {"generado": generado, "hoy": str(hoy), "meta": {**META, "entregado": entregado, "falta": META["total"] - entregado,
             "componentes": comp}, "alerta": alerta, "areas": areas, "backlog": backlog, "asistencia": asist, "parte": ph,
             "simulacion": sim, "recomendaciones": recs,
-            "vivo": {"ok": viv["ok"], "hora": viv["hora"], "error": viv["error"]}}
+            "vivo": {"ok": viv["ok"], "hora": viv["hora"], "error": viv["error"]}, "anomalias": viv["anomalias"]}
 
 
 def html(datos_: dict) -> str:

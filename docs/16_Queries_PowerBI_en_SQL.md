@@ -228,3 +228,68 @@ Validado en vivo 09/11: Engaste 02/11 85,0 % · 03/11 84,6 % · 04/11 77,7 % · 
 Enrollado 54,9 % · 56,4 % · 64,1 % · 66,0 % · 53,7 %.
 Ojo: ~25 % de las unidades de engaste no encuentran su alambre en AlambresBonoCP; Power BI las cuenta arriba pero no abajo,
 lo que infla la eficiencia (con solo unidades con estándar daría ~59 %). Se replica a Power BI; corregir AlambresBonoCP es tarea de Producción/TI.
+
+### 7.1 Todo el tablero con el corte de Power BI (09/11/2026, 12:32)
+
+El tablero ahora usa las consultas de Capacidad PCP tal cual (en vivo, solo lectura):
+
+| Área | Hicimos | Personas |
+|---|---|---|
+| Engaste | `06_engaste_corte_powerbi.sql` = Capacidad PCP[Engaste] (FechaEngaste, día calendario, Estado ≠ E) | Asistió centro 4 completo = «Operarios en Engaste» |
+| Acondicionado | TBMAcondicionadoDigitador Cantidad − MermaSobre = Capacidad PCP[Enrollado] | Asistió centro 21 = «Operarios en Enrollado» |
+| PT (encajado) | Kardex NI/CCI = «Cantidad Entregada Almacén» | Asistió centro 7 |
+
+Und/pers. = «Engaste Real Operario Dia» / «Enrollado Real Operario Dia». Eficiencia de engaste = LC_Engaste sobre el mismo día calendario.
+Comparado con la captura de Capacidad PCP (actualizada 09/11 12:14): 02–08/11 idéntico en engaste, operarios, und/operario,
+enrollado y entregado a almacén; el 09/11 sigue entrando (día en curso). El día de Satélite (07:00–06:59, `01_engaste_dia_turno.sql`)
+queda para el parte diario y la simulación del Gold.
+
+---
+
+## 8. Tablero según el flujo de fabricación y las pantallas de Satélite (11/11/2026)
+
+Orden de áreas = `FlujoFabricacionSutura.png`: Engaste → Acondicionado (enrollado, ensobrado, etiquetado, sellado) →
+Esterilizado → Secado → Producto terminado. Cada número replica la pantalla de Satélite indicada, con SELECT + NOLOCK.
+**El tablero no ejecuta ningún SP de Satélite**: varios escriben en la base (p. ej. `usp_Secado_Programacion_Listar` hace
+UPDATE de INI a SEC cada vez que se abre la pantalla; los «Registrar/Eliminar/Finalizar» modifican datos).
+
+| Área / columna | Pantalla Satélite (SP) | Consulta ops | Regla |
+|---|---|---|---|
+| Engaste · Hicimos | Listado de engaste digitador (`usp_Satelite_ListaEngasteDigitador`) = Power BI Capacidad PCP «Engaste» | `06_engaste_corte_powerbi.sql` | FechaEngaste, Estado R |
+| Engaste · Probado | Engastes probados (`usp_ReporteEngastesProbados`) | `18_probado_dia.sql` | TBDEngasteAvances Estado I, por fecha de registro, mismos INNER JOIN |
+| Acondicionado · Hicimos | Acondicionado digitador (`usp_Satelite_ListaAcondicionadoDigitador`) | `07_acondicionado_dia.sql` | Cantidad − MermaSobre con la merma topada a la cantidad del registro |
+| Acondicionado · Sellado (Satélite) / Merma sobre / Power BI | mismo | `07` | bruto de la pantalla / merma / neto como Capacidad PCP «Enrollado» |
+| Acondicionado · Enrollado, Ensobrado, Etiquetado | Record productividad (`usp_listado_TBMRecordProd`, `usp_Satelite_ReporteRecordProductividad`) | `07` | cabecera y detalle Estado R, por Fecha; ENR / ENS+ALU / ETI |
+| Esterilizado · Hicimos, Ciclos, Contenedores | Módulo de Esterilización (`usp_Esterilizacion_Esterilizacion_Listar`) | `13_esterilizacion_dia.sql` | Σ cantidad acondicionada de las bolsas/bandejas del ciclo (PRO/EST/DET/FIN), día de HoraInicio |
+| Esterilizado · En cola | Esterilizado › Recoger (`usp_Esterilizacion_Recoger_ListarDisponibles`) | `16_cola_esterilizacion.sql` | foto actual |
+| Secado · Hicimos, Ciclos, Bandejas | Módulo de Secado / reporte (`usp_Secado_Reporte`) | `15_secado_dia.sql` | ProgramacionSecadoDet, día de FechaInicio, sin ELI |
+| Secado · En cola | Módulo de Secado › Pendientes (`SecadoPendiente_List`) | `17_cola_secado.sql` | foto actual; verificado 39 bolsas · 11 770 = pantalla |
+| PT · Hicimos | Power BI «Cantidad Entregada Almacén» | `14_entregado_almacen_lote.sql` | Kardex NI/CCI |
+| PT · Caja final (PCP) | UNIFICADO PCP (encajado real) = columna «entrega listo en caja final» de los Excel de SharePoint | foto PCP | manual del PCP |
+| PT · Producido a CC | Power BI «Cantidad Producida» | `11_entregado_almacen.sql` | Kardex NI/PRI → CONTRCALID |
+
+Personas = asistencia por centro: 4 engaste, 21 acondicionado, 6 secado, 7 encajado (= «Operarios en …» de Capacidad PCP).
+
+**Anomalía detectada (Satélite > Acondicionado digitador):** dos registros con MermaSobre = 23 927 (mayor que su cantidad):
+CodigoAcondicionado 29561 (02/11, OF 20802286, bolsa 02-NA4, cantidad 105) y 30802 (07/11, OF 21001246, bolsa 07-SA5,
+cantidad 360). Power BI los resta completos (02/11 muestra 28 161 cuando se sellaron 54 289). El tablero topa la merma a
+la cantidad del registro y muestra el aviso «Datos a corregir en Satélite» hasta que Producción los corrija.
+
+Los registros digitados tarde (record de enrollado, engaste del turno noche) hacen que el último día suba durante el día
+siguiente: el tablero siempre muestra lo que hay en la base en ese momento, igual que Satélite y Power BI al refrescar.
+
+### 8.1 Cruce con los Excel de SharePoint «Torre de control / Seguimiento operativo / Proceso productivo» (11/11/2026)
+
+| Excel | Columna real | Sistema | Resultado |
+|---|---|---|---|
+| 05.Engaste N | cantidad de engaste | engaste del universo Power BI (ítems PS% con ISTAG, `cantidad_pbi`) | 02/11 85 935 · 04/11 114 590 · 09/11 113 800 ✔ (05 y 07/11 suben luego por digitación tardía) |
+| 06.Engaste Ch | cantidad de engaste | engaste total (FechaEngaste, Estado R) = Capacidad PCP | 86 134 · 105 977 · 115 070 ✔ |
+| 06 / plantilla | entrega listo en caja final | encajado real de UNIFICADO PCP | 31 744 · 20 996 · 24 312 · 49 671 · 66 654 ✔ |
+| 07.Enrollado | cantidad enrollado | sellado del digitador, solo TipoProceso P (pantalla con filtro Producción) | 07/11 61 219 · 08/11 23 763 · 09/11 89 555 ✔; 02–06/11 se tomaron del PCP e incluyen registros luego eliminados |
+| 12.Esterilización | cantidad esterilizado | `13_esterilizacion_dia.sql` (día de inicio del ciclo) | 07/11 81 391 · 08/11 24 263 · 09/11 99 370 ✔ (02–06/11 cargados a mano, difieren) |
+| 04.Impresión | soporte, caja, troquelado | no hay tabla en Satélite ni ERP | solo Excel |
+| 08.Ensobrado | 09/11 54 000 | record ENS casi no se usa | solo Excel |
+| 03 Dispensación, 10 Sobre manual, 13 Encajado | — | — | copias sin llenar de la plantilla «Sobre Neumatico» |
+| 11.Secado | — | — | la tabla diaria es copia de la plantilla; el sistema sí tiene secado (`15_secado_dia.sql`) |
+
+Ojo: en las copias de la plantilla, el 09/11 «caja final» = 198 070 es la meta diaria (198 070 × peso 1), no un real.
