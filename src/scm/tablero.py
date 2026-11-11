@@ -92,9 +92,9 @@ def _real_etapa(g: dict, foto: dict) -> dict[str, dict]:
 FUENTES = {
     "ENGASTE": "Satélite «Listado de engaste digitador» = Power BI Capacidad PCP «Engaste» (FechaEngaste, Estado R) · "
                "Probado = Satélite «Engastes probados» · personas = asistencia centro 4",
-    "ACONDICIONADO": "Hicimos = sellado bueno de Producción (Satélite TBMAcondicionadoDigitador, TipoProceso P, Cantidad − "
-                     "MermaSobre, merma topada a la cantidad del registro) · Sellado (Satélite) = pantalla con filtro Producción "
-                     "= Excel 07.Enrollado · Power BI incluye reproceso · Enrollado / Ensobrado / Etiquetado = Satélite «Record productividad» · "
+    "ACONDICIONADO": "Hicimos = Power BI Capacidad PCP «Enrollado» (Satélite TBMAcondicionadoDigitador, Cantidad − "
+                     "MermaSobre, producción + reproceso) · Sellado (Satélite) = pantalla con filtro Producción "
+                     "= Excel 07.Enrollado · Enrollado / Ensobrado / Etiquetado = Satélite «Record productividad» · "
                      "Power BI Capacidad PCP lo rotula «Enrollado» · personas = asistencia centro 21",
     "ESTERILIZADO": "Satélite «Módulo de Esterilización» (usp_Esterilizacion_Esterilizacion_Listar): unidades de las bolsas "
                     "y bandejas de los ciclos iniciados ese día",
@@ -181,7 +181,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             _sub("ACONDICIONADO", "Etiquetado", rp[rp.actividad == "Etiquetado AluPol"], "cantidad")
         dg = ac[ac.fuente == "DIGITADOR_ACONDICIONADO"] if len(ac) else ac
         if len(dg):
-            col = "cantidad_neta_corregida" if "cantidad_neta_corregida" in dg.columns else "cantidad_neta"
+            col = "cantidad_neta"  # Hicimos = Capacidad PCP «Enrollado» tal cual (Cantidad − MermaSobre, con reproceso)
             _sub("ACONDICIONADO", "Sellado (Satélite)", dg,
                  "cantidad_produccion" if "cantidad_produccion" in dg.columns else "cantidad")  # filtro «Producción»
             _sub("ACONDICIONADO", "Merma sobre", dg, "merma")
@@ -190,10 +190,11 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
                 if _num(getattr(r, col)):
                     real.setdefault("ACONDICIONADO", {})[r.f] = real.get("ACONDICIONADO", {}).get(r.f, 0.0) + float(getattr(r, col))
                 if _num(getattr(r, "registros_merma_anomala", 0)):
-                    de_mas = float(r.merma) - (float(getattr(r, "cantidad_produccion", r.cantidad)) - float(r.cantidad_neta_corregida))
+                    de_mas = float(r.cantidad_neta_corregida) - float(r.cantidad_neta)
                     out["anomalias"].append(
                         f"Sellado {r.f:%d/%m}: {int(r.registros_merma_anomala)} registro(s) con merma de sobre mayor que su "
-                        f"cantidad; Power BI resta {de_mas:,.0f} und de más. Corregir en Satélite > Acondicionado digitador.")
+                        f"cantidad; Power BI y este tablero muestran {de_mas:,.0f} und de menos ese día. "
+                        "Corregir en Satélite > Acondicionado digitador (al corregir, ambos se actualizan solos).")
         # Esterilizado y secado: unidades de Satélite (antes solo ciclos)
         for etapa, df, extra in (("ESTERILIZADO", es, (("Ciclos", "ciclos"), ("Contenedores", "contenedores"))),
                                  ("SECADO", se, (("Ciclos", "ciclos"), ("Bandejas", "bandejas")))):
