@@ -37,3 +37,5 @@ services:
       - ./data:/app/data
       - ${SCM_DATOS_HOST:-/opt/produccion/scm-datos}:/datos
     entrypoint: ["/bin/sh", "/app/scripts/job_torre.sh"]
+    healthcheck:
+      disable: true                                   # el job no sirve HTTP (el HEALTHCHECK del Dockerfile es de la api)
