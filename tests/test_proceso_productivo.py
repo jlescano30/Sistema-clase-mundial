@@ -124,14 +124,14 @@ def test_metas_y_mexico_por_cliente(tmp_path):
 
 def test_engaste_hora_y_ciclo():
     eh = tablero.pd.DataFrame([
-        {"fecha": "2026-11-13", "hora": 7, "grupo": "NAPO_450", "cantidad": 563, "maquinas": 3, "engastadores": 3, "registros": 2},
-        {"fecha": "2026-11-13", "hora": 7, "grupo": "NAPO_476", "cantidad": 814, "maquinas": 2, "engastadores": 2, "registros": 2},
-        {"fecha": "2026-11-13", "hora": None, "grupo": "NAPO_450", "cantidad": 563, "maquinas": 3, "engastadores": 3, "registros": 2}])
+        {"fecha": "2026-11-13", "hora": 7, "grupo": "T1_NAPO_450", "cantidad": 563, "maquinas": 3, "engastadores": 3, "registros": 2},
+        {"fecha": "2026-11-13", "hora": 7, "grupo": "T1_NAPO_476", "cantidad": 814, "maquinas": 2, "engastadores": 2, "registros": 2},
+        {"fecha": "2026-11-13", "hora": None, "grupo": "T1_NAPO_450", "cantidad": 563, "maquinas": 3, "engastadores": 3, "registros": 2}])
     asi = tablero.pd.DataFrame([{"f": HOY, "id_centro_proceso": 4, "area": "ENGASTE - NAPO 450 - 2 PISO", "programados": 24, "asistio": 19,
                                  "falto": 5, "vacaciones": 0, "permisos": 0, "injustificados": 5}])
     r = tablero._engaste_hora({"engaste_hora": eh, "asistencia": asi}, HOY)
     d = r["dias"]["2026-11-13"]
-    assert d["horas"][0]["real"] == {"NAPO_450": 563, "NAPO_476": 814} and d["dia"]["NAPO_450"]["maquinas"] == 3
+    assert d["horas"][0]["real"] == {"T1_NAPO_450": 563, "T1_NAPO_476": 814} and d["dia"]["T1_NAPO_450"]["maquinas"] == 3
     assert r["personas"][0]["grupo"] == "Planta 1 · Napo 450" and r["personas"][0]["asistio"] == 19
     p = r["parametros"]  # simulador: 23 + 17 máquinas operativas × 9 h ≈ 115 411
     cap = 9 * ((p["p1_total"] - p["p1_inoperativas"]) * p["und_dia_redondo"] + (p["p2_total"] - p["p2_inoperativas"]) * p["und_dia_cuadrado"]) / p["horas_efectivas"]

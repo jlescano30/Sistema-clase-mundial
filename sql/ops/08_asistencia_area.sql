@@ -35,9 +35,14 @@ WITH asig AS (
     FROM asig s
     CROSS APPLY (
         SELECT
+          -- marcó en el reloj (AS_MarcaDMS) o en Vortice (personal de servicio), igual que usp_unilene_pr_listar_horario_personal;
+          -- el SP no filtra la fecha en Vortice (cuenta a quien marcó alguna vez): aquí solo cuenta la marca de ese día
           asistio  = CASE WHEN EXISTS (SELECT 1 FROM PROD_UNILENE2.dbo.AS_MarcaDMS m WITH (NOLOCK)
                                        JOIN PROD_UNILENE2.dbo.PersonaMast pm WITH (NOLOCK) ON pm.Documento = m.Empleado
                                        WHERE pm.Persona = s.IdEmpleado AND m.Fecha >= s.fecha AND m.Fecha < DATEADD(DAY, 1, s.fecha))
+                            OR EXISTS (SELECT 1 FROM DW_VORTICEDATA.marcacion.Historico h WITH (NOLOCK)
+                                       JOIN DW_VORTICEDATA.marcacion.empleados e WITH (NOLOCK) ON e.DOCUMENTO = h.DOCUMENTO
+                                       WHERE e.CodPersona = s.IdEmpleado AND h.INGRESO >= s.fecha AND h.INGRESO < DATEADD(DAY, 1, s.fecha))
                           THEN 1 ELSE 0 END,
           permiso  = CASE WHEN EXISTS (SELECT 1 FROM PROD_UNILENE2.dbo.AS_AsistenciaDiaria ad WITH (NOLOCK)
                                        JOIN PROD_UNILENE2.dbo.EmpleadoMast em WITH (NOLOCK) ON em.Empleado = ad.Empleado
