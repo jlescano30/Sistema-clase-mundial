@@ -37,31 +37,32 @@ pr AS (SELECT d.OrdenFabricacion AS of_, SUM(d.Cantidad) AS programado, MIN(d.Fe
 di AS (SELECT h.OrdenFabricacion AS of_, MIN(ISNULL(h.FechaAprobacion, h.FechaRegistro)) AS fecha_dispensado
        FROM SatelliteCore.dbo.TBDDispensacionHistorica h WITH (NOLOCK) JOIN base ON base.of_ = h.OrdenFabricacion
        WHERE h.Estado IN ('AP', 'PR') AND LEFT(h.Lote, 2) IN ('HE', 'AG') GROUP BY h.OrdenFabricacion),
-en AS (SELECT e.OrdenFabricacion AS of_, SUM(e.Cantidad) AS engastado, MAX(e.FechaEngaste) AS fecha_ult_engaste
+en AS (SELECT e.OrdenFabricacion AS of_, SUM(e.Cantidad) AS engastado, MIN(e.FechaEngaste) AS fecha_ini_engaste, MAX(e.FechaEngaste) AS fecha_ult_engaste
        FROM SatelliteCore.dbo.TBMEngasteDigitador e WITH (NOLOCK) JOIN base ON base.of_ = e.OrdenFabricacion
        WHERE e.Estado <> 'E' GROUP BY e.OrdenFabricacion),
 ac AS (SELECT a.OrdenFabricacion AS of_, SUM(a.Cantidad - ISNULL(a.MermaSobre, 0)) AS acondicionado,
               SUM(CASE WHEN m.IdEsterilizacion IS NOT NULL THEN a.Cantidad ELSE 0 END) AS esterilizado,
-              MAX(a.FechaProduccion) AS fecha_ult_acond
+              MIN(a.FechaProduccion) AS fecha_ini_acond, MAX(a.FechaProduccion) AS fecha_ult_acond,
+              MAX(m.HoraInicio) AS fecha_esterilizado
        FROM SatelliteCore.dbo.TBMAcondicionadoDigitador a WITH (NOLOCK) JOIN base ON base.of_ = a.OrdenFabricacion
        LEFT JOIN SatelliteCore.dbo.TBMEsterilizacionProgramacion m WITH (NOLOCK)      -- un ciclo por IdEsterilizacion
               ON m.IdEsterilizacion = a.IdEsterializacion AND m.Estado IN ('PRO', 'EST', 'DET', 'FIN') AND m.HoraInicio IS NOT NULL
        WHERE a.Estado = 'R' GROUP BY a.OrdenFabricacion),
-se AS (SELECT s.Lote AS of_, SUM(s.Cantidad) AS secado
+se AS (SELECT s.Lote AS of_, SUM(s.Cantidad) AS secado, MAX(s.FechaRecepcionado) AS fecha_secado
        FROM SatelliteCore.dbo.SecadoRecepcionDet s WITH (NOLOCK) JOIN base ON base.of_ = s.Lote GROUP BY s.Lote),
-ccd AS (SELECT RTRIM(cd.Lote) AS of_, cd.ControlNumero, SUM(cd.CantidadRecibida) AS recibida
+ccd AS (SELECT RTRIM(cd.Lote) AS of_, cd.ControlNumero, SUM(cd.CantidadRecibida) AS recibida, MAX(ca.FechaPreparacion) AS fecha_cc
         FROM PROD_UNILENE2.dbo.WH_ControlCalidad ca WITH (NOLOCK)
         JOIN PROD_UNILENE2.dbo.WH_ControlCalidadDetalle cd WITH (NOLOCK) ON cd.ControlNumero = ca.ControlNumero
         WHERE ca.ReferenciaTipo = 'OF' AND ca.Estado <> 'AN' AND ca.FechaPreparacion >= DATEADD(MONTH, -3, @desde)
         GROUP BY RTRIM(cd.Lote), cd.ControlNumero),
-cc AS (SELECT ccd.of_, SUM(ccd.recibida) - SUM(ISNULL(x.aceptada, 0)) AS en_cc
+cc AS (SELECT ccd.of_, SUM(ccd.recibida) - SUM(ISNULL(x.aceptada, 0)) AS en_cc, MAX(ccd.fecha_cc) AS fecha_cc
        FROM ccd JOIN base ON base.of_ = ccd.of_
        JOIN SatelliteCore.dbo.TBMLOControlCalidad c WITH (NOLOCK) ON c.ControlNumero = ccd.ControlNumero
        LEFT JOIN (SELECT z.IdControl, z.ControlNumero, SUM(z.CantidadAceptada) AS aceptada
                   FROM SatelliteCore.dbo.TBDLOControlCalidadDetalle z WITH (NOLOCK) GROUP BY z.IdControl, z.ControlNumero) x
               ON x.IdControl = c.Id AND x.ControlNumero = c.ControlNumero
        GROUP BY ccd.of_),
-pt AS (SELECT RTRIM(TD.Lote) AS of_, SUM(K.Cantidad) AS pt, MAX(K.Fecha) AS fecha_ult_pt
+pt AS (SELECT RTRIM(TD.Lote) AS of_, SUM(K.Cantidad) AS pt, MIN(K.Fecha) AS fecha_ini_pt, MAX(K.Fecha) AS fecha_ult_pt
        FROM PROD_UNILENE2.dbo.WH_Kardex K WITH (NOLOCK)
        JOIN PROD_UNILENE2.dbo.WH_TransaccionHeader TH WITH (NOLOCK)
          ON K.ReferenciaCompaniaSocio = TH.CompaniaSocio AND K.ReferenciaTipoDocumento = TH.TipoDocumento
@@ -76,8 +77,9 @@ pt AS (SELECT RTRIM(TD.Lote) AS of_, SUM(K.Cantidad) AS pt, MAX(K.Fecha) AS fech
 SELECT b.of_ AS orden_fabricacion, RTRIM(pl.Item) AS item, pl.CantidadProgramada AS plan_of,
        pl.Cliente AS cliente_id,  -- código del cliente (sin nombre): el tablero reconoce los de México por las OF del PCP
        pr.programado, pr.fecha_programada, di.fecha_dispensado,
-       en.engastado, en.fecha_ult_engaste, ac.acondicionado, ac.esterilizado, ac.fecha_ult_acond,
-       se.secado, cc.en_cc, pt.pt, pt.fecha_ult_pt
+       en.engastado, en.fecha_ini_engaste, en.fecha_ult_engaste,
+       ac.acondicionado, ac.fecha_ini_acond, ac.fecha_ult_acond, ac.esterilizado, ac.fecha_esterilizado,
+       se.secado, se.fecha_secado, cc.en_cc, cc.fecha_cc, pt.pt, pt.fecha_ini_pt, pt.fecha_ult_pt
 FROM base b
 LEFT JOIN PROD_UNILENE2.dbo.EP_ProgramacionLote pl WITH (NOLOCK) ON pl.CompaniaSocio = '01000000' AND pl.NumeroLote = b.of_
 LEFT JOIN pr ON pr.of_ = b.of_

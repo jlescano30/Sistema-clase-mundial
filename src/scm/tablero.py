@@ -37,7 +37,8 @@ META = {"total": metas.TOTAL_DEFECTO, "mexico": _M["mexico"], "reg_nov": _M["nov
 # Engaste por hora (Simulador engaste.xlsx): dado redondo (Napo 450) 2 300 y dado cuadrado (Napo 476) 3 300 engastes por
 # máquina en 8.5 h efectivas; 9 horas de trabajo por turno (almuerzo 12–13). 44 máquinas, 4 inoperativas (2 + 2): con
 # 23 + 17 máquinas sale 115 411 = «capacidad según asistencia» del simulador.
-ENGASTE_HORA = {"p1_total": 25, "p1_inoperativas": 2, "p2_total": 19, "p2_inoperativas": 2, "noche_maquinas": 13,
+# Turno noche (T2): Napo 450 13 máquinas, Napo 476 0 (05.Engaste, hoja Datos, 13/11).
+ENGASTE_HORA = {"p1_total": 25, "p1_inoperativas": 2, "p2_total": 19, "p2_inoperativas": 2, "noche_p1": 13, "noche_p2": 0,
                 "und_dia_redondo": 2300, "und_dia_cuadrado": 3300, "horas_efectivas": 8.5,
                 "dia_ini": 7, "dia_fin": 17, "almuerzo": 12, "noche_ini": 19, "noche_fin": 5, "refrigerio_noche": 0,
                 "alerta": 0.90}
@@ -163,7 +164,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             kx = ops.consultar("entregado_almacen", desde, hasta, cn)
             ce = ops.consultar("cola_esterilizacion", hasta, hasta, cn, usar_cache=False)
             cs = ops.consultar("cola_secado", hasta, hasta, cn, usar_cache=False)
-            for clave, nombre, d1, cache in (("engaste_hora", "engaste_hora", hasta - dt.timedelta(days=1), False),
+            for clave, nombre, d1, cache in (("engaste_hora", "engaste_hora", hasta - dt.timedelta(days=6), False),
                                              ("ciclo", "ciclo_vida_of", parte.INICIO, True)):
                 try:
                     out[clave] = ops.consultar(nombre, d1, hasta, cn, usar_cache=cache)
@@ -313,18 +314,18 @@ def _engaste_hora(viv: dict, hoy: dt.date) -> dict:
     personas = []
     asi = viv.get("asistencia", pd.DataFrame())
     if len(asi) and "f" in asi:
-        a = asi[(asi.id_centro_proceso == 4) & (asi.f <= hoy)]
+        a = asi[(asi.id_centro_proceso == 4) & (asi.f <= hoy) & (asi.f >= hoy - dt.timedelta(days=7))]
         if len(a):
-            dia = a.f.max()
-            for r in a[a.f == dia].itertuples():
-                personas.append({"fecha": str(dia), "area": str(r.area), "grupo": _grupo_area(r.area),
+            for r in a.itertuples():  # todos los días de la semana: la pantalla muestra el día elegido
+                personas.append({"fecha": str(r.f), "area": str(r.area), "grupo": _grupo_area(r.area),
                                  "probado": "PROBADO" in str(r.area).upper(), "programados": int(r.programados),
                                  "asistio": int(r.asistio), "falto": int(r.falto), "vacaciones": int(r.vacaciones),
                                  "permisos": int(r.permisos), "injustificados": int(r.injustificados)})
     return {"dias": dias, "parametros": ENGASTE_HORA, "personas": personas,
-            "fuente": "Satélite en vivo: engaste probado por hora (TBDEngasteAvances, lo registra el probador); planta y turno "
-                      "= área asignada ese día (Asignación de personal). El digitador de engaste (cifra de Power BI) se carga "
-                      "en la madrugada siguiente, por eso el día en curso se sigue con el probado."}
+            "fuente": "Satélite en vivo: engaste probado por hora (TBDEngasteAvances, lo registra el probador). Turno = área "
+                      "asignada ese día (Asignación de personal): T1 = Napo 450 / Napo 476, T2 = turno 2 noche. En T2 la planta "
+                      "sale de la máquina (donde más se usó de día en 21 días). El digitador de engaste (cifra de Power BI) se "
+                      "carga en la madrugada siguiente, por eso el día en curso se sigue con el probado."}
 
 
 ETAPAS_CICLO = [("plan", "Plan de las OF (ERP)"), ("dispensado", "Dispensado"), ("engastado", "Engastado"),
@@ -372,7 +373,22 @@ def _ciclo(viv: dict, g: dict) -> dict:
     mx = x[x.segmento == "LICITACION_MX"].assign(pend=lambda d: d.plan - d.pt).sort_values("pend", ascending=False).head(15)
     ofs = [{"of": r.orden_fabricacion, "item": r.item, "plan": r.plan, "engastado": r.engastado, "acondicionado": r.acondicionado,
             "esterilizado": r.esterilizado, "en_cc": r.en_cc, "pt": r.pt, "etapa": r.etapa} for r in mx.itertuples()]
-    return {"segmentos": segs, "ofs": ofs, "etapas": ETAPAS_CICLO, "fecha": str(dt.date.today()),
+    nseg = {"LICITACION_MX": "México", "NACIONAL": "Nacional", "EXPORTACION": "Exportación", "SIN_OF_EN_PCP": "Sin OF en el PCP"}
+    fch = lambda v: None if v is None or (isinstance(v, float) and math.isnan(v)) or pd.isna(v) else str(pd.to_datetime(v).date())
+    num = lambda v: round(float(v)) if _num(v) else 0
+    # recorrido E2E de cada OF abierta (Flujo_Produccion_Suturas.png): para el buscador de la pantalla
+    lista = [{"of": str(r.orden_fabricacion), "item": r.item, "segmento": nseg.get(r.segmento, r.segmento), "etapa": r.etapa,
+              "plan": num(r.plan), "pasos": [
+                  ["Programación", num(r.programado), fch(getattr(r, "fecha_programada", None)), None],
+                  ["Dispensación", num(r.dispensado), fch(getattr(r, "fecha_dispensado", None)), None],
+                  ["Engaste", num(r.engastado), fch(getattr(r, "fecha_ini_engaste", None)), fch(getattr(r, "fecha_ult_engaste", None))],
+                  ["Acondicionado", num(r.acondicionado), fch(getattr(r, "fecha_ini_acond", None)), fch(getattr(r, "fecha_ult_acond", None))],
+                  ["Esterilizado", num(r.esterilizado), None, fch(getattr(r, "fecha_esterilizado", None))],
+                  ["Secado", num(r.secado), None, fch(getattr(r, "fecha_secado", None))],
+                  ["Control de calidad", num(r.en_cc), None, fch(getattr(r, "fecha_cc", None))],
+                  ["PT (almacén)", num(r.pt), fch(getattr(r, "fecha_ini_pt", None)), fch(getattr(r, "fecha_ult_pt", None))]]}
+             for r in x.itertuples()]
+    return {"segmentos": segs, "ofs": ofs, "lista": lista, "etapas": ETAPAS_CICLO, "fecha": str(dt.date.today()),
             "fuente": "sql/ops/19_ciclo_vida_of.sql: programación (TBDDividirProgramacion), dispensación (TBDDispensacionHistorica), "
                       "engaste (TBMEngasteDigitador), acondicionado y esterilizado (TBMAcondicionadoDigitador + ciclo), secado "
                       "(SecadoRecepcionDet), control de calidad (TBMLOControlCalidad + WH_ControlCalidad) y PT (Kardex). "
