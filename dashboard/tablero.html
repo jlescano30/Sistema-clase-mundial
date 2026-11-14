@@ -39,7 +39,15 @@ h2{font-size:15px;margin:0 0 10px;color:var(--brand-dark)}h3{font-size:13.5px;ma
 .row{display:grid;gap:14px;margin-bottom:14px}
 .r-hero{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.r3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .r-areas{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (max-width:1000px){.r-hero,.r3,.r-areas{grid-template-columns:1fr}}
+.eh-ctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:10px}
+.eh-ctl label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+.eh-ctl input,.eh-ctl select{font:inherit;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);width:100%;box-sizing:border-box}
+.cv{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0}
+.cv .st2{background:var(--surface-2);border-radius:10px;padding:8px;position:relative}.cv .st2 span{display:block;font-size:11px;color:var(--muted);min-height:28px}
+.cv .st2 b{font-size:17px;font-variant-numeric:tabular-nums}.cv .st2 i{display:block;height:6px;border-radius:3px;background:var(--s1);margin-top:6px}
+.cv .gap{font-size:11px;color:var(--bad);margin-top:4px;font-weight:600}
+.r2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:1000px){.r-hero,.r3,.r-areas,.r2{grid-template-columns:1fr}.cv{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
 .big{font-size:44px;font-weight:800;color:var(--brand-dark);line-height:1.05;font-variant-numeric:tabular-nums}
 .mid{font-size:30px;font-weight:800;color:var(--brand-dark);font-variant-numeric:tabular-nums}
@@ -70,7 +78,7 @@ tr.real td{background:color-mix(in srgb,var(--good-bg) 45%,transparent)}tr.fer t
 .ctl label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}.ctl input,.ctl select{font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
 .ops{width:100%}.ops input{width:64px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;text-align:right}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
-.kpi{background:var(--surface-2);border-radius:10px;padding:10px 12px}.kpi span{font-size:11.5px;color:var(--muted);display:block}.kpi b{font-size:20px;font-variant-numeric:tabular-nums}
+.kpi{background:var(--surface-2);border-radius:10px;padding:10px 12px}.kpi small{display:block;font-size:11px;color:var(--muted)}.kpi.ok{background:var(--good-bg)}.kpi.ok b{color:var(--good)}.kpi.bad{background:var(--bad-bg)}.kpi.bad b{color:var(--bad)}.kpi span{font-size:11.5px;color:var(--muted);display:block}.kpi b{font-size:20px;font-variant-numeric:tabular-nums}
 .ans{border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:600}.ans.ok{background:var(--good-bg);color:var(--good)}.ans.bad{background:var(--bad-bg);color:var(--bad)}
 ol.recs{margin:0;padding-left:20px}ol.recs li{margin:6px 0}
 .cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:900px){.cols2{grid-template-columns:1fr}}
@@ -108,10 +116,42 @@ svg text{fill:var(--muted);font-size:11px}
   <div class="flujo" id="flujo"></div>
 </section>
 
+<section class="card row" style="display:block" id="cv-card">
+  <h2>Ciclo de vida de fabricación · OF abiertas (programación → PT)</h2>
+  <p class="small" style="margin:-4px 0 8px" id="cv-sub"></p>
+  <div class="tabs" id="cv-tabs"></div>
+  <div class="cv" id="cv-etapas"></div>
+  <div class="row r2" style="margin:0">
+    <div><h3>Dónde se acumula (unidades que esperan la siguiente etapa)</h3><div class="tw"><table id="cv-pend"></table></div></div>
+    <div><h3>OF por etapa actual</h3><div class="tw"><table id="cv-cnt"></table></div></div>
+  </div>
+  <details style="margin-top:8px"><summary>OF de México con más pendiente</summary><div class="tw"><table id="cv-ofs"></table></div></details>
+</section>
+
+<section class="card row" style="display:block" id="eh-card">
+  <h2>Engaste por hora · Planta 1 (Napo 450) y Planta 2 (Napo 476)</h2>
+  <p class="small" style="margin:-4px 0 8px" id="eh-sub"></p>
+  <div class="eh-ctl" id="eh-ctl"></div>
+  <div class="kpis" id="eh-kpi"></div>
+  <div id="eh-chart"></div>
+  <div class="row r2" style="margin:8px 0 0">
+    <div><h3>Hora por hora (acumulado desde las 00:00)</h3><div class="tw" style="max-height:520px"><table id="eh-tab"></table></div></div>
+    <div><h3 id="eh-pt">Personal de engaste por planta y turno</h3><div class="tw"><table id="eh-pers"></table></div>
+      <p class="small">Misma pantalla de Satélite «Asignación de personal» (asistieron / total por área).</p></div>
+  </div>
+</section>
+
 <section style="margin-bottom:14px">
   <h2>Debimos vs hicimos por líder de área (desde el 02/11)</h2>
   <p class="small" style="margin:-4px 0 10px">Cada líder es responsable de que su área cumpla. «Hoy debes hacer» = lo que falta en tu área ÷ días hábiles que quedan antes de que pase a la siguiente.</p>
   <div class="row r-areas" id="areas"></div>
+</section>
+
+<section class="card row" style="display:block" id="seg-card">
+  <h2>Seguimiento operativo · Excel de cada área (SharePoint) vs sistema</h2>
+  <p class="small" style="margin:-4px 0 8px" id="seg-sub"></p>
+  <div class="tw"><table id="seg-tab"></table></div>
+  <details style="margin-top:8px"><summary>Día por día de cada Excel</summary><div id="seg-dia"></div></details>
 </section>
 
 <section class="card">
@@ -183,10 +223,10 @@ try{const t=localStorage.getItem("tablero_tema");if(t)document.documentElement.d
 $("#theme").onclick=()=>{const r=document.documentElement,n=(r.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))==="dark"?"light":"dark";r.dataset.theme=n;try{localStorage.setItem("tablero_tema",n)}catch(e){}};
 
 function hero(){const M=D.meta,p=M.entregado/M.total,dias=Math.max(0,Math.round((new Date("2027-01-05")-new Date(D.hoy+"T00:00"))/864e5));
-  $("#hero").innerHTML=`<div class="lbl">Total a entregar al 05/01 · México + regulares</div><div class="big">${fmt(M.total)}</div>
+  $("#hero").innerHTML=`<div class="lbl">Total a entregar al 05/01 · México + nacional + exportación + imprevistos</div><div class="big">${fmt(M.total)}</div>
    <div class="bar"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i></div>
    <div class="pair"><div class="tile ok"><span>Entregado (PT)</span><b>${fmt(M.entregado)}</b></div><div class="tile bad"><span>Nos falta</span><b>${fmt(M.falta)}</b></div></div>
-   <p class="small" style="margin:8px 0 0">${pct(p)} entregado · quedan ${dias} días calendario · datos al ${dm(D.hoy)}</p>`;
+   <p class="small" style="margin:8px 0 0">${pct(p)} entregado · quedan ${dias} días calendario · datos al ${dm(D.hoy)} · meta: ${esc(D.metas_fuente||"")}</p>`;
   const A=D.alerta,lab={VERDE:["✔","Vamos bien"],AMARILLO:["▲","Atención"],ROJO:["✖","No llegamos"],SIN_DATO:["?","Sin datos"]}[A.semaforo];
   const AN=(D.anomalias||[]);
   $("#alerta").innerHTML=(AN.length?`<div class="small" style="margin-bottom:8px;color:var(--bad,#b42318)">▲ Datos a corregir en Satélite: ${AN.map(esc).join(" · ")}</div>`:"")+`<div class="lbl">Alerta</div><div class="alerta" style="margin-top:8px"><div class="sema ${A.semaforo}"><b>${lab[0]}</b>${lab[1]}</div>
@@ -208,6 +248,7 @@ function areas(){$("#areas").innerHTML=D.areas.map(a=>{const u=a.ultimo,c=a.sin_
   const fil=a.dias.map(f=>`<tr><td>${DS[dow(f.fecha)]} ${dm(f.fecha)}${f.en_curso?" <small>(en curso)</small>":""}</td><td>${fmt(f.debimos)}</td><td><b>${fmt(f.hicimos)}</b></td>${SB.map(n=>`<td class="small">${fmt((f.sub||{})[n])}</td>`).join("")}<td>${fmt(f.personas)}</td><td>${fmt(f.und_persona)}</td><td>${f.eficiencia!=null?`<span class="st ${clsEf(f.eficiencia,a.eficiencia_meta)}">${pct(f.eficiencia)}</span>`:"—"}</td><td class="${f.brecha<0?"neg":"pos"}">${fmt(f.brecha)}</td></tr>`).join("");
   return `<div class="card area ${c}"><div class="lbl">Líder de ${esc(a.nombre.toLowerCase())}</div>
    <div class="debe">Hoy debes hacer<b>${fmt(a.hoy_debe)}</b></div>
+   ${a.excel?`<p class="small" style="margin:0">Excel ${esc(a.excel.archivo)}: plan de hoy <b>${fmt(a.excel.plan_hoy)}</b>${Object.entries(a.excel.cabecera||{}).filter(([k,v])=>/meta|pendiente|und/.test(k)).map(([k,v])=>` · ${esc(k)} <b>${fmt(v)}</b>`).join("")}</p>`:""}
    <div class="kv"><div><span>Ayer hiciste</span><b>${u?fmt(u.hicimos):"—"}</b></div><div><span>Debías</span><b>${u?fmt(u.debimos):"—"}</b></div>
    <div><span>Personas</span><b>${u?fmt(u.personas):"—"}</b>${a.personas_necesarias?`<small class="small"> / ${fmt(a.personas_necesarias)} nec.</small>`:""}</div><div title="${esc(a.eficiencia_fuente)}"><span>Eficiencia ayer</span><b>${u&&u.eficiencia!=null?pct(u.eficiencia):"—"}</b>${a.eficiencia_acum!=null?`<small class="small"> · acum. ${pct(a.eficiencia_acum)}</small>`:""}</div></div>
    ${a.sin_datos?`<p class="small">Sin registro diario: el líder debe registrar en <a href="/pcp">Registro PCP</a>.</p>`:""}
@@ -216,6 +257,90 @@ function areas(){$("#areas").innerHTML=D.areas.map(a=>{const u=a.ultimo,c=a.sin_
    <p class="small">Fuente: ${esc(a.fuente)}</p>
    <p class="small">Eficiencia (meta ${pct(a.eficiencia_meta)}): ${esc(a.eficiencia_fuente)}</p>
    <details><summary>Día por día</summary><div class="tw" style="margin-top:6px"><table><thead><tr><th>Día</th><th>Debimos</th><th>Hicimos</th>${SB.map(n=>`<th class="small">${esc(n)}</th>`).join("")}<th>Personas</th><th>Und/pers.</th><th title="${esc(a.eficiencia_fuente)}">Eficiencia (Power BI)</th><th>Brecha</th></tr></thead><tbody>${fil||`<tr><td colspan="${7+SB.length}">Sin datos</td></tr>`}</tbody></table></div></details></div>`}).join("")}
+
+/* ---------------- ciclo de vida de fabricación ---------------- */
+let CVS="TOTAL";
+function ciclo(){const C=D.ciclo||{},S=C.segmentos||[];
+  $("#cv-sub").textContent=S.length?`${C.fuente||""}`:"Sin conexión a producción: el ciclo de vida se calcula en vivo.";
+  if(!S.length){["#cv-tabs","#cv-etapas","#cv-pend","#cv-cnt","#cv-ofs"].forEach(x=>$(x).innerHTML="");return}
+  if(!S.some(x=>x.id===CVS))CVS="TOTAL";
+  $("#cv-tabs").innerHTML=S.map(x=>`<button type="button" aria-selected="${x.id===CVS}" data-s="${x.id}">${esc(x.nombre)} · ${fmt(x.ofs)} OF</button>`).join("");
+  $("#cv-tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{CVS=b.dataset.s;ciclo()});
+  const X=S.find(x=>x.id===CVS),E=C.etapas||[],mx=Math.max(1,X.plan||0);
+  const GAP={dispensado:"por_dispensar",engastado:"por_engastar",acondicionado:"por_acondicionar",esterilizado:"por_esterilizar",pt:"por_entregar"};
+  $("#cv-etapas").innerHTML=E.map(([k,n])=>`<div class="st2"><span>${esc(n)}</span><b>${fmt(X[k])}</b><i style="width:${Math.min(100,(X[k]||0)/mx*100).toFixed(0)}%"></i>${GAP[k]&&X[GAP[k]]>0?`<div class="gap" title="Lo que aún no llega a esta etapa">faltan ${fmt(X[GAP[k]])}</div>`:""}</div>`).join("");
+  const P=[["Por dispensar (OF sin hebra/aguja dispensada)","por_dispensar"],["Por engastar (dispensado sin engastar)","por_engastar"],["Por acondicionar (engastado sin acondicionar)","por_acondicionar"],["Por esterilizar (acondicionado sin ciclo)","por_esterilizar"],["Por entregar a almacén (secado + control de calidad)","por_entregar"]];
+  const mp=Math.max(...P.map(([n,k])=>X[k]||0));
+  $("#cv-pend").innerHTML=`<thead><tr><th>Etapa</th><th>Unidades</th><th></th></tr></thead><tbody>`+P.map(([n,k])=>`<tr${(X[k]||0)===mp&&mp>0?` style="font-weight:700"`:""}><td>${esc(n)}</td><td>${fmt(X[k])}</td><td style="width:35%"><div class="bar" style="margin:0"><i style="width:${mp?((X[k]||0)/mp*100).toFixed(0):0}%;background:var(--bad)"></i></div></td></tr>`).join("")+`<tr><td class="small">En control de calidad ahora</td><td class="small">${fmt(X.en_cc)}</td><td></td></tr></tbody>`;
+  $("#cv-cnt").innerHTML=`<thead><tr><th>Etapa actual de la OF</th><th>OF</th></tr></thead><tbody>`+Object.entries(X.por_etapa||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${fmt(v)}</td></tr>`).join("")+"</tbody>";
+  const O=C.ofs||[];
+  $("#cv-ofs").innerHTML=O.length?`<thead><tr><th>OF</th><th>Ítem</th><th>Plan</th><th>Engastado</th><th>Acondicionado</th><th>Esterilizado</th><th>En CC</th><th>PT</th><th>Etapa</th></tr></thead><tbody>`+O.map(o=>`<tr><td>${esc(o.of)}</td><td>${esc(o.item||"")}</td><td>${fmt(o.plan)}</td><td>${fmt(o.engastado)}</td><td>${fmt(o.acondicionado)}</td><td>${fmt(o.esterilizado)}</td><td>${fmt(o.en_cc)}</td><td>${fmt(o.pt)}</td><td style="text-align:left">${esc(o.etapa)}</td></tr>`).join("")+"</tbody>":"<tr><td>Sin OF de México abiertas</td></tr>"}
+
+/* ---------------- engaste por hora (Simulador engaste.xlsx, dinámico) ---------------- */
+const EHK="tablero_engaste_hora";let EHP=null,EHD=null;
+const EHC=[["p1_total","Máquinas Planta 1 (Napo 450)"],["p1_inoperativas","Inoperativas P1"],["p2_total","Máquinas Planta 2 (Napo 476)"],["p2_inoperativas","Inoperativas P2"],["noche_maquinas","Máquinas turno noche"],["und_dia_redondo","Und/día dado redondo (P1)"],["und_dia_cuadrado","Und/día dado cuadrado (P2)"],["horas_efectivas","Horas efectivas"],["dia_ini","Turno día desde (h)"],["dia_fin","Turno día hasta (h)"],["almuerzo","Almuerzo (h)"],["noche_ini","Noche desde (h)"],["noche_fin","Noche hasta (h)"],["refrigerio_noche","Refrigerio noche (h)"]];
+function ehTurno(h,a,b,pausa){const en=a<=b?(h>=a&&h<b):(h>=a||h<b);return en&&h!==pausa}
+function engasteHora(){const G=D.engaste_hora||{},dias=Object.keys(G.dias||{}).sort();
+  if(!EHP){EHP={...(G.parametros||{})};try{Object.assign(EHP,JSON.parse(localStorage.getItem(EHK)||"{}"))}catch(e){}}
+  if(!EHD||!dias.includes(EHD))EHD=dias[dias.length-1]||D.hoy;
+  $("#eh-sub").textContent=(G.fuente||"")+" Plan = máquinas operativas × und/día ÷ horas efectivas (270.6 und/h dado redondo, 388.2 und/h dado cuadrado). Los parámetros se guardan en este navegador.";
+  $("#eh-ctl").innerHTML=`<label>Día<select id="eh-dia">${dias.map(d=>`<option value="${d}" ${d===EHD?"selected":""}>${DS[dow(d)]} ${dm(d)}</option>`).join("")||`<option>${dm(D.hoy)}</option>`}</select></label>`
+    +EHC.map(([k,n])=>`<label>${esc(n)}<input type="number" step="${k.startsWith("und")||k==="horas_efectivas"?"0.1":"1"}" data-k="${k}" value="${EHP[k]??""}"></label>`).join("")
+    +`<label>&nbsp;<button type="button" id="eh-reset">Valores del simulador</button></label>`;
+  $("#eh-dia").onchange=e=>{EHD=e.target.value;ehPintar()};
+  $("#eh-ctl").querySelectorAll("input").forEach(i=>i.oninput=()=>{EHP[i.dataset.k]=+i.value;try{localStorage.setItem(EHK,JSON.stringify(EHP))}catch(e){}ehPintar()});
+  $("#eh-reset").onclick=()=>{EHP={...(G.parametros||{})};try{localStorage.removeItem(EHK)}catch(e){}engasteHora()};
+  ehPintar();personasEngaste()}
+function ehPintar(){const G=D.engaste_hora||{},P=EHP,dd=(G.dias||{})[EHD]||{horas:[],dia:{}};
+  const r1=P.und_dia_redondo/P.horas_efectivas,r2=P.und_dia_cuadrado/P.horas_efectivas,m1=Math.max(0,P.p1_total-P.p1_inoperativas),m2=Math.max(0,P.p2_total-P.p2_inoperativas);
+  const R={};dd.horas.forEach(h=>R[h.hora]=h);const ahora=new Date(),hAct=EHD===D.hoy?ahora.getHours():24;let ap=0,ar=0;const F=[];
+  for(let h=0;h<24;h++){const dia=ehTurno(h,P.dia_ini,P.dia_fin,P.almuerzo),noc=ehTurno(h,P.noche_ini,P.noche_fin,P.refrigerio_noche);
+    const p1=dia?m1*r1:0,p2=dia?m2*r2:0,pn=noc?P.noche_maquinas*r1:0,pl=p1+p2+pn;ap+=pl;
+    const x=(R[h]||{}).real||{},rv=(x.NAPO_450||0)+(x.NAPO_476||0)+(x.NOCHE||0)+(x.OTROS||0);if(h<=hAct)ar+=rv;
+    F.push({h,p1,p2,pn,pl,ap,x,rv,ar:h<=hAct?ar:null,fut:h>hAct})}
+  const hecho=F.filter(f=>!f.fut),planHasta=hecho.length?hecho[hecho.length-1].ap:0,cumpl=planHasta?ar/planHasta:null,cap=F[23].ap;
+  const T=dd.dia||{},maqHoy=(T.NAPO_450||{}).maquinas||0,maqHoy2=(T.NAPO_476||{}).maquinas||0,maqN=(T.NOCHE||{}).maquinas||0;
+  $("#eh-kpi").innerHTML=[["Plan del día (capacidad)",fmt(cap),`${m1} + ${m2} máquinas de día · ${P.noche_maquinas} de noche`],
+    ["Plan a esta hora",fmt(planHasta),EHD===D.hoy?`hasta las ${hAct}:59`:"día completo"],
+    ["Real probado acumulado",fmt(ar),`P1 ${fmt((T.NAPO_450||{}).cantidad)} · P2 ${fmt((T.NAPO_476||{}).cantidad)} · noche ${fmt((T.NOCHE||{}).cantidad)} · otros ${fmt((T.OTROS||{}).cantidad)}`],
+    ["Cumplimiento",cumpl!=null?pct(cumpl):"—",cumpl!=null&&cumpl<P.alerta?`▲ ALERTA: debajo del ${pct(P.alerta)}`:"sobre el umbral de alerta"],
+    ["Máquinas con producción",fmt(maqHoy+maqHoy2+maqN),`P1 ${maqHoy} · P2 ${maqHoy2} · noche ${maqN} (de ${P.p1_total+P.p2_total})`]]
+    .map(([l,v,s],i)=>`<div class="kpi${i===3&&cumpl!=null?(cumpl>=P.alerta?" ok":" bad"):""}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join("");
+  $("#eh-tab").innerHTML=`<thead><tr><th>Hora</th><th>Plan P1</th><th>Plan P2</th><th>Plan noche</th><th>Plan acum.</th><th>Real P1</th><th>Real P2</th><th>Real noche</th><th>Otros</th><th>Real acum.</th><th>%</th></tr></thead><tbody>`
+    +F.map(f=>{const c=f.fut||!f.ap?null:f.ar/f.ap;return `<tr class="${f.fut?"fer":""}"><td>${String(f.h).padStart(2,"0")}:00</td><td>${fmt(f.p1)}</td><td>${fmt(f.p2)}</td><td>${fmt(f.pn)}</td><td>${fmt(f.ap)}</td><td>${fmt(f.x.NAPO_450)}</td><td>${fmt(f.x.NAPO_476)}</td><td>${fmt(f.x.NOCHE)}</td><td>${fmt(f.x.OTROS)}</td><td><b>${f.fut?"—":fmt(f.ar)}</b></td><td>${c!=null?`<span class="st ${c>=P.alerta?"ok":"bad"}">${pct(c)}</span>`:"—"}</td></tr>`}).join("")+"</tbody>";
+  const W=1100,H=220,pl=60,pb=22,mx=Math.max(cap,ar,1)*1.05,xw=(W-pl-10)/24,y=v=>H-pb-(v/mx)*(H-pb-10);
+  const lp=F.map((f,i)=>`${pl+(i+1)*xw},${y(f.ap)}`).join(" "),lr=F.filter(f=>!f.fut).map((f,i)=>`${pl+(f.h+1)*xw},${y(f.ar)}`).join(" ");
+  const bars=F.map(f=>f.rv?`<rect x="${pl+f.h*xw+3}" y="${y(f.rv)}" width="${xw-6}" height="${H-pb-y(f.rv)}" fill="var(--s2)"><title>${f.h}:00 real ${fmt(f.rv)}</title></rect>`:"").join("");
+  $("#eh-chart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Plan y real acumulado por hora">
+    ${[0,.25,.5,.75,1].map(t=>`<line x1="${pl}" x2="${W-10}" y1="${y(mx*t/1.05)}" y2="${y(mx*t/1.05)}" stroke="var(--grid)"/><text x="${pl-6}" y="${y(mx*t/1.05)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(mx*t/1.05)}</text>`).join("")}
+    ${bars}<polyline points="${lp}" fill="none" stroke="var(--muted)" stroke-dasharray="5 4" stroke-width="2"/><polyline points="${lr}" fill="none" stroke="var(--s1)" stroke-width="3"/>
+    ${F.map(f=>f.h%2===0?`<text x="${pl+f.h*xw+xw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${f.h}h</text>`:"").join("")}</svg>
+    <p class="small">Línea punteada = plan acumulado · línea azul = real probado acumulado · barras = real de cada hora.</p>`}
+function personasEngaste(){const R=(D.engaste_hora||{}).personas||[];
+  if(!R.length){$("#eh-pers").innerHTML="<tr><td>Sin asignación de personal (sin conexión a producción)</td></tr>";return}
+  $("#eh-pt").textContent=`Personal de engaste por planta y turno · ${dm(R[0].fecha)}`;
+  const G={};R.forEach(r=>{const g=G[r.grupo]=G[r.grupo]||{p:0,a:0,f:0,i:0,filas:[]};g.p+=r.programados;g.a+=r.asistio;g.f+=r.falto;g.i+=r.injustificados;g.filas.push(r)});
+  const orden=["Planta 1 · Napo 450","Planta 2 · Napo 476","Turno noche"];const ks=Object.keys(G).sort((a,b)=>(orden.indexOf(a)+99*(orden.indexOf(a)<0))-(orden.indexOf(b)+99*(orden.indexOf(b)<0)));
+  $("#eh-pers").innerHTML=`<thead><tr><th>Área</th><th>Total</th><th>Asistieron</th><th>Faltaron</th><th>Injustif.</th></tr></thead><tbody>`
+    +ks.map(k=>{const g=G[k];return `<tr class="fin"><td><b>${esc(k)}</b></td><td><b>${fmt(g.p)}</b></td><td><b>${fmt(g.a)}</b></td><td>${fmt(g.f)}</td><td>${fmt(g.i)}</td></tr>`
+      +g.filas.map(r=>`<tr><td class="small">&nbsp;&nbsp;${esc(r.area)}</td><td>${fmt(r.programados)}</td><td>${fmt(r.asistio)}</td><td>${fmt(r.falto)}</td><td class="${r.injustificados?"neg":""}">${fmt(r.injustificados)}</td></tr>`).join("")}).join("")
+    +`<tr class="fin"><td><b>Total engaste</b></td><td><b>${fmt(R.reduce((s,r)=>s+r.programados,0))}</b></td><td><b>${fmt(R.reduce((s,r)=>s+r.asistio,0))}</b></td><td>${fmt(R.reduce((s,r)=>s+r.falto,0))}</td><td>${fmt(R.reduce((s,r)=>s+r.injustificados,0))}</td></tr></tbody>`}
+
+const SEG={CUADRA:["ok","Cuadra"],DIFIERE:["bad","No cuadra"],COPIA:["warn","Copia de caja final"],SOLO_EXCEL:["na","Solo Excel"],
+  SIN_SISTEMA:["na","Sin dato en sistema"],SIN_REAL:["warn","Sin días reales"],SIN_DATOS:["na","Sin datos"]};
+function seguimiento(){const G=D.seguimiento||{},F=G.filas||[],Y=G.sync||{};
+  $("#seg-sub").innerHTML=`Torre de control › Seguimiento operativo › Proceso productivo · ${fmt(G.archivos)} Excel leídos al ${esc((D.vivo||{}).hora||"")} · `
+   +(Y.ok?`SharePoint al día (${fmt(Y.descargados)} archivo(s) nuevos)`:`<span class="st warn" title="${esc(Y.error||"")}">SharePoint sin conexión: últimos archivos copiados</span> <span class="small">${esc(Y.error||"")}</span>`)
+   +` · Real = días que el Excel marca «cerrado» / «ya se fabricó» (12.Esterilización: lo tecleado hasta ayer) · cuadra si la diferencia es ≤ ${pct(G.tolerancia)}`;
+  if(!F.length){$("#seg-tab").innerHTML=`<tr><td>No hay Excel en ${esc(G.carpeta||"la carpeta de Proceso productivo")}. Ver docs/09 · paso SharePoint.</td></tr>`;$("#seg-dia").innerHTML="";return}
+  $("#seg-tab").innerHTML=`<thead><tr><th>Excel · área</th><th>Dato</th><th>Último día real</th><th>Excel</th><th>Sistema</th><th>Estado</th><th>Trabaj.</th><th>Acum. real Excel</th><th title="Mismos días en Excel y sistema">Acum. Excel / sistema (mismos días)</th><th>Plan hoy (Excel)</th><th>Modificado</th></tr></thead><tbody>`
+   +F.map(r=>{const e=SEG[r.estado]||["na",r.estado];return `<tr><td>${esc(r.archivo)}<div class="small">${esc(r.area)}</div></td><td>${esc(r.etiqueta)}</td>
+    <td>${r.ultimo_fecha?DS[dow(r.ultimo_fecha)]+" "+dm(r.ultimo_fecha):"—"}</td><td><b>${fmt(r.ultimo_excel)}</b></td><td>${fmt(r.ultimo_sistema)}</td>
+    <td style="text-align:left"><span class="st ${e[0]}">${e[1]}</span>${r.nota?`<div class="small" style="white-space:normal;max-width:300px">${esc(r.nota)}</div>`:""}</td>
+    <td>${fmt(r.trabajadores)}</td><td>${fmt(r.acum_excel)}</td><td>${r.acum_comun_excel!=null?fmt(r.acum_comun_excel)+" / "+fmt(r.acum_comun_sistema):"—"}</td>
+    <td>${fmt(r.plan_hoy)}</td><td class="small">${esc(r.modificado||"")}</td></tr>`}).join("")+"</tbody>";
+  $("#seg-dia").innerHTML=F.filter(r=>(r.diario||[]).length).map(r=>`<h3 style="margin-top:10px">${esc(r.archivo)} · ${esc(r.etiqueta)}</h3><div class="tw"><table><thead><tr><th>Día</th><th>Excel</th><th>Tipo</th><th>Sistema</th><th>Diferencia</th></tr></thead><tbody>`
+   +r.diario.map(d=>`<tr class="${d.real?"real":""}"><td>${DS[dow(d.fecha)]} ${dm(d.fecha)}</td><td>${fmt(d.excel)}</td><td>${d.real?"real":"plan"}</td><td>${fmt(d.sistema)}</td><td class="${d.real&&nz(d.sistema)&&d.excel<d.sistema?"neg":""}">${d.real&&nz(d.sistema)?fmt(d.excel-d.sistema):"—"}</td></tr>`).join("")+"</tbody></table></div>").join("")}
 
 /* ---------------- simulador (misma lógica que scm/simulacion.py) ---------------- */
 const S={};let SE=null;
@@ -302,8 +427,8 @@ function pintar(){const V=D.vivo||{};$("#sub").innerHTML=`Datos al ${dm(D.hoy)} 
     ?`producción en vivo ${esc(V.hora||"")}<span class="fuente vivo">● Producción</span>`
     :`Gold del ${esc(D.generado||"—")}<span class="fuente gold" title="${esc(V.error||"")}">▲ Sin conexión a producción (VPN): datos del último Gold</span>`)
     +` · PCP ${dm(D.backlog.fecha)}`;
-  hero();comp();flujo();areas();simInit();cumplir();backlog();personas();if(!$("#ia-msgs").children.length)ia();
-  $("#pie").textContent="Fuentes (producción, solo lectura): las mismas reglas de las pantallas de Satélite (engaste digitador, engastes probados, record productividad, acondicionado digitador, esterilización, secado) y de Power BI (Capacidad PCP, LC_Engaste, LC_Acondicionado), leídas en vivo y solo lectura de SatelliteCore y PROD_UNILENE2; PT = Kardex entregado a almacén por lote; caja final = UNIFICADO PCP, UNIFICADO PCP (backlog, metas, OF de México). Sin conexión se usa el último Gold. Meta L-V sin feriados."}
+  hero();comp();flujo();ciclo();engasteHora();areas();seguimiento();simInit();cumplir();backlog();personas();if(!$("#ia-msgs").children.length)ia();
+  $("#pie").textContent="Fuentes (producción, solo lectura): las mismas reglas de las pantallas de Satélite (engaste digitador, engastes probados, record productividad, acondicionado digitador, esterilización, secado) y de Power BI (Capacidad PCP, LC_Engaste, LC_Acondicionado), leídas en vivo y solo lectura de SatelliteCore y PROD_UNILENE2; PT = Kardex entregado a almacén por lote; caja final = UNIFICADO PCP, UNIFICADO PCP (backlog, metas, OF de México); Seguimiento operativo = Excel de SharePoint «Proceso productivo» (solo lectura, se bajan los que cambiaron en cada Actualizar). Sin conexión se usa el último Gold. Meta L-V sin feriados."}
 async function cargar(){if(location.protocol!=="file:"){try{const r=await fetch("/api/tablero");if(r.ok)D=await r.json()}catch(e){}}
   if(D)pintar();else document.querySelector("main").insertAdjacentHTML("beforeend","<p>Sin datos: ejecute la actualización.</p>")}
 cargar();

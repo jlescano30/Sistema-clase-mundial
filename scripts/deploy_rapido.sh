@@ -149,7 +149,7 @@ EOF
 fi
 docker run --rm --entrypoint python "$IMG" -c "import scm.api, scm.asesor, scm.satelite, scm.actualizar, pandas, pyodbc, fastapi" \
   && ok "La imagen importa la app (scm.api, asesor, satelite, actualizar, pyodbc, fastapi)" || die "La imagen no puede importar la app"
-docker run --rm --entrypoint sh "$IMG" -c 'test -f /app/scripts/job_torre.sh && test -f /app/dashboard/torre.html && test -f /app/dashboard/tablero.html && test -f /app/sql/ops/14_entregado_almacen_lote.sql && test -f /app/sql/ops/18_probado_dia.sql && test -f /app/dashboard/img/unilene-logo.png' \
+docker run --rm --entrypoint sh "$IMG" -c 'test -f /app/scripts/job_torre.sh && test -f /app/dashboard/torre.html && test -f /app/dashboard/tablero.html && test -f /app/sql/ops/14_entregado_almacen_lote.sql && test -f /app/sql/ops/18_probado_dia.sql && test -f /app/src/scm/proceso_productivo.py && test -f /app/sql/ops/20_engaste_hora.sql && test -f /app/src/scm/metas.py && test -f /app/dashboard/img/unilene-logo.png' \
   && ok "La imagen trae job_torre.sh, torre/tablero, sql/ops y el logo" || die "Faltan archivos dentro de la imagen"
 docker compose run --rm --no-deps --user root --entrypoint chown api -R "$UID_CONT:$UID_CONT" /app/data >/dev/null && ok "Permisos de data/ para uid $UID_CONT"
 docker compose run --rm --no-deps --user root --entrypoint chown job -R "$UID_CONT:$UID_CONT" /datos >/dev/null && ok "Permisos de la carpeta de datos para uid $UID_CONT"

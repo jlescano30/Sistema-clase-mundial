@@ -1,0 +1,152 @@
+"""Excel de «Proceso productivo» (SharePoint): real vs plan y cruce con el sistema. Datos sintéticos."""
+import datetime as dt
+
+import openpyxl
+import pytest
+
+from scm import proceso_productivo as pp
+from scm import tablero
+
+HOY = dt.date(2026, 11, 11)
+
+
+def _dias(ws, encabezado, filas, fila_h=5):
+    """Hoja «Dias» con el encabezado partido en 2 filas, como los Excel reales."""
+    for c, (a, b) in enumerate(encabezado, 1):
+        ws.cell(fila_h, c, a)
+        ws.cell(fila_h + 1, c, b)
+    for i, fila in enumerate(filas):
+        for c, v in enumerate(fila, 1):
+            ws.cell(fila_h + 2 + i, c, v)
+
+
+@pytest.fixture
+def carpeta(tmp_path):
+    enc = [("Fecha", ""), ("dia de", "semana"), ("Status", ""), ("peso de", "operacion"), ("cantidad", "de engaste"),
+           ("numero de", "trabajadores total")]
+    wb = openpyxl.Workbook()
+    wb.active.title = "General"
+    _dias(wb.create_sheet("Dias"), enc, [
+        (dt.datetime(2026, 11, 2), "lun", "cerrado", "no aplica", 85_935, 30),
+        (dt.datetime(2026, 11, 3), "mar", "cerrado", "no aplica", 105_977, 31),
+        (dt.datetime(2026, 11, 10), "mar", "cerrado", "no aplica", 103_299, 42),
+        (dt.datetime(2026, 11, 11), "mié", "visita del papa", 0.8, 91_800, None),   # plan tecleado: no es real
+        (dt.datetime(2026, 11, 12), "jue", "", 1, "=G12*8.5", None)])               # plan por fórmula
+    wb.save(tmp_path / "05.Engaste N.xlsx")
+
+    enc_e = [("Fecha", ""), ("día de", "semana"), ("observaciones", "1"), ("peso de", "operación"),
+             ("cantidad de", "esterilizado proyecto")]
+    wb = openpyxl.Workbook()
+    _dias(wb.create_sheet("Dias"), enc_e, [
+        (dt.datetime(2026, 11, 8), "dom", "ya se fabrico", "no aplica", 24_263),
+        (dt.datetime(2026, 11, 9), "lun", "", 1, 99_370),        # sin marca pero tecleado antes de hoy: real
+        (dt.datetime(2026, 11, 11), "mié", "", 1, 12_753)])      # hoy: aún no es real
+    wb.save(tmp_path / "12.Esterilización.xlsx")
+
+    enc_s = [("Fecha", ""), ("dia de", "semana"), ("observaciones", "1"), ("peso de", "operacion"), ("cantidad", "de ensobrado")]
+    wb = openpyxl.Workbook()
+    _dias(wb.create_sheet("Dias"), enc_s, [(dt.datetime(2026, 11, d), "", "ya se fabrico", "no aplica", v)
+                                           for d, v in ((2, 31_744), (3, 20_996), (4, 24_312))])
+    wb.save(tmp_path / "08.Ensobrado.xlsx")
+    wb = openpyxl.Workbook()
+    wb.save(tmp_path / "~$05.Engaste N.xlsx")  # archivo de bloqueo de Excel: se ignora
+    return tmp_path
+
+
+def test_real_es_lo_marcado_cerrado_y_el_plan_no(carpeta):
+    arch = {a["archivo"]: a for a in pp.leer(carpeta, HOY)}
+    assert "~$05.Engaste N.xlsx" not in arch
+    s = arch["05.Engaste N.xlsx"]["series"][0]
+    assert s["sistema"] == "engaste" and s["etiqueta"] == "Engaste"
+    reales = {f: v for f, (v, r) in s["dias"].items() if r}
+    assert reales == {dt.date(2026, 11, 2): 85_935, dt.date(2026, 11, 3): 105_977, dt.date(2026, 11, 10): 103_299}
+    assert s["dias"][HOY] == (91_800, False)
+    assert s["trabajadores"][dt.date(2026, 11, 10)] == 42
+
+
+def test_esterilizacion_cuenta_lo_tecleado_hasta_ayer(carpeta):
+    s = next(a for a in pp.leer(carpeta, HOY) if a["orden"] == "12")["series"][0]
+    assert s["sistema"] == "esterilizado"
+    assert s["dias"][dt.date(2026, 11, 9)] == (99_370, True) and s["dias"][HOY] == (12_753, False)
+
+
+def test_cruce_con_sistema(carpeta):
+    sistema = {"engaste": {dt.date(2026, 11, 2): 85_935, dt.date(2026, 11, 3): 105_977, dt.date(2026, 11, 10): 108_452},
+               "esterilizado": {dt.date(2026, 11, 8): 24_263, dt.date(2026, 11, 9): 99_370},
+               "caja_final": {dt.date(2026, 11, 2): 31_744, dt.date(2026, 11, 3): 20_996, dt.date(2026, 11, 4): 24_312}}
+    f = {r["archivo"]: r for r in pp.cruce(pp.leer(carpeta, HOY), sistema, HOY)}
+    eng = f["05.Engaste N.xlsx"]
+    assert eng["ultimo_fecha"] == "2026-11-10" and eng["estado"] == "DIFIERE"   # 103 299 vs 108 452 (-4.8 %)
+    assert eng["acum_comun_excel"] == 85_935 + 105_977 + 103_299 and eng["plan_hoy"] == 91_800
+    assert f["12.Esterilización.xlsx"]["estado"] == "CUADRA"
+    assert f["08.Ensobrado.xlsx"]["estado"] == "COPIA"                            # copió la caja final del PCP
+    assert [r["orden"] for r in pp.cruce(pp.leer(carpeta, HOY), sistema, HOY)] == ["05", "08", "12"]  # orden del flujo
+
+
+def test_sin_credenciales_no_falla(monkeypatch, tmp_path):
+    monkeypatch.setenv("SCM_PROCESO_DIR", str(tmp_path / "no_existe"))
+    monkeypatch.delenv("SCM_SP_PROCESO_URL", raising=False)
+    monkeypatch.setattr(pp, "_ESTADO", {"hasta": 0.0, "resultado": None, "sync": None})
+    monkeypatch.setattr("scm.sharepoint._cargar_env", lambda: None)
+    r = pp.obtener(HOY)
+    assert r["archivos"] == [] and not r["sync"]["ok"] and "SCM_SP_PROCESO_URL" in r["sync"]["error"]
+
+
+def test_tablero_incluye_seguimiento(monkeypatch, carpeta):
+    from test_tablero_eficiencia import _vivo_falso
+    monkeypatch.setattr(tablero, "_vivo", _vivo_falso)
+    monkeypatch.setattr(tablero, "_foto_pcp", lambda: {})
+    monkeypatch.setattr(tablero, "_registro_pcp", lambda d, h: tablero.pd.DataFrame())
+    monkeypatch.setattr(pp, "obtener", lambda hoy=None: {"archivos": pp.leer(carpeta, HOY), "carpeta": str(carpeta),
+                                                         "sync": {"ok": False, "error": "sin Graph"}})
+    d = tablero.datos({})
+    seg = d["seguimiento"]
+    assert seg["archivos"] == 3 and {r["archivo"] for r in seg["filas"]} >= {"05.Engaste N.xlsx", "12.Esterilización.xlsx"}
+
+
+def test_metas_y_mexico_por_cliente(tmp_path):
+    from scm import metas
+    m = metas.metas(tmp_path)  # sin 01.Original: valores confirmados al 13/11
+    assert m["total"] == 9_692_912 and [c["meta"] for c in m["componentes"]] == [5_912_912, 575_000, 1_243_000, 599_000, 1_013_000, 350_000]
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "General"
+    for fila in [("Resumen",), ("Mexico", 6_000_000), ("Nov Nacional", 575_000), ("Nov Exportaciones", 1_243_000),
+                 ("Dic Nacional", 599_000), ("Dic Exportaciones", 1_013_000), ("Imprevistos + oportunidades", 350_000),
+                 ("Gran total", 9_780_000)]:
+        ws.append(list(fila))
+    wb.save(tmp_path / "01.Original.xlsx")
+    m = metas.metas(tmp_path)
+    assert m["componentes"][0]["meta"] == 6_000_000 and m["total"] == 9_780_000 and "01.Original" in m["fuente"]
+    df = tablero.pd.DataFrame({"seg": ["LICITACION_MX", "SIN_OF_EN_PCP", "SIN_OF_EN_PCP", "NACIONAL"], "cliente_id": [7, 7, 8, 7]})
+    assert list(tablero._mexico_por_cliente(df, "seg")) == ["LICITACION_MX", "LICITACION_MX", "SIN_OF_EN_PCP", "NACIONAL"]
+
+
+def test_engaste_hora_y_ciclo():
+    eh = tablero.pd.DataFrame([
+        {"fecha": "2026-11-13", "hora": 7, "grupo": "NAPO_450", "cantidad": 563, "maquinas": 3, "engastadores": 3, "registros": 2},
+        {"fecha": "2026-11-13", "hora": 7, "grupo": "NAPO_476", "cantidad": 814, "maquinas": 2, "engastadores": 2, "registros": 2},
+        {"fecha": "2026-11-13", "hora": None, "grupo": "NAPO_450", "cantidad": 563, "maquinas": 3, "engastadores": 3, "registros": 2}])
+    asi = tablero.pd.DataFrame([{"f": HOY, "id_centro_proceso": 4, "area": "ENGASTE - NAPO 450 - 2 PISO", "programados": 24, "asistio": 19,
+                                 "falto": 5, "vacaciones": 0, "permisos": 0, "injustificados": 5}])
+    r = tablero._engaste_hora({"engaste_hora": eh, "asistencia": asi}, HOY)
+    d = r["dias"]["2026-11-13"]
+    assert d["horas"][0]["real"] == {"NAPO_450": 563, "NAPO_476": 814} and d["dia"]["NAPO_450"]["maquinas"] == 3
+    assert r["personas"][0]["grupo"] == "Planta 1 · Napo 450" and r["personas"][0]["asistio"] == 19
+    p = r["parametros"]  # simulador: 23 + 17 máquinas operativas × 9 h ≈ 115 411
+    cap = 9 * ((p["p1_total"] - p["p1_inoperativas"]) * p["und_dia_redondo"] + (p["p2_total"] - p["p2_inoperativas"]) * p["und_dia_cuadrado"]) / p["horas_efectivas"]
+    assert abs(cap - 115_411) < 10
+    cv = tablero.pd.DataFrame([
+        {"orden_fabricacion": "A1", "item": "X", "plan_of": 1000, "cliente_id": 1, "programado": None, "fecha_programada": None,
+         "fecha_dispensado": "2026-11-05", "engastado": 1000, "fecha_ult_engaste": None, "acondicionado": 600, "esterilizado": 500,
+         "fecha_ult_acond": None, "secado": 0, "en_cc": 0, "pt": 0, "fecha_ult_pt": None},
+        {"orden_fabricacion": "B2", "item": "Y", "plan_of": 500, "cliente_id": 2, "programado": None, "fecha_programada": None,
+         "fecha_dispensado": None, "engastado": 0, "fecha_ult_engaste": None, "acondicionado": 0, "esterilizado": 0,
+         "fecha_ult_acond": None, "secado": 0, "en_cc": 0, "pt": 0, "fecha_ult_pt": None},
+        {"orden_fabricacion": "C3", "item": "Z", "plan_of": 100, "cliente_id": 2, "programado": None, "fecha_programada": None,
+         "fecha_dispensado": "2026-10-01", "engastado": 100, "fecha_ult_engaste": None, "acondicionado": 100, "esterilizado": 100,
+         "fecha_ult_acond": None, "secado": 0, "en_cc": 0, "pt": 100, "fecha_ult_pt": None}])   # C3 ya entregó: no cuenta
+    c = tablero._ciclo({"ciclo": cv}, {})
+    t = c["segmentos"][0]
+    assert t["ofs"] == 2 and t["plan"] == 1500 and t["por_dispensar"] == 500 and t["por_acondicionar"] == 400
+    assert t["por_esterilizar"] == 100 and t["por_entregar"] == 500 and t["por_etapa"] == {"Esterilizado / secado": 1, "Programada": 1}

@@ -47,9 +47,9 @@ CLAVES_PROHIBIDAS = {"nombre", "nombres", "apellidos", "apellido", "nombre_perso
                      "nombre_engastador", "nombre_probador", "nombre_digitador", "dni"}
 
 # --- meta y estándares de engaste (negocio, confirmados por Producción) --------------------------------------------
-META_TOTAL = 9_064_608
-META_MEXICO = 5_764_608
-META_REG_NOV, META_REG_DIC = 1_600_000, 1_700_000
+META_TOTAL = 9_692_912                       # scm.metas (01.Original · Resumen)
+META_MEXICO = 5_912_912
+META_REG_NOV, META_REG_DIC = 1_818_000, 1_612_000   # nacional + exportación (imprevistos 350,000 aparte)
 INICIO = dt.date(2026, 11, 2)
 FIN_PT = dt.date(2027, 1, 4)
 FIN_ENGASTE_DEF = dt.date(2026, 12, 27)      # PT 04/01 menos 8 días de ciclo (igual que scm.parte)

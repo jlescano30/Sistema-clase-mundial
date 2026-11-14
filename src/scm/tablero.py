@@ -26,12 +26,22 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import monitor, parte, simulacion
+from scm import metas, monitor, parte, simulacion
 from scm.store import GoldStore, registros
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "dashboard"
-META = {"total": monitor.META_TOTAL, "mexico": 5_764_608, "reg_nov": 1_600_000, "reg_dic": 1_700_000}
+_M = metas.DEFECTO  # 01.Original · Resumen (scm.metas); en datos() se relee del Excel si está en la carpeta
+META = {"total": metas.TOTAL_DEFECTO, "mexico": _M["mexico"], "reg_nov": _M["nov_nac"] + _M["nov_exp"],
+        "reg_dic": _M["dic_nac"] + _M["dic_exp"], "imprevistos": _M["imprevistos"]}
+# Engaste por hora (Simulador engaste.xlsx): dado redondo (Napo 450) 2 300 y dado cuadrado (Napo 476) 3 300 engastes por
+# máquina en 8.5 h efectivas; 9 horas de trabajo por turno (almuerzo 12–13). 44 máquinas, 4 inoperativas (2 + 2): con
+# 23 + 17 máquinas sale 115 411 = «capacidad según asistencia» del simulador.
+ENGASTE_HORA = {"p1_total": 25, "p1_inoperativas": 2, "p2_total": 19, "p2_inoperativas": 2, "noche_maquinas": 13,
+                "und_dia_redondo": 2300, "und_dia_cuadrado": 3300, "horas_efectivas": 8.5,
+                "dia_ini": 7, "dia_fin": 17, "almuerzo": 12, "noche_ini": 19, "noche_fin": 5, "refrigerio_noche": 0,
+                "alerta": 0.90}
+GRUPO_AREA = (("NOCHE", "Turno noche"), ("450", "Planta 1 · Napo 450"), ("476", "Planta 2 · Napo 476"))
 # Áreas con dueño. etapa_gold: de dónde sale el real; lead: días calendario que el área debe terminar antes del PT (04/01)
 # Flujo de fabricación (FlujoFabricacionSutura.png): engastar -> acondicionar (enrollado, ensobrado, etiquetado, sellado)
 # -> esterilizar -> secado -> encajado -> control de calidad. Una tarjeta por líder; «subs» = columnas extra del día a día.
@@ -124,7 +134,8 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
 
     real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · sub {etapa: {columna: {fecha: valor}}} · colas {etapa: foto}
     pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
-    out = {"real": {}, "pres": {}, "sub": {}, "colas": {}, "anomalias": [], "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(), "ok": False, "error": None,
+    out = {"real": {}, "pres": {}, "sub": {}, "colas": {}, "anomalias": [], "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(),
+           "engaste_hora": pd.DataFrame(), "ciclo": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
            "hora": dt.datetime.now().strftime("%d/%m %H:%M")}
     if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
         out["error"] = _SIN_RED["error"]
@@ -152,6 +163,12 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             kx = ops.consultar("entregado_almacen", desde, hasta, cn)
             ce = ops.consultar("cola_esterilizacion", hasta, hasta, cn, usar_cache=False)
             cs = ops.consultar("cola_secado", hasta, hasta, cn, usar_cache=False)
+            for clave, nombre, d1, cache in (("engaste_hora", "engaste_hora", hasta - dt.timedelta(days=1), False),
+                                             ("ciclo", "ciclo_vida_of", parte.INICIO, True)):
+                try:
+                    out[clave] = ops.consultar(nombre, d1, hasta, cn, usar_cache=cache)
+                except Exception as ex:  # una consulta lenta no tumba el tablero
+                    out["avisos"].append(f"{nombre}: {str(ex)[:150]}")
         finally:
             cn.close()
         real, pres, efic, sub = out["real"], out["pres"], out["efic"], out["sub"]
@@ -214,8 +231,9 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             for f, v in en.groupby("f").cantidad.sum().items():
                 if v:
                     real.setdefault("ENCAJADO", {})[f] = float(v)
-            seg = semana.mapa_segmento(g)
+            seg = _segmento_of(g)
             en["seg"] = en.lote.astype(str).str.strip().map(seg).fillna("SIN_OF_EN_PCP")
+            en["seg"] = _mexico_por_cliente(en, "seg")
             for (f, s), v in en.groupby(["f", "seg"]).cantidad.sum().items():
                 out["pt_seg"].setdefault(s, {})[f] = float(v)
         if len(asi):
@@ -232,6 +250,155 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             _SIN_RED.update(hasta=time.time() + 60, error=out["error"])
         print(f"[tablero] producción en vivo no disponible: {ex}")
     return out
+
+
+def _segmento_of(g: dict) -> dict:
+    """OF -> LICITACION_MX / EXPORTACION / NACIONAL (canal del PCP; licitaciones no México cuentan como nacional)."""
+    from scm import semana
+    seg = semana.mapa_segmento(g)
+    canal = {}
+    for k in ("plan_pcp_of", "lotes_pcp"):  # el PCP vigente pisa a la BD antigua
+        t = g.get(k)
+        if t is not None and len(t) and {"orden_fabricacion", "canal"} <= set(t.columns):
+            canal.update(zip(t.orden_fabricacion.astype(str).str.strip(), t.canal.astype(str)))
+    out = {}
+    for of_, s_ in seg.items():
+        if s_ == "LICITACION_MX":
+            out[of_] = s_
+        else:
+            out[of_] = "EXPORTACION" if metas._txt(canal.get(of_, "")).startswith("export") else "NACIONAL"
+    return out
+
+
+def _mexico_por_cliente(df: pd.DataFrame, col: str) -> pd.Series:
+    """OF que aún no están en el PCP: si su cliente (código del ERP, sin nombre) es uno de los clientes de las OF que el PCP
+    marca como México (Birmex / Insomed / Impoexpo), también es México. Se aprende de los mismos datos en cada consulta;
+    SCM_CLIENTES_MX="123,456" agrega códigos a mano."""
+    import os
+    seg = df[col].copy()
+    if "cliente_id" not in df:
+        return seg
+    cid = pd.to_numeric(df.cliente_id, errors="coerce")
+    ids = set(cid[seg == "LICITACION_MX"].dropna().astype(int))
+    ids |= {int(x) for x in os.environ.get("SCM_CLIENTES_MX", "").replace(";", ",").split(",") if x.strip().isdigit()}
+    seg[(seg == "SIN_OF_EN_PCP") & cid.isin(ids)] = "LICITACION_MX"
+    return seg
+
+
+def _grupo_area(area: str) -> str:
+    a = str(area or "").upper()
+    for clave, nombre in GRUPO_AREA:
+        if clave in a:
+            return nombre
+    return "Otros (especialidad, líder, digitación)"
+
+
+def _engaste_hora(viv: dict, hoy: dt.date) -> dict:
+    """Engaste probado por hora y planta (TBDEngasteAvances) + personal de engaste por área (asignación de Satélite)."""
+    eh = viv.get("engaste_hora", pd.DataFrame())
+    dias = {}
+    if len(eh):
+        eh = eh.assign(f=pd.to_datetime(eh.fecha).dt.date.astype(str))
+        for f, x in eh.groupby("f"):
+            h = x[x.hora.notna()]
+            horas = []
+            if len(h):
+                piv = h.pivot_table(index="hora", columns="grupo", values="cantidad", aggfunc="sum").fillna(0)
+                maq = h.pivot_table(index="hora", columns="grupo", values="maquinas", aggfunc="sum").fillna(0)
+                horas = [{"hora": int(i), "real": {k: float(v) for k, v in r.items() if v},
+                          "maquinas": {k: int(v) for k, v in maq.loc[i].items() if v}} for i, r in piv.iterrows()]
+            d = x[x.hora.isna()]
+            dias[f] = {"horas": horas, "dia": {r.grupo: {"cantidad": float(r.cantidad), "maquinas": int(r.maquinas),
+                                                          "engastadores": int(r.engastadores)} for r in d.itertuples()}}
+    personas = []
+    asi = viv.get("asistencia", pd.DataFrame())
+    if len(asi) and "f" in asi:
+        a = asi[(asi.id_centro_proceso == 4) & (asi.f <= hoy)]
+        if len(a):
+            dia = a.f.max()
+            for r in a[a.f == dia].itertuples():
+                personas.append({"fecha": str(dia), "area": str(r.area), "grupo": _grupo_area(r.area),
+                                 "probado": "PROBADO" in str(r.area).upper(), "programados": int(r.programados),
+                                 "asistio": int(r.asistio), "falto": int(r.falto), "vacaciones": int(r.vacaciones),
+                                 "permisos": int(r.permisos), "injustificados": int(r.injustificados)})
+    return {"dias": dias, "parametros": ENGASTE_HORA, "personas": personas,
+            "fuente": "Satélite en vivo: engaste probado por hora (TBDEngasteAvances, lo registra el probador); planta y turno "
+                      "= área asignada ese día (Asignación de personal). El digitador de engaste (cifra de Power BI) se carga "
+                      "en la madrugada siguiente, por eso el día en curso se sigue con el probado."}
+
+
+ETAPAS_CICLO = [("plan", "Plan de las OF (ERP)"), ("dispensado", "Dispensado"), ("engastado", "Engastado"),
+                ("acondicionado", "Acondicionado"), ("esterilizado", "Esterilizado"), ("secado", "Secado (absorbibles)"),
+                ("en_cc", "En control de calidad"), ("pt", "PT entregado a almacén")]
+
+
+def _ciclo(viv: dict, g: dict) -> dict:
+    """Ciclo de vida de las OF abiertas (con movimiento desde el 02/11): cuánto pasó por cada etapa y dónde se acumula."""
+    cv = viv.get("ciclo", pd.DataFrame())
+    if not len(cv):
+        return {"segmentos": [], "ofs": [], "etapas": ETAPAS_CICLO, "fecha": None}
+    x = cv.copy()
+    for c in ("plan_of", "programado", "engastado", "acondicionado", "esterilizado", "secado", "en_cc", "pt"):
+        x[c] = pd.to_numeric(x[c], errors="coerce").fillna(0.0)
+    x["plan"] = x.plan_of.where(x.plan_of > 0, x.programado)
+    x = x[(x.plan > 0) & ~(x.pt >= 0.98 * x.plan)].copy()   # abiertas: aún no entregan su plan a almacén
+    x["dispensado"] = x.plan.where(x.fecha_dispensado.notna() | (x.engastado > 0), 0.0)
+    seg = _segmento_of(g)
+    x["segmento"] = x.orden_fabricacion.astype(str).str.strip().map(seg).fillna("SIN_OF_EN_PCP")
+    x["segmento"] = _mexico_por_cliente(x, "segmento")
+    cap = lambda a, b: (a - b).clip(lower=0)
+    x["por_dispensar"] = x.plan - x.dispensado
+    x["por_engastar"] = cap(x.dispensado, x.engastado)
+    x["por_acondicionar"] = cap(x.engastado, x.acondicionado)
+    x["por_esterilizar"] = cap(x.acondicionado, x.esterilizado)
+    x["por_entregar"] = cap(x.esterilizado, x.pt)            # secado + control de calidad + traslado a almacén
+
+    def etapa(r):
+        if r.esterilizado > 0:
+            return "En control de calidad" if r.en_cc > 0 else "Esterilizado / secado"
+        if r.acondicionado > 0:
+            return "En acondicionado"
+        if r.engastado > 0:
+            return "En engaste"
+        return "Dispensada" if r.dispensado > 0 else "Programada"
+    x["etapa"] = x.apply(etapa, axis=1) if len(x) else []
+    nombres = {"LICITACION_MX": "México", "NACIONAL": "Nacional", "EXPORTACION": "Exportación", "SIN_OF_EN_PCP": "Sin OF en el PCP"}
+    cols = [k for k, _ in ETAPAS_CICLO] + ["por_dispensar", "por_engastar", "por_acondicionar", "por_esterilizar", "por_entregar"]
+    segs = []
+    for clave, sub in [("TOTAL", x)] + [(k, x[x.segmento == k]) for k in nombres if (x.segmento == k).any()]:
+        segs.append({"id": clave, "nombre": "Total" if clave == "TOTAL" else nombres[clave], "ofs": int(len(sub)),
+                     **{c: float(sub[c].sum()) for c in cols},
+                     "por_etapa": {str(k): int(v) for k, v in sub.etapa.value_counts().items()}})
+    mx = x[x.segmento == "LICITACION_MX"].assign(pend=lambda d: d.plan - d.pt).sort_values("pend", ascending=False).head(15)
+    ofs = [{"of": r.orden_fabricacion, "item": r.item, "plan": r.plan, "engastado": r.engastado, "acondicionado": r.acondicionado,
+            "esterilizado": r.esterilizado, "en_cc": r.en_cc, "pt": r.pt, "etapa": r.etapa} for r in mx.itertuples()]
+    return {"segmentos": segs, "ofs": ofs, "etapas": ETAPAS_CICLO, "fecha": str(dt.date.today()),
+            "fuente": "sql/ops/19_ciclo_vida_of.sql: programación (TBDDividirProgramacion), dispensación (TBDDispensacionHistorica), "
+                      "engaste (TBMEngasteDigitador), acondicionado y esterilizado (TBMAcondicionadoDigitador + ciclo), secado "
+                      "(SecadoRecepcionDet), control de calidad (TBMLOControlCalidad + WH_ControlCalidad) y PT (Kardex). "
+                      "Acumulado de la vida de cada OF abierta con movimiento desde el 02/11."}
+
+
+def _series_sistema(viv: dict, real: dict, sub: dict) -> dict[str, dict]:
+    """Serie diaria del sistema con la que cuadra cada columna de los Excel de «Proceso productivo»."""
+    s = sub.get
+    return {"engaste_pbi": {f: v[0] for (e, f), v in viv["efic"].items() if e == "ENGASTE" and v[0]},  # ítems PS% (05.Engaste N)
+            "engaste": real.get("ENGASTE", {}), "sellado": s("ACONDICIONADO", {}).get("Sellado (Satélite)", {}),
+            "ensobrado": s("ACONDICIONADO", {}).get("Ensobrado", {}), "esterilizado": real.get("ESTERILIZADO", {}),
+            "secado": real.get("SECADO", {}), "pt": real.get("ENCAJADO", {}),
+            "caja_final": s("ENCAJADO", {}).get("Caja final (PCP)", {})}
+
+
+def _seguimiento(viv: dict, real: dict, sub: dict, hoy: dt.date) -> dict:
+    """Excel de SharePoint «Seguimiento operativo / Proceso productivo» cruzados con el sistema (scm.proceso_productivo)."""
+    try:
+        from scm import proceso_productivo as pp
+        r = pp.obtener(hoy)
+        filas = pp.cruce(r["archivos"], _series_sistema(viv, real, sub), hoy)
+        return {"filas": filas, "sync": r["sync"], "carpeta": r["carpeta"], "archivos": len(r["archivos"]),
+                "tolerancia": pp.TOLERANCIA}
+    except Exception as ex:  # nunca tumba el tablero
+        return {"filas": [], "sync": {"ok": False, "error": str(ex)[:200]}, "archivos": 0}
 
 
 def _registro_pcp(desde: dt.date, hasta: dt.date) -> pd.DataFrame:
@@ -277,6 +444,15 @@ def datos(g: dict, generado: str = "") -> dict:
     for f, v in zip(rp.get("fechas", []), rp.get("encajado", [])):  # encajado «caja final» que anota el PCP
         if _num(v):
             sub.setdefault("ENCAJADO", {}).setdefault("Caja final (PCP)", {})[dt.date.fromisoformat(f)] = float(v)
+    seguimiento = _seguimiento(viv, real, sub, hoy)
+    try:
+        from scm import proceso_productivo as pp
+        mt = metas.metas(pp.carpeta())
+    except Exception:
+        mt = metas.metas(None)
+    mval = {c["id"]: c["meta"] for c in mt["componentes"]}
+    META.update(total=mt["total"], mexico=mval["mexico"], reg_nov=mval["nov_nac"] + mval["nov_exp"],
+                reg_dic=mval["dic_nac"] + mval["dic_exp"], imprevistos=mval["imprevistos"])
     prod = g.get("dim_productividad_proceso", pd.DataFrame())
     upd = {r.proceso_scm: _num(r.und_persona_dia) for r in prod.itertuples()} if len(prod) else {}
     md = g.get("fact_monitor_dia", pd.DataFrame())
@@ -300,23 +476,27 @@ def datos(g: dict, generado: str = "") -> dict:
                + "); en proceso = engastado de México")
     nota_nov = f"PT ingresado a almacén en noviembre (PCP {foto.get('fecha', '')})"
     nota_dic = "Empieza el 01/12"
-    if viv["pt_seg"]:  # producción: Kardex entregado a almacén por lote, cruzado con el PCP (OF -> segmento)
+    vam = {"mexico": pt_mx, "nov_nac": pt_reg_nov, "nov_exp": 0.0, "dic_nac": pt_dic, "dic_exp": 0.0}
+    notas = {"mexico": nota_mx, "nov_nac": nota_nov + " (sin separar nacional / exportación)", "nov_exp": "Sin conexión: incluido en nacional",
+             "dic_nac": nota_dic, "dic_exp": "Sin conexión: incluido en nacional"}
+    if viv["pt_seg"]:  # producción: Kardex entregado a almacén por lote, cruzado con el PCP (OF -> México / canal)
         ps = viv["pt_seg"]
         suma = lambda segs, d1, d2: sum(v for s in segs for f, v in ps.get(s, {}).items() if d1 <= f <= d2)
-        otros = [s for s in ps if s != "LICITACION_MX"]
-        pt_mx = suma(["LICITACION_MX"], parte.INICIO, parte.FIN_PT)
-        pt_reg_nov = suma(otros, dt.date(2026, 11, 1), dt.date(2026, 11, 30))
-        pt_dic = suma(otros, dt.date(2026, 12, 1), parte.FIN_PT)
-        k = "Kardex en vivo (entregado a almacén por lote = OF, segmento del PCP)"
-        nota_mx = f"PT de OF México desde el 02/11 · {k}; en proceso = engastado de México"
-        nota_nov = f"PT regular + otras licitaciones entregado en noviembre · {k}"
-        nota_dic = f"PT regular entregado desde el 01/12 · {k}"
-    comp = [
-        {"id": "mexico", "nombre": "Proyecto México · 1.ª entrega", "meta": META["mexico"], "vamos": pt_mx,
-         "en_proceso": _num(ph.get("mexico_acumulado")), "nota": nota_mx},
-        {"id": "reg_nov", "nombre": "Regulares noviembre", "meta": META["reg_nov"], "vamos": pt_reg_nov, "nota": nota_nov},
-        {"id": "reg_dic", "nombre": "Regulares diciembre", "meta": META["reg_dic"], "vamos": pt_dic, "nota": nota_dic},
-    ]
+        nov, dic = (dt.date(2026, 11, 1), dt.date(2026, 11, 30)), (dt.date(2026, 12, 1), parte.FIN_PT)
+        nac = ["NACIONAL", "SIN_OF_EN_PCP"]
+        vam = {"mexico": suma(["LICITACION_MX"], parte.INICIO, parte.FIN_PT), "nov_nac": suma(nac, *nov),
+               "nov_exp": suma(["EXPORTACION"], *nov), "dic_nac": suma(nac, *dic), "dic_exp": suma(["EXPORTACION"], *dic)}
+        k = "Kardex en vivo: entregado a almacén por lote (= OF), segmento y canal del UNIFICADO PCP"
+        sin_of = sum(ps.get("SIN_OF_EN_PCP", {}).values())
+        notas = {"mexico": f"PT de OF México desde el 02/11 · {k}; en proceso = engastado de México",
+                 "nov_nac": f"PT de OF no México con canal distinto de Exportación (incluye {sin_of:,.0f} und de lotes sin OF en el PCP) · {k}",
+                 "nov_exp": f"PT de OF con canal Exportación en noviembre · {k}",
+                 "dic_nac": f"Desde el 01/12 · {k}", "dic_exp": f"Desde el 01/12 · {k}"}
+    exceso = sum(max(0.0, vam[c["id"]] - c["meta"]) for c in mt["componentes"] if c["id"] in vam and c["id"] != "mexico")
+    vam["imprevistos"] = exceso
+    notas["imprevistos"] = "Lo que se entregue por encima de las metas de nacional y exportación (pedidos de oportunidad, imprevistos)"
+    comp = [{"id": c["id"], "nombre": c["nombre"], "meta": c["meta"], "vamos": vam.get(c["id"], 0.0), "nota": notas.get(c["id"], ""),
+             **({"en_proceso": _num(ph.get("mexico_acumulado"))} if c["id"] == "mexico" else {})} for c in mt["componentes"]]
     for c in comp:
         c["falta"] = max(0.0, c["meta"] - c["vamos"])
         c["pct"] = c["vamos"] / c["meta"] if c["meta"] else 0
@@ -359,7 +539,8 @@ def datos(g: dict, generado: str = "") -> dict:
         f_reg = _num(mp.get(a["falta"]))
         if f_reg is not None:
             f_reg = max(0.0, f_reg - ((mp.get("meta") or META["reg_nov"]) - META["reg_nov"]))
-        falta = max(0.0, META["mexico"] - mx_hecho) + (f_reg if f_reg is not None else META["reg_nov"]) + META["reg_dic"]
+        falta = (max(0.0, META["mexico"] - mx_hecho) + (f_reg if f_reg is not None else META["reg_nov"]) + META["reg_dic"]
+                 + META["imprevistos"])
         if a["id"] == "engaste" and _num(ph.get("falta_engastar")):
             falta = float(ph["falta_engastar"])
             pg = g.get("fact_parte_diario", pd.DataFrame())
@@ -380,7 +561,10 @@ def datos(g: dict, generado: str = "") -> dict:
             std = sum(f["hicimos"] for f in u5) / sum(f["personas"] for f in u5)
         ef_d = [viv["efic"][(a["etapa"], d)] for d in dias if d < hoy and (a["etapa"], d) in viv["efic"]]
         ef_den = sum(x[1] for x in ef_d)
-        areas.append({**a, "dias": filas, "hecho": hecho, "falta": falta, "fin": str(fin), "dias_restantes": len(dlv),
+        exa = [f for f in seguimiento.get("filas", []) if f.get("tablero") == a["id"] and f.get("estado") != "COPIA"]
+        excel = ({"archivo": exa[0]["archivo"], "plan_hoy": exa[0].get("plan_hoy"), "plan_restante": exa[0].get("plan_restante"),
+                  "cabecera": exa[0].get("cabecera") or {}, "estado": exa[0].get("estado")} if exa else None)
+        areas.append({**a, "dias": filas, "excel": excel, "hecho": hecho, "falta": falta, "fin": str(fin), "dias_restantes": len(dlv),
                       "hoy_debe": hoy_debe and round(hoy_debe), "ritmo": ritmo and round(ritmo), "und_persona_std": std and round(std),
                       "personas_necesarias": math.ceil(hoy_debe / std) if hoy_debe and std else None,
                       "ultimo": ult, "sin_datos": not cerr, "sin_fuente": sin_fuente,
@@ -450,7 +634,9 @@ def datos(g: dict, generado: str = "") -> dict:
     return {"generado": generado, "hoy": str(hoy), "meta": {**META, "entregado": entregado, "falta": META["total"] - entregado,
             "componentes": comp}, "alerta": alerta, "areas": areas, "backlog": backlog, "asistencia": asist, "parte": ph,
             "simulacion": sim, "recomendaciones": recs,
-            "vivo": {"ok": viv["ok"], "hora": viv["hora"], "error": viv["error"]}, "anomalias": viv["anomalias"]}
+            "vivo": {"ok": viv["ok"], "hora": viv["hora"], "error": viv["error"]}, "anomalias": viv["anomalias"],
+            "seguimiento": seguimiento, "engaste_hora": _engaste_hora(viv, hoy), "ciclo": _ciclo(viv, g),
+            "metas_fuente": mt["fuente"], "avisos": viv.get("avisos", [])}
 
 
 def html(datos_: dict) -> str:

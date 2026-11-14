@@ -113,7 +113,7 @@ def test_plan_mensual_y_porque_ayer():
     out = asesor.evaluar(_gold(real_pt=40_000), HOY)
     pm = out["agg_plan_mensual"]
     assert list(pm.mes) == ["2026-11", "2026-12", "2027-01"]
-    assert round(pm.meta_regulares.iloc[0]) == 1_600_000 and pm.real_pt.iloc[0] > 0
+    assert round(pm.meta_regulares.iloc[0]) == 1_993_000 and pm.real_pt.iloc[0] > 0
     e = out["dim_estado_general"].iloc[0]
     assert "NO se cumplió" in e.porque_ayer
     preguntas = set(out["faq_asistente"].pregunta)
