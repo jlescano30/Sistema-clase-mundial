@@ -23,14 +23,17 @@ SALIDA = {"ENGASTE": "ENGASTE", "ENROLLADO_ENSOBRADO": "ACONDICIONADO", "ETIQUET
           "SELLADO_SQG": "ACONDICIONADO", "ESTERILIZADO": "ACONDICIONADO", "SELLADO_SINT_ABS": "ACONDICIONADO",
           "ENCAJADO": "PT"}
 
-# Meta unificada al 04/01/2027 (PT para entregar el 05/01): 9,064,608 = México 1.ª entrega 5,764,608 + regulares
-# nov 1,600,000 + dic 1,700,000. Calendario L-V sin feriados (08/12, 09/12, 25/12, 01/01): 42 días -> México 137,253/día.
+# Meta unificada al 04/01/2027 (PT para entregar el 05/01): 9,692,912 = 01.Original (SharePoint) hoja General · Resumen:
+# México 5,912,912 + nov nacional 575,000 + nov exportación 1,243,000 + dic nacional 599,000 + dic exportación 1,013,000
+# + imprevistos y oportunidades 350,000 (scm.metas). Calendario L-V sin feriados (08/12, 09/12, 25/12, 01/01): 42 días.
+# México e imprevistos se reparten por días laborables (21 nov / 20 dic / 1 ene); «regulares» = nacional + exportación
+# del mes + su parte de imprevistos.
 # Es la misma base del Directorio (scm.directorio / scm.parte). Editable en la hoja cfg_monitor_meta del Excel de inputs.
-META_TOTAL = 9_064_608
+META_TOTAL = 9_692_912
 META_DEFECTO = pd.DataFrame([
-    ("2026-11", "2026-11-02", "2026-11-30", 2_882_304, 1_600_000, 0.65, "", "L-V"),
-    ("2026-12", "2026-12-01", "2026-12-31", 2_745_052, 1_700_000, 0.68, "2026-12-08,2026-12-09,2026-12-25", "L-V"),
-    ("2027-01", "2027-01-01", "2027-01-04", 137_252, 0, 0.68, "2027-01-01", "L-V"),
+    ("2026-11", "2026-11-02", "2026-11-30", 2_956_456, 1_993_000, 0.65, "", "L-V"),
+    ("2026-12", "2026-12-01", "2026-12-31", 2_815_672, 1_778_667, 0.68, "2026-12-08,2026-12-09,2026-12-25", "L-V"),
+    ("2027-01", "2027-01-01", "2027-01-04", 140_784, 8_333, 0.68, "2027-01-01", "L-V"),
 ], columns=["mes", "desde", "hasta", "licitacion", "regulares", "eficiencia_plan", "no_laborables", "calendario"])
 
 

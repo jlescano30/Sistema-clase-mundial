@@ -21,6 +21,7 @@ corrida() {
   # SharePoint (modo app) -> $DATOS ; Hub -> $DATOS/sharepoint_hub ; Satélite si hay SCM_SATELITE_* / SCM_VIVO_*
   if [ -n "${SCM_CLIENT_ID:-}" ] && [ -n "${SCM_CLIENT_SECRET:-}" ]; then
     python -m scm.sharepoint --todo --destino "$DATOS" --hub-destino "$DATOS/sharepoint_hub"       || echo "Aviso: SharePoint no respondió (o parcial); se usan los archivos de la última descarga"
+    python -m scm.proceso_productivo --sincronizar --carpeta "$DATOS/proceso_productivo" >/dev/null || echo "Aviso: Excel de Proceso productivo no se pudieron bajar"
   fi
   SCM_DATOS="$DATOS" python -m scm.actualizar --sin-sharepoint
 }

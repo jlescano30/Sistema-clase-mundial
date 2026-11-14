@@ -10,6 +10,7 @@ DECLARE @desde date = '2026-11-02', @hasta date = '2026-11-08';
 SELECT CAST(K.Fecha AS date)        AS fecha,
        RTRIM(TD.Lote)               AS lote,
        RTRIM(K.AlmacenCodigo)       AS almacen,
+       MAX(pl.Cliente)              AS cliente_id,  -- código del cliente de la OF (sin nombre)
        SUM(K.Cantidad)              AS cantidad
 FROM PROD_UNILENE2.dbo.WH_Kardex K WITH (NOLOCK)
 JOIN PROD_UNILENE2.dbo.WH_TransaccionHeader TH WITH (NOLOCK)
@@ -20,6 +21,7 @@ JOIN PROD_UNILENE2.dbo.WH_TransaccionDetalle TD WITH (NOLOCK)
  AND TD.NumeroDocumento = K.ReferenciaNumeroDocumento AND TD.Secuencia = K.ReferenciaSecuencia
 JOIN PROD_UNILENE2.dbo.WH_ItemMast IM WITH (NOLOCK)   ON K.Item = IM.Item
 JOIN PROD_UNILENE2.dbo.WH_AlmacenMast AM WITH (NOLOCK) ON K.AlmacenCodigo = AM.AlmacenCodigo
+LEFT JOIN PROD_UNILENE2.dbo.EP_ProgramacionLote pl WITH (NOLOCK) ON pl.CompaniaSocio = '01000000' AND pl.NumeroLote = RTRIM(TD.Lote)
 WHERE K.Fecha >= @desde AND K.Fecha < DATEADD(DAY, 1, @hasta)
   AND AM.CompaniaSocio = '01000000'
   AND TH.Estado = 'PR' AND TH.TipoDocumento = 'NI' AND TH.TransaccionCodigo = 'CCI'

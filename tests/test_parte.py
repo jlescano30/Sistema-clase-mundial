@@ -23,8 +23,8 @@ def _gold(hoy=dt.date(2026, 11, 6)):
 
 def test_meta_unificada_lv():
     m = monitor.meta_diaria()
-    assert round(m.meta_dia.sum()) == monitor.META_TOTAL == 9_064_608
-    assert round(m.meta_licitacion.sum()) == 5_764_608
+    assert round(m.meta_dia.sum()) == monitor.META_TOTAL == 9_692_912  # 01.Original · Resumen (scm.metas)
+    assert round(m.meta_licitacion.sum()) == 5_912_912
     assert not m[m.laborable & (pd.to_datetime(m.fecha).dt.dayofweek >= 5)].shape[0]  # sin sábados ni domingos
     assert m.laborable.sum() == 42  # 02/11 al 04/01 L-V sin feriados
 
@@ -35,7 +35,7 @@ def test_parte_ayer_semana_y_requerido():
     assert len(f) == 5 and f.iloc[-1].estado == "EN CURSO"
     assert h.engaste_ayer == 100_000 and pd.Timestamp(h.fecha_ayer).date() == dt.date(2026, 11, 5)
     assert h.engaste_semana == 400_000 and h.mexico_acumulado == 40_000
-    assert f.iloc[3].brecha_acum_engaste == round(4 * 213_443.0 - 400_000, 0) or abs(f.iloc[3].brecha_acum_engaste - (4 * 213_443 - 400_000)) < 5
+    assert f.iloc[3].brecha_acum_engaste == round(4 * 235_688.4 - 400_000, 0) or abs(f.iloc[3].brecha_acum_engaste - (4 * 235_688.4 - 400_000)) < 5
     assert h.dias_habiles_engaste == 33  # del 06/11 al 27/12 (8 días antes del 04/01), L-V sin feriados
     assert "faltaron" in h.mensaje and h.recomendaciones
     assert h.requerido_engaste_dia > h.ritmo_engaste_5d
