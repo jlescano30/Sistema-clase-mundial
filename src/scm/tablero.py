@@ -35,10 +35,11 @@ _M = metas.DEFECTO  # 01.Original · Resumen (scm.metas); en datos() se relee de
 META = {"total": metas.TOTAL_DEFECTO, "mexico": _M["mexico"], "reg_nov": _M["nov_nac"] + _M["nov_exp"],
         "reg_dic": _M["dic_nac"] + _M["dic_exp"], "imprevistos": _M["imprevistos"]}
 # Engaste por hora (Simulador engaste.xlsx): dado redondo (Napo 450) 2 300 y dado cuadrado (Napo 476) 3 300 engastes por
-# máquina en 8.5 h efectivas; 9 horas de trabajo por turno (almuerzo 12–13). 44 máquinas, 4 inoperativas (2 + 2): con
-# 23 + 17 máquinas sale 115 411 = «capacidad según asistencia» del simulador.
+# máquina en 8.5 h efectivas; 9 horas de trabajo por turno (almuerzo 12–13).
 # Turno noche (T2): Napo 450 13 máquinas, Napo 476 0 (05.Engaste, hoja Datos, 13/11).
-ENGASTE_HORA = {"p1_total": 25, "p1_inoperativas": 2, "p2_total": 19, "p2_inoperativas": 2, "noche_p1": 13, "noche_p2": 0,
+# Plan = TODAS las máquinas (25 + 19 → 127 270 en T1 = «Capacidad Total» del simulador); la brecha muestra lo que se pierde
+# porque no trabajan todas o rinden menos. Inoperativas: se pueden indicar en la pantalla (0 por defecto).
+ENGASTE_HORA = {"p1_total": 25, "p1_inoperativas": 0, "p2_total": 19, "p2_inoperativas": 0, "noche_p1": 13, "noche_p2": 0,
                 "und_dia_redondo": 2300, "und_dia_cuadrado": 3300, "horas_efectivas": 8.5,
                 "dia_ini": 7, "dia_fin": 17, "almuerzo": 12, "noche_ini": 19, "noche_fin": 5, "refrigerio_noche": 0,
                 "alerta": 0.90}
