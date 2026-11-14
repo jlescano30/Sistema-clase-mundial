@@ -133,9 +133,9 @@ def test_engaste_hora_y_ciclo():
     d = r["dias"]["2026-11-13"]
     assert d["horas"][0]["real"] == {"T1_NAPO_450": 563, "T1_NAPO_476": 814} and d["dia"]["T1_NAPO_450"]["maquinas"] == 3
     assert r["personas"][0]["grupo"] == "Planta 1 · Napo 450" and r["personas"][0]["asistio"] == 19
-    p = r["parametros"]  # simulador: 23 + 17 máquinas operativas × 9 h ≈ 115 411
+    p = r["parametros"]  # simulador: todas las máquinas (25 + 19) × 9 h = 127 270 («Capacidad Total»)
     cap = 9 * ((p["p1_total"] - p["p1_inoperativas"]) * p["und_dia_redondo"] + (p["p2_total"] - p["p2_inoperativas"]) * p["und_dia_cuadrado"]) / p["horas_efectivas"]
-    assert abs(cap - 115_411) < 10
+    assert abs(cap - 127_270) < 10
     cv = tablero.pd.DataFrame([
         {"orden_fabricacion": "A1", "item": "X", "plan_of": 1000, "cliente_id": 1, "programado": None, "fecha_programada": None,
          "fecha_dispensado": "2026-11-05", "engastado": 1000, "fecha_ult_engaste": None, "acondicionado": 600, "esterilizado": 500,

@@ -8,8 +8,9 @@
      T1 = ENGASTE - NAPO 450 … / ENGASTE - NAPO 476 … · T2 = ENGASTE - TURNO 2 NOCHE · OTROS = especialidad, líder, insertado.
    Planta: en T1 sale del área (Napo 450 = Planta 1, dado redondo · Napo 476 = Planta 2, dado cuadrado). El área de noche no
    dice la planta, así que en T2 sale de la MÁQUINA: cada máquina toma la planta donde más se usó de día en los últimos
-   21 días (TBMEngaste.Maquina). Máquina que nunca se usó de día = T2_SIN_PLANTA.
-   grupo = T1_NAPO_450 · T1_NAPO_476 · T2_NAPO_450 · T2_NAPO_476 · T2_SIN_PLANTA · OTROS. hora NULL = total del día.
+   21 días (TBMEngaste.Maquina). Máquina que nunca se usó de día = Napo 450 (hoja Datos de 05.Engaste: de noche solo
+   trabaja Napo 450). Especialidad / líder (turno 1) = planta de su máquina.
+   grupo = T1_NAPO_450 · T1_NAPO_476 · T2_NAPO_450 · T2_NAPO_476. hora NULL = total del día.
    ===================================================================================== */
 -- <parametros>
 DECLARE @desde date = '2026-11-13', @hasta date = '2026-11-13';
@@ -38,10 +39,10 @@ WITH base AS (
     GROUP BY Maquina
 ), av AS (
     SELECT c.fecha, c.hora, c.Cantidad, c.Maquina, c.CodPersona,
-           CASE WHEN c.NombreArea LIKE '%NOCHE%' THEN 'T2_' + ISNULL(CAST(m.planta AS varchar(20)), 'SIN_PLANTA')
+           CASE WHEN c.NombreArea LIKE '%NOCHE%' THEN 'T2_' + ISNULL(CAST(m.planta AS varchar(20)), 'NAPO_450')
                 WHEN c.NombreArea LIKE 'ENGASTE%450%' THEN 'T1_NAPO_450'
                 WHEN c.NombreArea LIKE 'ENGASTE%476%' THEN 'T1_NAPO_476'
-                ELSE 'OTROS' END AS grupo   -- varchar(23)
+                ELSE 'T1_' + ISNULL(CAST(m.planta AS varchar(20)), 'NAPO_450') END AS grupo   -- especialidad / líder: planta de la máquina
     FROM conarea c
     LEFT JOIN mapa m ON m.Maquina = c.Maquina
     WHERE c.fecha >= @desde

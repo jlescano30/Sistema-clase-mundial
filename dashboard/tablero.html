@@ -137,6 +137,9 @@ svg text{fill:var(--muted);font-size:11px}
   <div class="eh-ctl" id="eh-ctl"></div>
   <div class="kpis" id="eh-kpi"></div>
   <div id="eh-chart"></div>
+  <h3 style="margin-top:6px">Brecha del día por turno y planta (plan con todas las máquinas vs real)</h3>
+  <div class="tw"><table id="eh-brecha"></table></div>
+  <p class="small">Por máquinas paradas = máquinas que no trabajaron × und/h × horas del turno. Por rendimiento = el resto de la brecha (las máquinas que trabajaron produjeron menos que su estándar). Máquinas que trabajaron = máquinas con avance probado ese día (TBMEngaste.Maquina).</p>
   <div style="margin:8px 0 0">
     <div><h3 id="eh-tit">Hora por hora (acumulado desde las 00:00)</h3><div class="tw" style="max-height:520px"><table id="eh-tab"></table></div></div>
     <div style="margin-top:12px"><h3 id="eh-pt">Personal de engaste por planta y turno</h3><div class="tw"><table id="eh-pers"></table></div>
@@ -294,7 +297,6 @@ function cvOf(q){const L=((D.ciclo||{}).lista)||[],o=L.find(x=>x.of.toUpperCase(
 /* ---------------- engaste por hora (Simulador engaste.xlsx, dinámico) ---------------- */
 const EHK="tablero_engaste_hora_v2";let EHP=null,EHD=null;
 const EHC=[["p1_total","T1 · máquinas Planta 1 (Napo 450)"],["p1_inoperativas","T1 · inoperativas P1"],["p2_total","T1 · máquinas Planta 2 (Napo 476)"],["p2_inoperativas","T1 · inoperativas P2"],["noche_p1","T2 · máquinas Planta 1 (Napo 450)"],["noche_p2","T2 · máquinas Planta 2 (Napo 476)"],["und_dia_redondo","Und/día dado redondo (P1)"],["und_dia_cuadrado","Und/día dado cuadrado (P2)"],["horas_efectivas","Horas efectivas"],["dia_ini","T1 desde (h)"],["dia_fin","T1 hasta (h)"],["almuerzo","Almuerzo T1 (h)"],["noche_ini","T2 desde (h)"],["noche_fin","T2 hasta (h)"],["refrigerio_noche","Refrigerio T2 (h)"]];
-const EHG=[["T1_NAPO_450","T1 P1"],["T1_NAPO_476","T1 P2"],["T2_NAPO_450","T2 P1"],["T2_NAPO_476","T2 P2"],["T2_SIN_PLANTA","T2 sin planta"],["OTROS","Otros"]];
 function ehTurno(h,a,b,pausa){const en=a<=b?(h>=a&&h<b):(h>=a||h<b);return en&&h!==pausa}
 const fechaLarga=d=>`${["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][dow(d)]} ${dm(d)}/${String(d).slice(0,4)}`;
 function engasteHora(){const G=D.engaste_hora||{},dias=Object.keys(G.dias||{}).sort();
@@ -308,27 +310,37 @@ function engasteHora(){const G=D.engaste_hora||{},dias=Object.keys(G.dias||{}).s
   $("#eh-ctl").querySelectorAll("input").forEach(i=>i.oninput=()=>{EHP[i.dataset.k]=+i.value;try{localStorage.setItem(EHK,JSON.stringify(EHP))}catch(e){}ehPintar()});
   $("#eh-reset").onclick=()=>{EHP={...(G.parametros||{})};try{localStorage.removeItem(EHK)}catch(e){}engasteHora()};
   ehPintar();personasEngaste()}
+const EHG=[["T1_NAPO_450","T1 P1"],["T1_NAPO_476","T1 P2"],["T2_NAPO_450","T2 P1"],["T2_NAPO_476","T2 P2"]];
 function ehPintar(){const G=D.engaste_hora||{},P=EHP,dd=(G.dias||{})[EHD]||{horas:[],dia:{}};
-  const r1=P.und_dia_redondo/P.horas_efectivas,r2=P.und_dia_cuadrado/P.horas_efectivas,m1=Math.max(0,P.p1_total-P.p1_inoperativas),m2=Math.max(0,P.p2_total-P.p2_inoperativas);
-  const R={};dd.horas.forEach(h=>R[h.hora]=h);const hAct=EHD===D.hoy?new Date().getHours():(EHD>D.hoy?-1:24);let ap=0,ar=0;const F=[];
+  const r1=P.und_dia_redondo/P.horas_efectivas,r2=P.und_dia_cuadrado/P.horas_efectivas;
+  const MQ={T1_NAPO_450:Math.max(0,P.p1_total-P.p1_inoperativas),T1_NAPO_476:Math.max(0,P.p2_total-P.p2_inoperativas),T2_NAPO_450:P.noche_p1||0,T2_NAPO_476:P.noche_p2||0};
+  const RT={T1_NAPO_450:r1,T1_NAPO_476:r2,T2_NAPO_450:r1,T2_NAPO_476:r2};
+  const R={};dd.horas.forEach(h=>R[h.hora]=h);const hAct=EHD===D.hoy?new Date().getHours():(EHD>D.hoy?-1:24);
+  let ap=0,ar=0;const F=[],hTrab={T1_NAPO_450:0,T1_NAPO_476:0,T2_NAPO_450:0,T2_NAPO_476:0},hHasta={...hTrab};
   for(let h=0;h<24;h++){const t1=ehTurno(h,P.dia_ini,P.dia_fin,P.almuerzo),t2=ehTurno(h,P.noche_ini,P.noche_fin,P.refrigerio_noche);
-    const p1=t1?m1*r1:0,p2=t1?m2*r2:0,n1=t2?(P.noche_p1||0)*r1:0,n2=t2?(P.noche_p2||0)*r2:0,pl=p1+p2+n1+n2;ap+=pl;
-    const x=(R[h]||{}).real||{},rv=EHG.reduce((s,[k])=>s+(x[k]||0),0);if(h<=hAct)ar+=rv;
-    F.push({h,p1,p2,n1,n2,pl,ap,x,rv,ar:h<=hAct?ar:null,fut:h>hAct})}
+    const pl={},x=(R[h]||{}).real||{};
+    EHG.forEach(([k])=>{const en=k.startsWith("T1")?t1:t2;pl[k]=en?MQ[k]*RT[k]:0;if(en){hTrab[k]++;if(h<=hAct)hHasta[k]++}});
+    const pt=EHG.reduce((s,[k])=>s+pl[k],0),rv=EHG.reduce((s,[k])=>s+(x[k]||0),0);ap+=pt;if(h<=hAct)ar+=rv;
+    F.push({h,pl,x,pt,rv,ap,ar:h<=hAct?ar:null,fut:h>hAct})}
   const hecho=F.filter(f=>!f.fut),planHasta=hecho.length?hecho[hecho.length-1].ap:0,cumpl=planHasta?ar/planHasta:null,cap=F[23].ap;
   const T=dd.dia||{},q=k=>(T[k]||{}).cantidad||0,mq=k=>(T[k]||{}).maquinas||0;
-  const t1=q("T1_NAPO_450")+q("T1_NAPO_476"),t2=q("T2_NAPO_450")+q("T2_NAPO_476")+q("T2_SIN_PLANTA");
+  // brecha del día por turno y planta: plan con todas las máquinas (hasta la hora actual si es hoy) vs real
+  const B=EHG.map(([k,n])=>{const ph=hHasta[k]*MQ[k]*RT[k],real=q(k),mr=mq(k),falt=Math.max(0,MQ[k]-mr),
+      porMaq=hHasta[k]*falt*RT[k],brecha=ph-real;return {k,n,mp:MQ[k],mr,falt,ph,real,brecha,porMaq,porRend:brecha-porMaq,pct:ph?real/ph:null}});
+  const tot=B.reduce((a,b)=>({mp:a.mp+b.mp,mr:a.mr+b.mr,falt:a.falt+b.falt,ph:a.ph+b.ph,real:a.real+b.real,brecha:a.brecha+b.brecha,porMaq:a.porMaq+b.porMaq,porRend:a.porRend+b.porRend}),{mp:0,mr:0,falt:0,ph:0,real:0,brecha:0,porMaq:0,porRend:0});
   $("#eh-tit").textContent=`Hora por hora · ${fechaLarga(EHD)} (acumulado desde las 00:00 de ese día)`;
-  $("#eh-kpi").innerHTML=[["Plan del día (capacidad)",fmt(cap),`T1: ${m1} P1 + ${m2} P2 · T2: ${P.noche_p1||0} P1 + ${P.noche_p2||0} P2`],
+  $("#eh-kpi").innerHTML=[["Plan del día (todas las máquinas)",fmt(cap),`T1: ${MQ.T1_NAPO_450} P1 + ${MQ.T1_NAPO_476} P2 · T2: ${MQ.T2_NAPO_450} P1 + ${MQ.T2_NAPO_476} P2`],
     ["Plan a esta hora",fmt(planHasta),EHD===D.hoy?`${fechaLarga(EHD)} hasta las ${hAct}:59`:`${fechaLarga(EHD)} completo`],
-    ["Real probado acumulado",fmt(ar),`T1 ${fmt(t1)} (P1 ${fmt(q("T1_NAPO_450"))} · P2 ${fmt(q("T1_NAPO_476"))}) · T2 ${fmt(t2)} (P1 ${fmt(q("T2_NAPO_450"))} · P2 ${fmt(q("T2_NAPO_476"))}${q("T2_SIN_PLANTA")?` · sin planta ${fmt(q("T2_SIN_PLANTA"))}`:""}) · otros ${fmt(q("OTROS"))}`],
-    ["Cumplimiento",cumpl!=null?pct(cumpl):"—",cumpl!=null&&cumpl<P.alerta?`▲ ALERTA: debajo del ${pct(P.alerta)}`:"sobre el umbral de alerta"],
-    ["Máquinas con producción",fmt(EHG.reduce((s,[k])=>s+mq(k),0)),`T1 P1 ${mq("T1_NAPO_450")} · T1 P2 ${mq("T1_NAPO_476")} · T2 P1 ${mq("T2_NAPO_450")} · T2 P2 ${mq("T2_NAPO_476")}${mq("T2_SIN_PLANTA")?` · T2 s/planta ${mq("T2_SIN_PLANTA")}`:""} (de ${P.p1_total+P.p2_total})`]]
+    ["Real probado acumulado",fmt(ar),`T1 P1 ${fmt(q("T1_NAPO_450"))} · T1 P2 ${fmt(q("T1_NAPO_476"))} · T2 P1 ${fmt(q("T2_NAPO_450"))} · T2 P2 ${fmt(q("T2_NAPO_476"))}`],
+    ["Brecha",fmt(planHasta-ar),cumpl!=null?`cumplimiento ${pct(cumpl)}${cumpl<P.alerta?` · ▲ debajo del ${pct(P.alerta)}`:""}`:"—"],
+    ["Máquinas que trabajaron",`${fmt(tot.mr)} de ${fmt(tot.mp)}`,`faltaron ${fmt(tot.falt)} → ${fmt(tot.porMaq)} und de brecha por máquinas paradas`]]
     .map(([l,v,s],i)=>`<div class="kpi${i===3&&cumpl!=null?(cumpl>=P.alerta?" ok":" bad"):""}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join("");
-  const GV=EHG.filter(([k])=>k!=="T2_SIN_PLANTA"||F.some(f=>f.x[k]));
-  $("#eh-tab").innerHTML=`<thead><tr><th>Fecha</th><th>Hora</th><th>Plan T1 P1</th><th>Plan T1 P2</th><th>Plan T2 P1</th><th>Plan T2 P2</th><th>Plan acum.</th>${GV.map(([k,n])=>`<th>Real ${esc(n)}</th>`).join("")}<th>Real acum.</th><th>%</th></tr></thead><tbody>`
-    +F.map(f=>{const c=f.fut||!f.ap?null:f.ar/f.ap;return `<tr class="${f.fut?"fer":""}"><td>${dm(EHD)}</td><td>${String(f.h).padStart(2,"0")}:00</td><td>${fmt(f.p1)}</td><td>${fmt(f.p2)}</td><td>${fmt(f.n1)}</td><td>${fmt(f.n2)}</td><td>${fmt(f.ap)}</td>${GV.map(([k])=>`<td>${fmt(f.x[k])}</td>`).join("")}<td><b>${f.fut?"—":fmt(f.ar)}</b></td><td>${c!=null?`<span class="st ${c>=P.alerta?"ok":"bad"}">${pct(c)}</span>`:"—"}</td></tr>`}).join("")
-    +`<tr class="fin"><td>${dm(EHD)}</td><td><b>Total</b></td><td>${fmt(F.reduce((s,f)=>s+f.p1,0))}</td><td>${fmt(F.reduce((s,f)=>s+f.p2,0))}</td><td>${fmt(F.reduce((s,f)=>s+f.n1,0))}</td><td>${fmt(F.reduce((s,f)=>s+f.n2,0))}</td><td>${fmt(cap)}</td>${GV.map(([k])=>`<td>${fmt(q(k))}</td>`).join("")}<td><b>${fmt(EHG.reduce((s,[k])=>s+q(k),0))}</b></td><td></td></tr></tbody>`;
+  $("#eh-brecha").innerHTML=`<thead><tr><th>Turno · planta</th><th>Máquinas plan</th><th>Máquinas que trabajaron</th><th>Faltaron</th><th>Plan${EHD===D.hoy?" a esta hora":""}</th><th>Real</th><th>Brecha</th><th>Por máquinas paradas</th><th>Por rendimiento</th><th>%</th></tr></thead><tbody>`
+    +B.map(b=>`<tr><td>${esc(b.n.replace("T1","T1 · mañana").replace("T2","T2 · noche").replace("P1","· Planta 1 Napo 450").replace("P2","· Planta 2 Napo 476"))}</td><td>${fmt(b.mp)}</td><td>${fmt(b.mr)}</td><td class="${b.falt?"neg":""}">${fmt(b.falt)}</td><td>${fmt(b.ph)}</td><td>${fmt(b.real)}</td><td class="${b.brecha>0?"neg":"pos"}">${fmt(b.brecha)}</td><td>${fmt(b.porMaq)}</td><td>${fmt(b.porRend)}</td><td>${b.pct!=null?`<span class="st ${b.pct>=P.alerta?"ok":"bad"}">${pct(b.pct)}</span>`:"—"}</td></tr>`).join("")
+    +`<tr class="fin"><td><b>Total</b></td><td><b>${fmt(tot.mp)}</b></td><td><b>${fmt(tot.mr)}</b></td><td class="neg"><b>${fmt(tot.falt)}</b></td><td><b>${fmt(tot.ph)}</b></td><td><b>${fmt(tot.real)}</b></td><td class="${tot.brecha>0?"neg":"pos"}"><b>${fmt(tot.brecha)}</b></td><td><b>${fmt(tot.porMaq)}</b></td><td><b>${fmt(tot.porRend)}</b></td><td>${tot.ph?pct(tot.real/tot.ph):"—"}</td></tr></tbody>`;
+  $("#eh-tab").innerHTML=`<thead><tr><th>Fecha</th><th>Hora</th>${EHG.map(([k,n])=>`<th>Plan ${n}</th><th>Real ${n}</th>`).join("")}<th>Plan acum.</th><th>Real acum.</th><th>Brecha acum.</th><th>%</th></tr></thead><tbody>`
+    +F.map(f=>{const c=f.fut||!f.ap?null:f.ar/f.ap;return `<tr class="${f.fut?"fer":""}"><td>${dm(EHD)}</td><td>${String(f.h).padStart(2,"0")}:00</td>${EHG.map(([k])=>`<td>${fmt(f.pl[k])}</td><td>${f.fut?"—":fmt(f.x[k]||0)}</td>`).join("")}<td>${fmt(f.ap)}</td><td><b>${f.fut?"—":fmt(f.ar)}</b></td><td class="${!f.fut&&f.ap-f.ar>0?"neg":""}">${f.fut?"—":fmt(f.ap-f.ar)}</td><td>${c!=null?`<span class="st ${c>=P.alerta?"ok":"bad"}">${pct(c)}</span>`:"—"}</td></tr>`}).join("")
+    +`<tr class="fin"><td>${dm(EHD)}</td><td><b>Total</b></td>${EHG.map(([k])=>`<td>${fmt(F.reduce((s,f)=>s+f.pl[k],0))}</td><td>${fmt(q(k))}</td>`).join("")}<td>${fmt(cap)}</td><td><b>${fmt(EHG.reduce((s,[k])=>s+q(k),0))}</b></td><td class="neg"><b>${fmt(cap-EHG.reduce((s,[k])=>s+q(k),0))}</b></td><td></td></tr></tbody>`;
   const W=1100,H=220,pl=60,pb=22,mx=Math.max(cap,ar,1)*1.05,xw=(W-pl-10)/24,y=v=>H-pb-(v/mx)*(H-pb-10);
   const lp=F.map((f,i)=>`${pl+(i+1)*xw},${y(f.ap)}`).join(" "),lr=F.filter(f=>!f.fut).map(f=>`${pl+(f.h+1)*xw},${y(f.ar)}`).join(" ");
   const bars=F.map(f=>f.rv?`<rect x="${pl+f.h*xw+3}" y="${y(f.rv)}" width="${xw-6}" height="${H-pb-y(f.rv)}" fill="var(--s2)"><title>${f.h}:00 real ${fmt(f.rv)}</title></rect>`:"").join("");
@@ -336,7 +348,7 @@ function ehPintar(){const G=D.engaste_hora||{},P=EHP,dd=(G.dias||{})[EHD]||{hora
     ${[0,.25,.5,.75,1].map(t=>`<line x1="${pl}" x2="${W-10}" y1="${y(mx*t/1.05)}" y2="${y(mx*t/1.05)}" stroke="var(--grid)"/><text x="${pl-6}" y="${y(mx*t/1.05)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(mx*t/1.05)}</text>`).join("")}
     ${bars}<polyline points="${lp}" fill="none" stroke="var(--muted)" stroke-dasharray="5 4" stroke-width="2"/><polyline points="${lr}" fill="none" stroke="var(--s1)" stroke-width="3"/>
     ${F.map(f=>f.h%2===0?`<text x="${pl+f.h*xw+xw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${f.h}h</text>`:"").join("")}</svg>
-    <p class="small">${esc(fechaLarga(EHD))} · línea punteada = plan acumulado · línea azul = real probado acumulado · barras = real de cada hora.</p>`}
+    <p class="small">${esc(fechaLarga(EHD))} · línea punteada = plan acumulado con todas las máquinas · línea azul = real probado acumulado · barras = real de cada hora · la distancia entre las dos líneas es la brecha.</p>`}
 function personasEngaste(){const RA=(D.engaste_hora||{}).personas||[],dp=[...new Set(RA.map(r=>r.fecha))].sort(),fd=dp.includes(EHD)?EHD:dp[dp.length-1],R=RA.filter(r=>r.fecha===fd),T=(((D.engaste_hora||{}).dias||{})[EHD]||{}).dia||{};
   if(!R.length){$("#eh-pers").innerHTML="<tr><td>Sin asignación de personal (sin conexión a producción)</td></tr>";return}
   $("#eh-pt").textContent=`Personal de engaste por planta y turno · ${fechaLarga(R[0].fecha)}`;
@@ -344,7 +356,7 @@ function personasEngaste(){const RA=(D.engaste_hora||{}).personas||[],dp=[...new
   const orden=["Planta 1 · Napo 450","Planta 2 · Napo 476","Turno noche"],pos=k=>orden.indexOf(k)<0?99:orden.indexOf(k);
   const nomb={"Planta 1 · Napo 450":"T1 · Planta 1 · Napo 450","Planta 2 · Napo 476":"T1 · Planta 2 · Napo 476","Turno noche":"T2 · Turno noche"};
   const e=k=>(T[k]||{}).engastadores||0;
-  const t2=`<tr><td class="small">&nbsp;&nbsp;→ engastadores de noche con producción el ${dm(EHD)}: Planta 1 (Napo 450) <b>${e("T2_NAPO_450")}</b> · Planta 2 (Napo 476) <b>${e("T2_NAPO_476")}</b>${e("T2_SIN_PLANTA")?` · máquina sin uso de día <b>${e("T2_SIN_PLANTA")}</b>`:""}</td><td colspan="4" class="small">según la máquina</td></tr>`;
+  const t2=`<tr><td class="small">&nbsp;&nbsp;→ engastadores de noche con producción el ${dm(EHD)}: Planta 1 (Napo 450) <b>${e("T2_NAPO_450")}</b> · Planta 2 (Napo 476) <b>${e("T2_NAPO_476")}</b></td><td colspan="4" class="small">según la máquina</td></tr>`;
   $("#eh-pers").innerHTML=`<thead><tr><th>Área</th><th>Total</th><th>Asistieron</th><th>Faltaron</th><th>Injustif.</th></tr></thead><tbody>`
     +Object.keys(G).sort((a,b)=>pos(a)-pos(b)).map(k=>{const g=G[k];return `<tr class="fin"><td><b>${esc(nomb[k]||k)}</b></td><td><b>${fmt(g.p)}</b></td><td><b>${fmt(g.a)}</b></td><td>${fmt(g.f)}</td><td>${fmt(g.i)}</td></tr>`
       +g.filas.map(r=>`<tr><td class="small">&nbsp;&nbsp;${esc(r.area)}</td><td>${fmt(r.programados)}</td><td>${fmt(r.asistio)}</td><td>${fmt(r.falto)}</td><td class="${r.injustificados?"neg":""}">${fmt(r.injustificados)}</td></tr>`).join("")+(k==="Turno noche"?t2:"")}).join("")
