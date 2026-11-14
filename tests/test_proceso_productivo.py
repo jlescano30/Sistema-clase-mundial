@@ -150,3 +150,24 @@ def test_engaste_hora_y_ciclo():
     t = c["segmentos"][0]
     assert t["ofs"] == 2 and t["plan"] == 1500 and t["por_dispensar"] == 500 and t["por_acondicionar"] == 400
     assert t["por_esterilizar"] == 100 and t["por_entregar"] == 500 and t["por_etapa"] == {"Esterilizado / secado": 1, "Programada": 1}
+
+
+def test_copias_entre_excel(tmp_path):
+    enc = [("Fecha", ""), ("dia de", "semana"), ("observaciones", "1"), ("peso de", "operacion")]
+    filas = [(dt.datetime(2026, 11, d), "", "ya se fabrico", "no aplica") for d in (2, 3, 4)]
+    caja, eng = (31_744, 20_996, 24_312), (86_134, 105_977, 115_070)
+    for nombre, cols in (("01.Original.xlsx", [("cantidad de", "entrega listo en caja final", caja), ("cantidad", "de engaste", eng)]),
+                         ("03.Dispensación.xlsx", [("cantidad de", "entrega listo en caja final", caja), ("cantidad", "de engaste", eng)]),
+                         ("06.Engaste Ch.xlsx", [("cantidad", "de engaste", eng)]),
+                         ("08.Ensobrado.xlsx", [("cantidad", "de ensobrado", caja)]),
+                         ("09.Sobre Neumatico.xlsx", [("cantidad", "de ensachetado", (32_000, 30_000, 31_000))])):
+        wb = openpyxl.Workbook()
+        _dias(wb.create_sheet("Dias"), enc + [(a, b) for a, b, _ in cols],
+              [f + tuple(v[i] for _, _, v in cols) for i, f in enumerate(filas)])
+        wb.save(tmp_path / nombre)
+    f = {(r["archivo"], r["etiqueta"]): r for r in pp.cruce(pp.leer(tmp_path, HOY), {}, HOY)}
+    assert f[("06.Engaste Ch.xlsx", "Engaste total")]["estado"] != "COPIA"           # dueño: cruza con el sistema
+    assert f[("01.Original.xlsx", "Engaste")]["estado"] == "COPIA" and "06.Engaste Ch" in f[("01.Original.xlsx", "Engaste")]["nota"]
+    assert f[("08.Ensobrado.xlsx", "Ensobrado")]["estado"] == "COPIA"               # pegó la caja final de la plantilla
+    assert f[("03.Dispensación.xlsx", "Entrega listo en caja final")]["estado"] == "COPIA"
+    assert f[("09.Sobre Neumatico.xlsx", "Ensachetado")]["estado"] == "SOLO_EXCEL"   # dato propio
