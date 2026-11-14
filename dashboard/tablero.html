@@ -352,17 +352,21 @@ function personasEngaste(){const RA=(D.engaste_hora||{}).personas||[],dp=[...new
 
 const SEG={CUADRA:["ok","Cuadra"],DIFIERE:["bad","No cuadra"],COPIA:["warn","Copia de caja final"],SOLO_EXCEL:["na","Solo Excel"],
   SIN_SISTEMA:["na","Sin dato en sistema"],SIN_REAL:["warn","Sin días reales"],SIN_DATOS:["na","Sin datos"]};
-function seguimiento(){const G=D.seguimiento||{},F=G.filas||[],Y=G.sync||{};
+function seguimiento(){const G=D.seguimiento||{},F=(G.filas||[]).slice(),Y=G.sync||{};
   $("#seg-sub").innerHTML=`Torre de control › Seguimiento operativo › Proceso productivo · ${fmt(G.archivos)} Excel leídos al ${esc((D.vivo||{}).hora||"")} · `
    +(Y.ok?`SharePoint al día (${fmt(Y.descargados)} archivo(s) nuevos)`:`<span class="st warn" title="${esc(Y.error||"")}">SharePoint sin conexión: últimos archivos copiados</span> <span class="small">${esc(Y.error||"")}</span>`)
    +` · Real = días que el Excel marca «cerrado» / «ya se fabricó» (12.Esterilización: lo tecleado hasta ayer) · cuadra si la diferencia es ≤ ${pct(G.tolerancia)}`;
   if(!F.length){$("#seg-tab").innerHTML=`<tr><td>No hay Excel en ${esc(G.carpeta||"la carpeta de Proceso productivo")}. Ver docs/09 · paso SharePoint.</td></tr>`;$("#seg-dia").innerHTML="";return}
+  const nCop=F.filter(r=>r.estado==="COPIA").length;
+  if(!window.SEGALL)F.splice(0,F.length,...F.filter(r=>r.estado!=="COPIA"));
+  $("#seg-sub").insertAdjacentHTML("beforeend",nCop?` · <a href="#" id="seg-tog">${window.SEGALL?"ocultar":"ver"} ${nCop} columna(s) copiada(s) de otro Excel</a>`:"");
   $("#seg-tab").innerHTML=`<thead><tr><th>Excel · área</th><th>Dato</th><th>Último día real</th><th>Excel</th><th>Sistema</th><th>Estado</th><th>Trabaj.</th><th>Acum. real Excel</th><th title="Mismos días en Excel y sistema">Acum. Excel / sistema (mismos días)</th><th>Plan hoy (Excel)</th><th>Modificado</th></tr></thead><tbody>`
    +F.map(r=>{const e=SEG[r.estado]||["na",r.estado];return `<tr><td>${esc(r.archivo)}<div class="small">${esc(r.area)}</div></td><td>${esc(r.etiqueta)}</td>
     <td>${r.ultimo_fecha?DS[dow(r.ultimo_fecha)]+" "+dm(r.ultimo_fecha):"—"}</td><td><b>${fmt(r.ultimo_excel)}</b></td><td>${fmt(r.ultimo_sistema)}</td>
     <td style="text-align:left"><span class="st ${e[0]}">${e[1]}</span>${r.nota?`<div class="small" style="white-space:normal;max-width:300px">${esc(r.nota)}</div>`:""}</td>
     <td>${fmt(r.trabajadores)}</td><td>${fmt(r.acum_excel)}</td><td>${r.acum_comun_excel!=null?fmt(r.acum_comun_excel)+" / "+fmt(r.acum_comun_sistema):"—"}</td>
     <td>${fmt(r.plan_hoy)}</td><td class="small">${esc(r.modificado||"")}</td></tr>`}).join("")+"</tbody>";
+  const tg=$("#seg-tog");if(tg)tg.onclick=e=>{e.preventDefault();window.SEGALL=!window.SEGALL;seguimiento()};
   $("#seg-dia").innerHTML=F.filter(r=>(r.diario||[]).length).map(r=>`<h3 style="margin-top:10px">${esc(r.archivo)} · ${esc(r.etiqueta)}</h3><div class="tw"><table><thead><tr><th>Día</th><th>Excel</th><th>Tipo</th><th>Sistema</th><th>Diferencia</th></tr></thead><tbody>`
    +r.diario.map(d=>`<tr class="${d.real?"real":""}"><td>${DS[dow(d.fecha)]} ${dm(d.fecha)}</td><td>${fmt(d.excel)}</td><td>${d.real?"real":"plan"}</td><td>${fmt(d.sistema)}</td><td class="${d.real&&nz(d.sistema)&&d.excel<d.sistema?"neg":""}">${d.real&&nz(d.sistema)?fmt(d.excel-d.sistema):"—"}</td></tr>`).join("")+"</tbody></table></div>").join("")}
 

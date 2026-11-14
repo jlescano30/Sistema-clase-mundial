@@ -58,6 +58,7 @@ MAPA = {
     "12": {"area": "Esterilización", "tablero": "esterilizado", "columnas": {
         "esterilizado proyecto": {"etiqueta": "Esterilizado", "sistema": "esterilizado", "regla": "tecleado"},
         "esterilizado servicio": {"etiqueta": "Esterilizado servicio", "regla": "tecleado"}}},
+    "14": {"area": "Programación", "columnas": {"engast": {"etiqueta": "Planificada para engastar"}}},
     "13": {"area": "Encajado", "tablero": "pt", "columnas": {"encajado": {"etiqueta": "Encajado", "sistema": "pt"}}},
 }
 MARCA_REAL = re.compile(r"cerrad|ya se fabric", re.I)
@@ -224,6 +225,26 @@ def cruce(archivos: list[dict], sistema: dict[str, dict], hoy: dt.date) -> list[
 
     sistema: {clave: {fecha: valor}} (tablero._series_sistema)."""
     caja = sistema.get("caja_final", {})
+    # Copias entre archivos: si dos Excel tienen los mismos números reales (≥ 3 días), el dato es del archivo «dueño»
+    # (el que tiene esa columna configurada y cruza con el sistema; si no, el de menor número) y los demás son copia
+    # (pasa con «Entrega listo en caja final» y «Engaste» de la plantilla en 01/02/03/10/11 y con 05A = 05).
+    firmas: dict = {}
+    for a in sorted(archivos, key=lambda x: x["orden"]):
+        for s in a["series"]:
+            reales = tuple(sorted((f, round(v)) for f, (v, r) in s["dias"].items() if r and INICIO <= f < hoy and v))
+            if len(reales) >= 3:
+                firmas.setdefault(reales, []).append((a, s))
+    duenio = {}
+    for grupo in firmas.values():
+        if len(grupo) > 1:
+            # el nombre de columna más repetido es el original (08 «ensobrado» con números de «caja final» es la copia)
+            nombres = [x[1]["columna"] for x in grupo]
+            comun = max(set(nombres), key=nombres.count)
+            cand = [x for x in grupo if x[1]["columna"] == comun] or grupo
+            jefe = min(cand, key=lambda x: (x[1]["sistema"] is None, x[1]["regla"] != "tecleado", x[0]["orden"]))
+            for a, s in grupo:
+                if s is not jefe[1]:
+                    duenio[id(s)] = f"{jefe[0]['archivo']} · {jefe[1]['etiqueta']}"
     filas = []
     for a in sorted(archivos, key=lambda x: x["orden"]):
         if not a["series"]:
@@ -243,6 +264,8 @@ def cruce(archivos: list[dict], sistema: dict[str, dict], hoy: dt.date) -> list[
             copia = s["sistema"] != "caja_final" and len(iguales) >= 3 and len(iguales) >= .6 * len(reales)
             if not reales:
                 estado, nota = "SIN_REAL", "Aún no marca ningún día como real («cerrado» / «ya se fabricó»)"
+            elif id(s) in duenio:
+                estado, nota = "COPIA", f"Mismos números que {duenio[id(s)]}: no es un dato propio de esta área"
             elif copia:
                 estado, nota = "COPIA", f"Los días reales son la caja final del PCP ({len(iguales)} de {len(reales)} días), no el dato del área"
             elif not s["sistema"]:
@@ -281,6 +304,7 @@ def main(argv=None) -> int:
     if not arch:
         print(f"No hay Excel en {d}")
         return 1
+    print("(sin cruzar con Satélite/Power BI: el cruce con el sistema se ve en el tablero, sección Seguimiento operativo)")
     for x in cruce(arch, {}, hoy):
         print(f"{x['archivo'][:22]:22} {x['etiqueta'][:24]:24} último real {x.get('ultimo_fecha') or '-':10} "
               f"{(x.get('ultimo_excel') or 0):>10,.0f}  acum {(x.get('acum_excel') or 0):>11,.0f}  "
