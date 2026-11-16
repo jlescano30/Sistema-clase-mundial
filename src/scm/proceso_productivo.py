@@ -130,6 +130,7 @@ def leer_archivo(ruta: Path, hoy: dt.date) -> dict:
         enc = {c: _txt(" ".join(str(hv.cell(r, c).value or "") for r in range(fila_h, fila_d)))
                for c in range(1, hv.max_column + 1)}
         c_marca = next((c for c, t in enc.items() if t.startswith(("status", "observaciones"))), 3)
+        c_peso = next((c for c, t in enc.items() if t.startswith("peso")), None)   # «peso de operación del día» (1 / 0.25 / 0.2 …)
         c_trab = next((c for c, t in enc.items() if "trabajadores" in t and "total" in t),
                       next((c for c, t in enc.items() if "trabajadores" in t), None))
         filas = []
@@ -137,6 +138,9 @@ def leer_archivo(ruta: Path, hoy: dt.date) -> dict:
             f = _fecha(hv.cell(r, 1).value)
             if f:
                 filas.append((r, f, MARCA_REAL.search(str(hv.cell(r, c_marca).value or "")) is not None))
+                w = _numero(hv.cell(r, c_peso).value) if c_peso else None
+                if w is not None and 0 <= w <= 1.5:
+                    out.setdefault("pesos", {})[f] = w
         for c, t in enc.items():
             if not t.startswith("cantidad"):
                 continue

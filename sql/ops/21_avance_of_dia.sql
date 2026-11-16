@@ -1,0 +1,40 @@
+/* =====================================================================================
+   ops · AVANCE POR DÍA, ETAPA Y ORDEN DE FABRICACIÓN (para el combo México / nacional / exportación)
+   Servidor 172.168.60.20 · SatelliteCore · SOLO LECTURA · Parámetros @desde, @hasta (día calendario)
+   Mismas tablas y filtros que el «Hicimos» de cada área, pero por OF; la Torre cruza la OF con el UNIFICADO PCP
+   (México / canal) y suma por segmento. La suma de todas las OF = el «Hicimos» total del área.
+     ENGASTE        TBMEngasteDigitador, Estado <> E, FechaEngaste (= 06_engaste_corte_powerbi.sql = Power BI «Engaste»)
+     ACONDICIONADO  TBMAcondicionadoDigitador, Estado R, TipoProceso P, FechaProduccion, Cantidad (= pantalla Satélite, filtro Producción)
+     ESTERILIZADO   unidades de los contenedores de los ciclos iniciados ese día (= 13_esterilizacion_dia.sql)
+     SECADO         unidades de las bandejas de los ciclos de secado de ese día (= 15_secado_dia.sql)
+   El PT (encajado) por OF ya sale de 14_entregado_almacen_lote.sql.
+   ===================================================================================== */
+-- <parametros>
+DECLARE @desde date = '2026-11-02', @hasta date = '2026-11-15';
+-- </parametros>
+SELECT CAST(ed.FechaEngaste AS date) AS fecha, 'ENGASTE' AS etapa, RTRIM(ed.OrdenFabricacion) AS orden_fabricacion,
+       SUM(ed.Cantidad) AS cantidad
+FROM SatelliteCore.dbo.TBMEngasteDigitador ed WITH (NOLOCK)
+WHERE ed.Estado <> 'E' AND ed.FechaEngaste >= @desde AND ed.FechaEngaste < DATEADD(DAY, 1, @hasta)
+GROUP BY CAST(ed.FechaEngaste AS date), RTRIM(ed.OrdenFabricacion)
+UNION ALL
+SELECT CAST(a.FechaProduccion AS date), 'ACONDICIONADO', RTRIM(a.OrdenFabricacion), SUM(a.Cantidad)
+FROM SatelliteCore.dbo.TBMAcondicionadoDigitador a WITH (NOLOCK)
+WHERE a.Estado = 'R' AND a.TipoProceso = 'P' AND a.FechaProduccion >= @desde AND a.FechaProduccion < DATEADD(DAY, 1, @hasta)
+GROUP BY CAST(a.FechaProduccion AS date), RTRIM(a.OrdenFabricacion)
+UNION ALL
+SELECT CAST(M.HoraInicio AS date), 'ESTERILIZADO', RTRIM(A.OrdenFabricacion), SUM(A.Cantidad)
+FROM SatelliteCore.dbo.TBMEsterilizacionProgramacion M WITH (NOLOCK)
+JOIN SatelliteCore.dbo.TBDEsterilizacionProgramacionDetalle D WITH (NOLOCK)
+  ON D.IdEsterilizacion = M.IdEsterilizacion AND D.Estado IN ('PRO', 'EST', 'DET', 'FIN')
+JOIN SatelliteCore.dbo.TBMAcondicionadoDigitador A WITH (NOLOCK)
+  ON A.Bandeja = D.IdContenedor AND A.Estado = 'R' AND A.IdEsterializacion = D.IdEsterilizacion
+WHERE M.Estado IN ('PRO', 'EST', 'DET', 'FIN') AND M.HoraInicio >= @desde AND M.HoraInicio < DATEADD(DAY, 1, @hasta)
+GROUP BY CAST(M.HoraInicio AS date), RTRIM(A.OrdenFabricacion)
+UNION ALL
+SELECT CAST(ISNULL(P.FechaInicio, P.FechaFin) AS date), 'SECADO', RTRIM(D.Lote), SUM(ISNULL(D.Cantidad, 0))
+FROM SatelliteCore.dbo.ProgramacionSecado P WITH (NOLOCK)
+JOIN SatelliteCore.dbo.ProgramacionSecadoDet D WITH (NOLOCK) ON D.IdSecado = P.IdSecado
+WHERE RTRIM(ISNULL(P.EstadoSecado, '')) <> 'ELI'
+  AND ISNULL(P.FechaInicio, P.FechaFin) >= @desde AND ISNULL(P.FechaInicio, P.FechaFin) < DATEADD(DAY, 1, @hasta)
+GROUP BY CAST(ISNULL(P.FechaInicio, P.FechaFin) AS date), RTRIM(D.Lote);

@@ -50,6 +50,7 @@ CONSULTAS = {
     "probado_dia": "18_probado_dia.sql",
     "ciclo_vida_of": "19_ciclo_vida_of.sql",
     "engaste_hora": "20_engaste_hora.sql",
+    "avance_of_dia": "21_avance_of_dia.sql",
 }
 PARAMETROS = "DECLARE @desde date = ?, @hasta date = ?;"
 RX_PARAM = re.compile(r"--\s*<parametros>.*?--\s*</parametros>", re.S | re.I)

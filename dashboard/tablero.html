@@ -149,7 +149,9 @@ svg text{fill:var(--muted);font-size:11px}
 
 <section style="margin-bottom:14px">
   <h2>Debimos vs hicimos por líder de área (desde el 02/11)</h2>
-  <p class="small" style="margin:-4px 0 10px">Cada líder es responsable de que su área cumpla. «Hoy debes hacer» = lo que falta en tu área ÷ días hábiles que quedan antes de que pase a la siguiente.</p>
+  <div class="eh-ctl" style="margin:0 0 8px"><label>Ver
+    <select id="ar-seg" aria-label="Segmento"><option value="total">Total · meta 9,692,912</option><option value="mexico">Proyecto México · 1.ª entrega</option><option value="nov_nac">Noviembre · nacional</option><option value="nov_exp">Noviembre · exportación</option><option value="dic_nac">Diciembre · nacional</option><option value="dic_exp">Diciembre · exportación</option></select></label></div>
+  <p class="small" style="margin:-2px 0 10px">Cada líder es responsable de que su área cumpla. <b>Debimos</b> = meta repartida por el <b>peso del día</b> (lunes a viernes 1 · sábado 0.25 · domingo 0.20; si el Excel 05.Engaste día trae su «peso de operación del día», manda el Excel). Días pasados: meta × peso ÷ Σ pesos de la ventana del área. Desde hoy: lo que falta (meta − hecho hasta ayer) × peso ÷ Σ pesos que quedan, así <b>hecho + lo que queda = meta</b>. Cada área termina antes que el PT (engaste 8 días, acondicionado 5, esterilizado 3, secado 2). <b>Engaste</b>: meta 9,692,912 − 2,350,000 que llegan engastados de China (01.Original) = 7,342,912 (en México: 5,912,912 − 2,350,000). En México / nacional / exportación el hicimos es por orden de fabricación cruzada con el UNIFICADO PCP.</p>
   <div class="row r-areas" id="areas"></div>
 </section>
 
@@ -247,27 +249,38 @@ function flujo(){$("#flujo").innerHTML=D.areas.map(a=>`<div class="etapa"><h3>${
   <div class="k"><span>Hecho</span><b>${a.sin_fuente?"sin fuente":fmt(a.hecho)}</b></div><div class="k"><span>Falta</span><b class="neg">${fmt(a.falta)}</b></div>
   ${a.cola?`<div class="k" title="Foto actual de la pantalla de Satélite"><span>En cola</span><b>${fmt(a.cola.cantidad)}</b></div>`:""}
   <div class="k"><span>Hoy debe</span><b>${fmt(a.hoy_debe)}</b></div><div class="k"><span>Ritmo</span><b>${fmt(a.ritmo)}</b></div>
-  <div class="small">hasta el ${dm(a.fin)} · ${a.dias_restantes} días</div><div class="small" title="${esc(a.fuente)}">Fuente: ${esc(a.fuente)}</div></div>`).join("")}
+  <div class="small">hasta el ${dm(a.fin)} · ${a.dias_restantes} días (peso ${fmt1(a.peso_restante)}) · falta = ${fmt(a.meta)}${a.engaste_china?` (9,692,912 − ${fmt(a.engaste_china)} engaste China)`:""} − hecho</div><div class="small" title="${esc(a.fuente)}">Fuente: ${esc(a.fuente)}</div></div>`).join("")}
 
-function areas(){$("#areas").innerHTML=D.areas.map(a=>{const u=a.ultimo,c=a.sin_datos?"na":cls(a.ritmo&&a.hoy_debe?a.ritmo/a.hoy_debe:null);
-  const SB=(a.subs||[]).filter(n=>a.dias.some(f=>f.sub&&f.sub[n]!=null));
-  const fil=a.dias.map(f=>`<tr><td>${DS[dow(f.fecha)]} ${dm(f.fecha)}${f.en_curso?" <small>(en curso)</small>":""}</td><td>${fmt(f.debimos)}</td><td><b>${fmt(f.hicimos)}</b></td>${SB.map(n=>`<td class="small">${fmt((f.sub||{})[n])}</td>`).join("")}<td>${fmt(f.personas)}</td><td>${fmt(f.und_persona)}</td><td>${f.eficiencia!=null?`<span class="st ${clsEf(f.eficiencia,a.eficiencia_meta)}">${pct(f.eficiencia)}</span>`:"—"}</td><td class="${f.brecha<0?"neg":"pos"}">${fmt(f.brecha)}</td></tr>`).join("");
-  return `<div class="card area ${c}"><div class="lbl">Líder de ${esc(a.nombre.toLowerCase())}</div>
-   <div class="debe">Hoy debes hacer<b>${fmt(a.hoy_debe)}</b></div>
-   ${a.excel?`<p class="small" style="margin:0">Excel ${esc(a.excel.archivo)}: plan de hoy <b>${fmt(a.excel.plan_hoy)}</b>${Object.entries(a.excel.cabecera||{}).filter(([k,v])=>/meta|pendiente|und/.test(k)).map(([k,v])=>` · ${esc(k)} <b>${fmt(v)}</b>`).join("")}</p>`:""}
-   <div class="kv"><div><span>Ayer hiciste</span><b>${u?fmt(u.hicimos):"—"}</b></div><div><span>Debías</span><b>${u?fmt(u.debimos):"—"}</b></div>
-   <div><span>Personas</span><b>${u?fmt(u.personas):"—"}</b>${a.personas_necesarias?`<small class="small"> / ${fmt(a.personas_necesarias)} nec.</small>`:""}</div><div title="${esc(a.eficiencia_fuente)}"><span>Eficiencia ayer</span><b>${u&&u.eficiencia!=null?pct(u.eficiencia):"—"}</b>${a.eficiencia_acum!=null?`<small class="small"> · acum. ${pct(a.eficiencia_acum)}</small>`:""}</div></div>
-   ${a.sin_datos?`<p class="small">Sin registro diario: el líder debe registrar en <a href="/pcp">Registro PCP</a>.</p>`:""}
+const fmt1=v=>v==null?"—":(+v).toLocaleString("en-US",{maximumFractionDigits:2});
+const ARK="tablero_area_seg";let ARS=(()=>{try{return localStorage.getItem(ARK)||"total"}catch(e){return "total"}})();
+function areas(){const sel=$("#ar-seg");if(sel){sel.value=ARS;sel.onchange=()=>{ARS=sel.value;try{localStorage.setItem(ARK,ARS)}catch(e){}areas()}}
+ $("#areas").innerHTML=D.areas.map(a=>{const S=(a.segmentos||{})[ARS],tot=ARS==="total"||!S,Z=tot?{...((a.segmentos||{}).total||{}),dias:a.dias,ultimo:a.ultimo,hoy_debe:a.hoy_debe}:S;
+  const u=Z.ultimo,c=a.sin_datos?"na":cls(a.ritmo&&a.base_dia?a.ritmo/a.base_dia:null);
+  const SB=tot?(a.subs||[]).filter(n=>a.dias.some(f=>f.sub&&f.sub[n]!=null)):[];
+  const dd=Z.dias||[],pas=dd.filter(f=>!f.en_curso),fut=dd.filter(f=>f.en_curso);
+  const td=f=>`<td>${DS[dow(f.fecha)]} ${dm(f.fecha)}${f.en_curso&&!f.futuro?" <small>(hoy)</small>":""}</td><td>${fmt1(f.peso)}</td><td>${fmt(f.debimos)}</td><td><b>${f.futuro?"—":fmt(f.hicimos)}</b></td><td>${f.futuro?"—":fmt(f.acum)}</td><td>${f.pct!=null?`<span class="st ${f.pct>=1?"ok":f.pct>=.85?"warn":"bad"}">${pct(f.pct)}</span>`:"—"}</td>`;
+  const tail=f=>tot?`${SB.map(n=>`<td class="small">${fmt((f.sub||{})[n])}</td>`).join("")}<td>${fmt(f.personas)}</td><td>${fmt(f.und_persona)}</td><td>${f.eficiencia!=null?`<span class="st ${clsEf(f.eficiencia,a.eficiencia_meta)}">${pct(f.eficiencia)}</span>`:"—"}</td>`:"";
+  const fil=dd.map(f=>`<tr class="${f.futuro?"fer":""}">${td(f)}${tail(f)}<td class="${f.brecha<0?"neg":"pos"}">${f.brecha==null?"—":fmt(f.brecha)}</td></tr>`).join("");
+  const nc=7+(tot?3+SB.length:0),sd=x=>x.reduce((s,f)=>s+(f.debimos||0),0),sh=pas.reduce((s,f)=>s+(f.hicimos||0),0);
+  const pie=`<tr class="fin"><td colspan="2"><b>Hasta ayer</b></td><td><b>${fmt(sd(pas))}</b></td><td><b>${fmt(sh)}</b></td><td colspan="${nc-4}"></td></tr><tr class="fin"><td colspan="2"><b>Desde hoy</b></td><td><b>${fmt(sd(fut))}</b></td><td colspan="${nc-3}" class="small">= falta ${fmt(Z.falta)} (meta ${fmt(Z.meta)} − hecho ${fmt(Z.hecho)})</td></tr>`;
+  return `<div class="card area ${c}"><div class="lbl">Líder de ${esc(a.nombre.toLowerCase())}${tot?"":` · ${esc(S.nombre)}`}</div>
+   <div class="debe">Hoy debes hacer<b>${Z.hoy_debe!=null?fmt(Z.hoy_debe):"—"}</b></div>
+   <p class="small" style="margin:0 0 4px">Meta ${fmt(Z.meta)} · hecho ${fmt(Z.hecho)} · falta <b>${fmt(Z.falta)}</b> · del ${Z.inicio?dm(Z.inicio):"—"} al ${Z.fin?dm(Z.fin):"—"} · quedan ${fmt(Z.dias_restantes)} días (peso ${fmt1(Z.peso_restante)}) · un día lun–vie = <b>${fmt(Z.base_dia)}</b>${dd.length&&!fut.length?" · ventana cerrada":""}${!tot&&Z.inicio&&Z.inicio>D.hoy?` · empieza el ${dm(Z.inicio)}`:""}</p>
+   ${tot&&a.excel?`<p class="small" style="margin:0">Excel ${esc(a.excel.archivo)}: plan de hoy <b>${fmt(a.excel.plan_hoy)}</b>${Object.entries(a.excel.cabecera||{}).filter(([k,v])=>/meta|pendiente|und/.test(k)).map(([k,v])=>` · ${esc(k)} <b>${fmt(v)}</b>`).join("")}</p>`:""}
+   <div class="kv"><div><span>Ayer hiciste</span><b>${u?fmt(u.hicimos):"—"}</b></div><div><span>Debías</span><b>${u?fmt(u.debimos):"—"}</b>${u&&u.peso!=null?`<small class="small"> · peso ${fmt1(u.peso)}</small>`:""}</div>
+   ${tot?`<div><span>Personas</span><b>${u?fmt(u.personas):"—"}</b>${a.personas_necesarias?`<small class="small"> / ${fmt(a.personas_necesarias)} nec.</small>`:""}</div><div title="${esc(a.eficiencia_fuente)}"><span>Eficiencia ayer</span><b>${u&&u.eficiencia!=null?pct(u.eficiencia):"—"}</b>${a.eficiencia_acum!=null?`<small class="small"> · acum. ${pct(a.eficiencia_acum)}</small>`:""}</div>`:`<div><span>Acumulado</span><b>${u?fmt(u.acum):"—"}</b></div><div><span>Avance</span><b>${Z.meta?pct(Z.hecho/Z.meta):"—"}</b></div>`}</div>
+   ${tot&&a.sin_datos?`<p class="small">Sin registro diario: el líder debe registrar en <a href="/pcp">Registro PCP</a>.</p>`:""}
    ${SB.length?`<p class="small">Desde el 02/11: ${SB.map(n=>`${esc(n)} <b>${fmt((a.sub_total||{})[n])}</b>`).join(" · ")}</p>`:""}
-   ${a.cola?`<p class="small" title="Misma pantalla de Satélite">En cola para ${esc(a.nombre.toLowerCase())} ahora: <b>${fmt(a.cola.cantidad)}</b> und en ${fmt(a.cola.contenedores)} ${a.etapa==="SECADO"?"bolsas (Satélite · Secado · Pendientes)":"contenedores (Satélite · Esterilizado · Recoger)"}</p>`:""}
-   <p class="small">Fuente: ${esc(a.fuente)}</p>
-   <p class="small">Eficiencia (meta ${pct(a.eficiencia_meta)}): ${esc(a.eficiencia_fuente)}</p>
-   <details><summary>Día por día</summary><div class="tw" style="margin-top:6px"><table><thead><tr><th>Día</th><th>Debimos</th><th>Hicimos</th>${SB.map(n=>`<th class="small">${esc(n)}</th>`).join("")}<th>Personas</th><th>Und/pers.</th><th title="${esc(a.eficiencia_fuente)}">Eficiencia (Power BI)</th><th>Brecha</th></tr></thead><tbody>${fil||`<tr><td colspan="${7+SB.length}">Sin datos</td></tr>`}</tbody></table></div></details></div>`}).join("")}
+   ${tot&&a.cola?`<p class="small" title="Misma pantalla de Satélite">En cola para ${esc(a.nombre.toLowerCase())} ahora: <b>${fmt(a.cola.cantidad)}</b> und en ${fmt(a.cola.contenedores)} ${a.etapa==="SECADO"?"bolsas (Satélite · Secado · Pendientes)":"contenedores (Satélite · Esterilizado · Recoger)"}</p>`:""}
+   <p class="small">Fuente: ${esc(a.fuente)}${tot?"":" · aquí, solo las órdenes de este segmento (21_avance_of_dia.sql + UNIFICADO PCP)"}</p>
+   ${tot?`<p class="small">Eficiencia (meta ${pct(a.eficiencia_meta)}): ${esc(a.eficiencia_fuente)}</p>`:""}
+   <details open><summary>Día por día${tot?"":` · ${esc(S.nombre)}`}</summary><div class="tw" style="margin-top:6px;max-height:420px;overflow:auto"><table><thead><tr><th>Día</th><th title="Peso de operación del día">Peso</th><th>Debimos</th><th>Hicimos</th><th>Acumulado</th><th>% avance del día</th>${SB.map(n=>`<th class="small">${esc(n)}</th>`).join("")}${tot?`<th>Personas</th><th>Und/pers.</th><th title="${esc(a.eficiencia_fuente)}">Eficiencia (Power BI)</th>`:""}<th>Brecha</th></tr></thead><tbody>${fil?fil+pie:`<tr><td colspan="${nc}">Sin datos</td></tr>`}</tbody></table></div></details></div>`}).join("")}
 
 /* ---------------- ciclo de vida de fabricación ---------------- */
 let CVS="TOTAL";
 function ciclo(){const C=D.ciclo||{},S=C.segmentos||[];
-  $("#cv-sub").textContent=S.length?`${C.fuente||""}`:"Sin conexión a producción: el ciclo de vida se calcula en vivo.";
+  const K=C.cerradas||{};
+  $("#cv-sub").textContent=S.length?`${C.fuente||""} «PT parcial» = lo que ya entregaron las OF que siguen abiertas; ${K.ofs?`además ${fmt(K.ofs)} OF ya entregaron todo su plan y salen de este cuadro.`:""}El entregado total desde el 02/11 está arriba en «Entregado (PT)».`:"Sin conexión a producción: el ciclo de vida se calcula en vivo.";
   if(!S.length){["#cv-tabs","#cv-etapas","#cv-pend","#cv-cnt","#cv-ofs"].forEach(x=>$(x).innerHTML="");return}
   if(!S.some(x=>x.id===CVS))CVS="TOTAL";
   $("#cv-tabs").innerHTML=S.map(x=>`<button type="button" aria-selected="${x.id===CVS}" data-s="${x.id}">${esc(x.nombre)} · ${fmt(x.ofs)} OF</button>`).join("");
@@ -292,11 +305,13 @@ function cvOf(q){const L=((D.ciclo||{}).lista)||[],o=L.find(x=>x.of.toUpperCase(
   $("#cv-of").innerHTML=`<p class="small" style="margin:4px 0 8px"><b>${esc(o.of)}</b> · ${esc(o.item||"")} · ${esc(o.segmento)} · plan ${fmt(o.plan)} · etapa actual <b>${esc(o.etapa)}</b></p>
    <div class="cv">${o.pasos.map(([n,c,f1,f2])=>`<div class="st2" style="${c?"":"opacity:.55"}"><span>${esc(n)}</span><b>${c?fmt(c):"—"}</b><i style="width:${Math.min(100,c/mx*100).toFixed(0)}%"></i><div class="small" style="margin-top:4px">${f1&&f2&&f1!==f2?`${dm(f1)} → ${dm(f2)}`:(f2||f1)?dm(f2||f1):"sin registro"}</div></div>`).join("")}</div>
    ${!o.pasos[2][1]&&(o.pasos[3][1]||o.pasos[4][1])?`<p class="small" style="color:var(--warn)">Sin engaste en Perú pero con acondicionado: semiterminado engastado en China (01.Original: 2,350,000 se engastan en China) o engaste digitado con otra OF.</p>`:""}
-   <p class="small">Cantidades acumuladas de la vida de la OF. Fechas: primer → último registro de cada etapa (Satélite / ERP).</p>`}
+   <p class="small">Cantidades acumuladas de la vida de la OF. Fechas: primer → último registro de cada etapa (Satélite / ERP). Programación = programación masiva (vive desde el 12/11; puede registrarse después de que la OF ya avanzó). Secado solo aplica a suturas absorbibles. Control de calidad y PT quedan en «sin registro» hasta que la OF llegue ahí.</p>`}
 
 /* ---------------- engaste por hora (Simulador engaste.xlsx, dinámico) ---------------- */
 const EHK="tablero_engaste_hora_v2";let EHP=null,EHD=null;
-const EHC=[["p1_total","T1 · máquinas Planta 1 (Napo 450)"],["p1_inoperativas","T1 · inoperativas P1"],["p2_total","T1 · máquinas Planta 2 (Napo 476)"],["p2_inoperativas","T1 · inoperativas P2"],["noche_p1","T2 · máquinas Planta 1 (Napo 450)"],["noche_p2","T2 · máquinas Planta 2 (Napo 476)"],["und_dia_redondo","Und/día dado redondo (P1)"],["und_dia_cuadrado","Und/día dado cuadrado (P2)"],["horas_efectivas","Horas efectivas"],["dia_ini","T1 desde (h)"],["dia_fin","T1 hasta (h)"],["almuerzo","Almuerzo T1 (h)"],["noche_ini","T2 desde (h)"],["noche_fin","T2 hasta (h)"],["refrigerio_noche","Refrigerio T2 (h)"]];
+const EHC=[["p1_total","T1 · máquinas Planta 1 (Napo 450)"],["p1_inoperativas","T1 · inoperativas P1"],["p2_total","T1 · máquinas Planta 2 (Napo 476)"],["p2_inoperativas","T1 · inoperativas P2"],["noche_p1","T2 · máquinas Planta 1 (Napo 450)"],["noche_p2","T2 · máquinas Planta 2 (Napo 476)"],["und_dia_redondo","Und/día dado redondo (P1)"],["und_dia_cuadrado","Und/día dado cuadrado (P2)"],["horas_efectivas","Horas efectivas"],["dia_ini","T1 desde (h)"],["dia_fin","T1 hasta (h)"],["almuerzo","Almuerzo T1 (h)"],["noche_ini","T2 desde (h)"],["noche_fin","T2 hasta (h)"],["refrigerio_noche","Refrigerio T2 (h)"],["sabado","Sábado con plan (1 = sí)"],["domingo","Domingo con plan (1 = sí)"]];
+function ehLab(f){const w=new Date(f+"T12:00:00").getDay();return w===0?!!EHP.domingo:w===6?!!EHP.sabado:true}
+function ehAyer(f){const d=new Date(f+"T12:00:00");d.setDate(d.getDate()-1);return d.toISOString().slice(0,10)}
 function ehTurno(h,a,b,pausa){const en=a<=b?(h>=a&&h<b):(h>=a||h<b);return en&&h!==pausa}
 const fechaLarga=d=>`${["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][dow(d)]} ${dm(d)}/${String(d).slice(0,4)}`;
 function engasteHora(){const G=D.engaste_hora||{},dias=Object.keys(G.dias||{}).sort();
@@ -316,8 +331,10 @@ function ehPintar(){const G=D.engaste_hora||{},P=EHP,dd=(G.dias||{})[EHD]||{hora
   const MQ={T1_NAPO_450:Math.max(0,P.p1_total-P.p1_inoperativas),T1_NAPO_476:Math.max(0,P.p2_total-P.p2_inoperativas),T2_NAPO_450:P.noche_p1||0,T2_NAPO_476:P.noche_p2||0};
   const RT={T1_NAPO_450:r1,T1_NAPO_476:r2,T2_NAPO_450:r1,T2_NAPO_476:r2};
   const R={};dd.horas.forEach(h=>R[h.hora]=h);const hAct=EHD===D.hoy?new Date().getHours():(EHD>D.hoy?-1:24);
+  const labHoy=ehLab(EHD),labAyer=ehLab(ehAyer(EHD));   // T2 de 00 a noche_fin es el turno que empezó la noche anterior
   let ap=0,ar=0;const F=[],hTrab={T1_NAPO_450:0,T1_NAPO_476:0,T2_NAPO_450:0,T2_NAPO_476:0},hHasta={...hTrab};
-  for(let h=0;h<24;h++){const t1=ehTurno(h,P.dia_ini,P.dia_fin,P.almuerzo),t2=ehTurno(h,P.noche_ini,P.noche_fin,P.refrigerio_noche);
+  for(let h=0;h<24;h++){const t1=labHoy&&ehTurno(h,P.dia_ini,P.dia_fin,P.almuerzo),
+      t2=ehTurno(h,P.noche_ini,P.noche_fin,P.refrigerio_noche)&&(h>=P.noche_ini?labHoy:labAyer);
     const pl={},x=(R[h]||{}).real||{};
     EHG.forEach(([k])=>{const en=k.startsWith("T1")?t1:t2;pl[k]=en?MQ[k]*RT[k]:0;if(en){hTrab[k]++;if(h<=hAct)hHasta[k]++}});
     const pt=EHG.reduce((s,[k])=>s+pl[k],0),rv=EHG.reduce((s,[k])=>s+(x[k]||0),0);ap+=pt;if(h<=hAct)ar+=rv;
@@ -328,7 +345,7 @@ function ehPintar(){const G=D.engaste_hora||{},P=EHP,dd=(G.dias||{})[EHD]||{hora
   const B=EHG.map(([k,n])=>{const ph=hHasta[k]*MQ[k]*RT[k],real=q(k),mr=mq(k),falt=Math.max(0,MQ[k]-mr),
       porMaq=hHasta[k]*falt*RT[k],brecha=ph-real;return {k,n,mp:MQ[k],mr,falt,ph,real,brecha,porMaq,porRend:brecha-porMaq,pct:ph?real/ph:null}});
   const tot=B.reduce((a,b)=>({mp:a.mp+b.mp,mr:a.mr+b.mr,falt:a.falt+b.falt,ph:a.ph+b.ph,real:a.real+b.real,brecha:a.brecha+b.brecha,porMaq:a.porMaq+b.porMaq,porRend:a.porRend+b.porRend}),{mp:0,mr:0,falt:0,ph:0,real:0,brecha:0,porMaq:0,porRend:0});
-  $("#eh-tit").textContent=`Hora por hora · ${fechaLarga(EHD)} (acumulado desde las 00:00 de ese día)`;
+  $("#eh-tit").textContent=`Hora por hora · ${fechaLarga(EHD)} (acumulado desde las 00:00 de ese día)${labHoy?"":" · día sin plan (fin de semana): solo se muestra lo que se trabajó"}`;
   $("#eh-kpi").innerHTML=[["Plan del día (todas las máquinas)",fmt(cap),`T1: ${MQ.T1_NAPO_450} P1 + ${MQ.T1_NAPO_476} P2 · T2: ${MQ.T2_NAPO_450} P1 + ${MQ.T2_NAPO_476} P2`],
     ["Plan a esta hora",fmt(planHasta),EHD===D.hoy?`${fechaLarga(EHD)} hasta las ${hAct}:59`:`${fechaLarga(EHD)} completo`],
     ["Real probado acumulado",fmt(ar),`T1 P1 ${fmt(q("T1_NAPO_450"))} · T1 P2 ${fmt(q("T1_NAPO_476"))} · T2 P1 ${fmt(q("T2_NAPO_450"))} · T2 P2 ${fmt(q("T2_NAPO_476"))}`],
