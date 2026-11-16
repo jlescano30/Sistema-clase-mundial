@@ -171,3 +171,22 @@ def test_copias_entre_excel(tmp_path):
     assert f[("08.Ensobrado.xlsx", "Ensobrado")]["estado"] == "COPIA"               # pegó la caja final de la plantilla
     assert f[("03.Dispensación.xlsx", "Entrega listo en caja final")]["estado"] == "COPIA"
     assert f[("09.Sobre Neumatico.xlsx", "Ensachetado")]["estado"] == "SOLO_EXCEL"   # dato propio
+
+
+def test_plan_por_peso_del_dia_cuadra_con_la_meta():
+    """Debimos = meta por peso (lun–vie 1, sáb 0.25, dom 0.20; el Excel manda); hecho + lo que queda = meta."""
+    import datetime as dt
+    from scm import tablero
+    D = dt.date
+    assert tablero._peso(D(2026, 11, 14), {}) == 0.25 and tablero._peso(D(2026, 11, 15), {}) == 0.20
+    assert tablero._peso(D(2026, 11, 17), {}) == 1.0 and tablero._peso(D(2026, 11, 16), {D(2026, 11, 16): 0.75}) == 0.75
+    real = {D(2026, 11, 2): 100_000, D(2026, 11, 7): 20_000, D(2026, 11, 9): 90_000}
+    pl = tablero._plan(1_000_000, real, D(2026, 11, 2), D(2026, 11, 29), D(2026, 11, 10), {})
+    assert pl["hecho"] == 210_000 and pl["falta"] == 790_000
+    assert abs(sum(pl["debimos"][d] for d in pl["futuro"]) - 790_000) < 1e-6
+    lun, sab = pl["debimos"][D(2026, 11, 16)], pl["debimos"][D(2026, 11, 21)]
+    assert abs(sab / lun - 0.25) < 1e-9
+    assert abs(sum(pl["debimos"][d] for d in pl["dias"] if d < D(2026, 11, 10)) / 1_000_000
+               - sum(pl["peso"][d] for d in pl["dias"] if d < D(2026, 11, 10)) / sum(pl["peso"].values())) < 1e-9
+    i, f = tablero._ventana(8, D(2026, 12, 1), D(2027, 1, 4))   # diciembre: engaste 8 días antes del PT
+    assert (i, f) == (D(2026, 11, 23), D(2026, 12, 27))

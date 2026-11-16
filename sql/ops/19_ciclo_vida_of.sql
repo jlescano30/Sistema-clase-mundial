@@ -8,8 +8,10 @@
      plan          EP_ProgramacionLote.CantidadProgramada (01000000)
      programado    TBDDividirProgramacion Estado A (programación masiva; vive desde el 12/11/2026)
      dispensado    TBDDispensacionHistorica, hebra/aguja (lote HE/AG), Estado AP (hasta ene-2026) o PR (hoy)
+                   fecha_disp_empaque = material de empaque / insumo (lote ME / IN) para acondicionado; las OF de México con
+                   semiterminado engastado en China solo dispensan empaque (no hebra/aguja)
      engastado     TBMEngasteDigitador Estado <> E (= Power BI Capacidad PCP «Engaste»)
-     acondicionado TBMAcondicionadoDigitador Estado R, Cantidad − MermaSobre (= Power BI «Enrollado»)
+     acondicionado TBMAcondicionadoDigitador Estado R, TipoProceso P, Cantidad (= pantalla Satélite con filtro Producción)
      esterilizado  lo acondicionado cuyo ciclo (TBMEsterilizacionProgramacion) ya inició (PRO/EST/DET/FIN)
      secado        SecadoRecepcionDet (recepción del secado)
      en_cc         recibido en control de calidad aún no aceptado (TBMLOControlCalidad + WH_ControlCalidad, ≠ AN)
@@ -34,14 +36,17 @@ WITH ofs AS (
 pr AS (SELECT d.OrdenFabricacion AS of_, SUM(d.Cantidad) AS programado, MIN(d.FechaInicio) AS fecha_programada
        FROM SatelliteCore.dbo.TBDDividirProgramacion d WITH (NOLOCK) JOIN base ON base.of_ = d.OrdenFabricacion
        WHERE d.Estado = 'A' GROUP BY d.OrdenFabricacion),
-di AS (SELECT h.OrdenFabricacion AS of_, MIN(ISNULL(h.FechaAprobacion, h.FechaRegistro)) AS fecha_dispensado
+di AS (SELECT h.OrdenFabricacion AS of_,
+              MIN(CASE WHEN LEFT(h.Lote, 2) IN ('HE', 'AG') THEN ISNULL(h.FechaAprobacion, h.FechaRegistro) END) AS fecha_dispensado,
+              MIN(CASE WHEN LEFT(h.Lote, 2) IN ('ME', 'IN') THEN ISNULL(h.FechaAprobacion, h.FechaRegistro) END) AS fecha_disp_empaque
        FROM SatelliteCore.dbo.TBDDispensacionHistorica h WITH (NOLOCK) JOIN base ON base.of_ = h.OrdenFabricacion
-       WHERE h.Estado IN ('AP', 'PR') AND LEFT(h.Lote, 2) IN ('HE', 'AG') GROUP BY h.OrdenFabricacion),
+       WHERE h.Estado IN ('AP', 'PR') AND LEFT(h.Lote, 2) IN ('HE', 'AG', 'ME', 'IN') GROUP BY h.OrdenFabricacion),
 en AS (SELECT e.OrdenFabricacion AS of_, SUM(e.Cantidad) AS engastado, MIN(e.FechaEngaste) AS fecha_ini_engaste, MAX(e.FechaEngaste) AS fecha_ult_engaste
        FROM SatelliteCore.dbo.TBMEngasteDigitador e WITH (NOLOCK) JOIN base ON base.of_ = e.OrdenFabricacion
        WHERE e.Estado <> 'E' GROUP BY e.OrdenFabricacion),
-ac AS (SELECT a.OrdenFabricacion AS of_, SUM(a.Cantidad - ISNULL(a.MermaSobre, 0)) AS acondicionado,
-              SUM(CASE WHEN m.IdEsterilizacion IS NOT NULL THEN a.Cantidad ELSE 0 END) AS esterilizado,
+ac AS (SELECT a.OrdenFabricacion AS of_,
+              SUM(CASE WHEN a.TipoProceso = 'P' THEN a.Cantidad ELSE 0 END) AS acondicionado,   -- = pantalla Satélite, filtro Producción
+              SUM(CASE WHEN a.TipoProceso = 'P' AND m.IdEsterilizacion IS NOT NULL THEN a.Cantidad ELSE 0 END) AS esterilizado,
               MIN(a.FechaProduccion) AS fecha_ini_acond, MAX(a.FechaProduccion) AS fecha_ult_acond,
               MAX(m.HoraInicio) AS fecha_esterilizado
        FROM SatelliteCore.dbo.TBMAcondicionadoDigitador a WITH (NOLOCK) JOIN base ON base.of_ = a.OrdenFabricacion
@@ -76,7 +81,7 @@ pt AS (SELECT RTRIM(TD.Lote) AS of_, SUM(K.Cantidad) AS pt, MIN(K.Fecha) AS fech
        GROUP BY RTRIM(TD.Lote))
 SELECT b.of_ AS orden_fabricacion, RTRIM(pl.Item) AS item, pl.CantidadProgramada AS plan_of,
        pl.Cliente AS cliente_id,  -- código del cliente (sin nombre): el tablero reconoce los de México por las OF del PCP
-       pr.programado, pr.fecha_programada, di.fecha_dispensado,
+       pr.programado, pr.fecha_programada, di.fecha_dispensado, di.fecha_disp_empaque,
        en.engastado, en.fecha_ini_engaste, en.fecha_ult_engaste,
        ac.acondicionado, ac.fecha_ini_acond, ac.fecha_ult_acond, ac.esterilizado, ac.fecha_esterilizado,
        se.secado, se.fecha_secado, cc.en_cc, cc.fecha_cc, pt.pt, pt.fecha_ini_pt, pt.fecha_ult_pt
