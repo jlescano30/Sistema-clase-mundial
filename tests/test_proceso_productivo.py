@@ -190,3 +190,14 @@ def test_plan_por_peso_del_dia_cuadra_con_la_meta():
                - sum(pl["peso"][d] for d in pl["dias"] if d < D(2026, 11, 10)) / sum(pl["peso"].values())) < 1e-9
     i, f = tablero._ventana(8, D(2026, 12, 1), D(2027, 1, 4))   # diciembre: engaste 8 días antes del PT
     assert (i, f) == (D(2026, 11, 23), D(2026, 12, 27))
+
+
+def test_of_sin_pcp_toma_segmento_del_erp():
+    import pandas as pd
+    from scm import tablero
+    df = pd.DataFrame({"seg": ["LICITACION_MX", "SIN_OF_EN_PCP", "SIN_OF_EN_PCP", "SIN_OF_EN_PCP", "SIN_OF_EN_PCP", "EXPORTACION"],
+                       "cliente_id": [900, 900, 501, 502, None, 503],
+                       "tipo_ref": ["EXP", "EXP", "EXP", "STP", None, "NOR"]})
+    r = tablero._mexico_por_cliente(df, "seg").tolist()
+    # cliente México -> México; EXP -> exportación; STP -> nacional; sin OF en el ERP sigue aparte; el PCP manda
+    assert r == ["LICITACION_MX", "LICITACION_MX", "EXPORTACION", "NACIONAL", "SIN_OF_EN_PCP", "EXPORTACION"]

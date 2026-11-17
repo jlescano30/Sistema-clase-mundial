@@ -81,6 +81,7 @@ pt AS (SELECT RTRIM(TD.Lote) AS of_, SUM(K.Cantidad) AS pt, MIN(K.Fecha) AS fech
        GROUP BY RTRIM(TD.Lote))
 SELECT b.of_ AS orden_fabricacion, RTRIM(pl.Item) AS item, pl.CantidadProgramada AS plan_of,
        pl.Cliente AS cliente_id,  -- código del cliente (sin nombre): el tablero reconoce los de México por las OF del PCP
+       RTRIM(pl.ReferenciaTipo) AS tipo_ref,  -- EXP = exportación (incl. México) · LIC/NOR/STP = nacional
        pr.programado, pr.fecha_programada, di.fecha_dispensado, di.fecha_disp_empaque,
        en.engastado, en.fecha_ini_engaste, en.fecha_ult_engaste,
        ac.acondicionado, ac.fecha_ini_acond, ac.fecha_ult_acond, ac.esterilizado, ac.fecha_esterilizado,

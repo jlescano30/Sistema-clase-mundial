@@ -8,10 +8,12 @@
      ESTERILIZADO   unidades de los contenedores de los ciclos iniciados ese día (= 13_esterilizacion_dia.sql)
      SECADO         unidades de las bandejas de los ciclos de secado de ese día (= 15_secado_dia.sql)
    El PT (encajado) por OF ya sale de 14_entregado_almacen_lote.sql.
+   cliente_id / tipo_ref (EP_ProgramacionLote del ERP): segmento de las OF nuevas que el PCP todavía no tiene.
    ===================================================================================== */
 -- <parametros>
 DECLARE @desde date = '2026-11-02', @hasta date = '2026-11-15';
 -- </parametros>
+WITH x AS (
 SELECT CAST(ed.FechaEngaste AS date) AS fecha, 'ENGASTE' AS etapa, RTRIM(ed.OrdenFabricacion) AS orden_fabricacion,
        SUM(ed.Cantidad) AS cantidad
 FROM SatelliteCore.dbo.TBMEngasteDigitador ed WITH (NOLOCK)
@@ -37,4 +39,11 @@ FROM SatelliteCore.dbo.ProgramacionSecado P WITH (NOLOCK)
 JOIN SatelliteCore.dbo.ProgramacionSecadoDet D WITH (NOLOCK) ON D.IdSecado = P.IdSecado
 WHERE RTRIM(ISNULL(P.EstadoSecado, '')) <> 'ELI'
   AND ISNULL(P.FechaInicio, P.FechaFin) >= @desde AND ISNULL(P.FechaInicio, P.FechaFin) < DATEADD(DAY, 1, @hasta)
-GROUP BY CAST(ISNULL(P.FechaInicio, P.FechaFin) AS date), RTRIM(D.Lote);
+GROUP BY CAST(ISNULL(P.FechaInicio, P.FechaFin) AS date), RTRIM(D.Lote)
+)
+-- Segmento desde producción (ERP) para las OF que aún no están en el PCP: ReferenciaTipo EXP = exportación
+-- (México incluido; la Torre separa México por el código de cliente), LIC / NOR / STP = nacional. Sin nombres.
+SELECT x.fecha, x.etapa, x.orden_fabricacion, x.cantidad, pl.Cliente AS cliente_id, RTRIM(pl.ReferenciaTipo) AS tipo_ref
+FROM x
+LEFT JOIN PROD_UNILENE2.dbo.EP_ProgramacionLote pl WITH (NOLOCK)
+  ON pl.CompaniaSocio = '01000000' AND pl.NumeroLote = x.orden_fabricacion;
