@@ -11,6 +11,7 @@ SELECT CAST(K.Fecha AS date)        AS fecha,
        RTRIM(TD.Lote)               AS lote,
        RTRIM(K.AlmacenCodigo)       AS almacen,
        MAX(pl.Cliente)              AS cliente_id,  -- código del cliente de la OF (sin nombre)
+       MAX(RTRIM(pl.ReferenciaTipo)) AS tipo_ref,   -- EXP = exportación (incl. México) · LIC/NOR/STP = nacional
        SUM(K.Cantidad)              AS cantidad
 FROM PROD_UNILENE2.dbo.WH_Kardex K WITH (NOLOCK)
 JOIN PROD_UNILENE2.dbo.WH_TransaccionHeader TH WITH (NOLOCK)

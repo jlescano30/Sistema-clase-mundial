@@ -276,7 +276,7 @@ def _segmento_of(g: dict) -> dict:
 
 
 def _mexico_por_cliente(df: pd.DataFrame, col: str) -> pd.Series:
-    """OF que aún no están en el PCP: si su cliente (código del ERP, sin nombre) es uno de los clientes de las OF que el PCP
+    """OF que aún no están en el PCP (el segmento sale de producción, no de nombres): si su cliente (código del ERP, sin nombre) es uno de los clientes de las OF que el PCP
     marca como México (Birmex / Insomed / Impoexpo), también es México. Se aprende de los mismos datos en cada consulta;
     SCM_CLIENTES_MX="123,456" agrega códigos a mano."""
     import os
@@ -287,6 +287,11 @@ def _mexico_por_cliente(df: pd.DataFrame, col: str) -> pd.Series:
     ids = set(cid[seg == "LICITACION_MX"].dropna().astype(int))
     ids |= {int(x) for x in os.environ.get("SCM_CLIENTES_MX", "").replace(";", ",").split(",") if x.strip().isdigit()}
     seg[(seg == "SIN_OF_EN_PCP") & cid.isin(ids)] = "LICITACION_MX"
+    if "tipo_ref" in df:  # el resto de OF nuevas: tipo de la OF en el ERP (EP_ProgramacionLote.ReferenciaTipo)
+        tr = df.tipo_ref.astype(str).str.strip().str.upper()
+        sin = seg == "SIN_OF_EN_PCP"
+        seg[sin & (tr == "EXP")] = "EXPORTACION"
+        seg[sin & tr.isin(["LIC", "NOR", "STP", "VTH"])] = "NACIONAL"
     return seg
 
 
@@ -413,7 +418,8 @@ def _real_por_segmento(viv: dict, g: dict) -> dict:
     cv = viv.get("ciclo", pd.DataFrame())
     if len(cv) and "cliente_id" in cv:  # OF aún sin PCP: México por el código de cliente del ERP (sin nombres)
         cli = dict(zip(cv.orden_fabricacion.astype(str).str.strip(), cv.cliente_id))
-        x["cliente_id"] = x.of_.map(cli)
+        x["cliente_id"] = x.cliente_id.fillna(x.of_.map(cli)) if "cliente_id" in x else x.of_.map(cli)
+    if "cliente_id" in x:
         x["seg"] = _mexico_por_cliente(x, "seg")
     x["f"] = pd.to_datetime(x.fecha).dt.date
     for (e, s_, f), v in x.groupby(["etapa", "seg", "f"]).cantidad.sum().items():
