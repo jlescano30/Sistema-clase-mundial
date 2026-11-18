@@ -201,3 +201,31 @@ def test_of_sin_pcp_toma_segmento_del_erp():
     r = tablero._mexico_por_cliente(df, "seg").tolist()
     # cliente México -> México; EXP -> exportación; STP -> nacional; sin OF en el ERP sigue aparte; el PCP manda
     assert r == ["LICITACION_MX", "LICITACION_MX", "EXPORTACION", "NACIONAL", "SIN_OF_EN_PCP", "EXPORTACION"]
+
+
+def test_como_vamos_semana_proyeccion_y_capacidad():
+    import datetime as dt
+    import pandas as pd
+    from scm import tablero, parte
+    ini, hoy = parte.INICIO, parte.INICIO + dt.timedelta(days=9)          # lun 02/11 .. mié 11/11 (en curso)
+    dias = [ini + dt.timedelta(days=i) for i in range(10)]
+    val = lambda d, base: None if d >= hoy else (base if d.weekday() < 5 else base / 4)
+    areas = []
+    for k, base in (("engaste", 100_000), ("acondicionado", 90_000), ("esterilizado", 90_000), ("secado", 30_000), ("pt", 80_000)):
+        filas = [{"fecha": str(d), "hicimos": val(d, base if d < ini + dt.timedelta(days=7) else base * 1.1),
+                  "debimos": 200_000, "personas": 50} for d in dias]
+        hecho = sum(f["hicimos"] or 0 for f in filas)
+        areas.append({"id": k, "dias": filas, "meta": 3_000_000, "hecho": hecho, "ritmo": base, "base_dia": 200_000,
+                      "peso_restante": 10, "fin": "2026-12-27"})
+    et = pd.DataFrame([{"f": d, "turno": t, "cantidad": 50_000, "engastadores": 25, "maquinas": 25}
+                       for d in dias if d < hoy and d.weekday() < 5 for t in ("DIA", "NOCHE")])
+    c = tablero._como_vamos(areas, {"engaste_turno": et}, hoy)
+    s1, s2 = c["semanas"][0], c["semanas"][1]
+    assert s1["completa"] and not s2["completa"]
+    assert s1["etapas"]["engaste"]["prom_lv"] == 100_000 and round(s2["etapas"]["engaste"]["var_lv"], 2) == 0.10
+    p = next(x for x in c["proyeccion"] if x["id"] == "engaste")
+    assert p["proyectado"] == round(p["hecho"] + 100_000 * 10) and p["veces"] == 2
+    k = c["capacidad"]
+    assert k["und_engastador"] == 2_000 and k["engastadores_hoy"] == 50
+    assert k["engastadores_necesarios"] == 100 and k["faltan_engastadores"] == 50 and k["turnos_necesarios"] == 3
+    assert not c["veredicto"]["cumple"] and c["dias"][-1]["en_curso"]

@@ -47,6 +47,8 @@ h2{font-size:15px;margin:0 0 10px;color:var(--brand-dark)}h3{font-size:13.5px;ma
 .cv .st2 b{font-size:17px;font-variant-numeric:tabular-nums}.cv .st2 i{display:block;height:6px;border-radius:3px;background:var(--s1);margin-top:6px}
 .cv .gap{font-size:11px;color:var(--bad);margin-top:4px;font-weight:600}
 .r2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.row>*,.cols2>*{min-width:0}
+.etapa,.area,.small{overflow-wrap:anywhere}@media (max-width:600px){.flujo{grid-template-columns:1fr}.veredicto .vt{font-size:17px}.veredicto .vx{flex-basis:40px;height:40px;font-size:22px}.avance-alerta b{font-size:30px}}
 @media (max-width:1000px){.r-hero,.r3,.r-areas,.r2{grid-template-columns:1fr}.cv{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
 .big{font-size:44px;font-weight:800;color:var(--brand-dark);line-height:1.05;font-variant-numeric:tabular-nums}
@@ -87,6 +89,25 @@ ol.recs{margin:0;padding-left:20px}ol.recs li{margin:6px 0}
 .msg.u{align-self:flex-end;background:var(--brand);color:#fff}.msg.b{align-self:flex-start;background:var(--surface-2)}
 .ask{display:flex;gap:8px;margin-top:8px}.ask input{flex:1;font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips button{font-size:12px;padding:5px 10px}
+.veredicto{display:flex;gap:16px;align-items:center;border-radius:12px;padding:14px 18px;margin-bottom:12px}
+.veredicto.bad{background:var(--bad-bg);border-left:8px solid var(--bad)}.veredicto.ok{background:var(--good-bg);border-left:8px solid var(--good)}
+.veredicto .vx{flex:0 0 56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;color:#fff}
+.veredicto.bad .vx{background:var(--bad)}.veredicto.ok .vx{background:var(--good)}
+.veredicto .vt{font-size:22px;font-weight:800;text-transform:uppercase;letter-spacing:.02em}.veredicto.bad .vt{color:var(--bad)}.veredicto.ok .vt{color:var(--good)}
+.veredicto p{margin:4px 0 0;font-size:14px;font-weight:600;color:var(--ink)}
+.avance-alerta{display:flex;align-items:center;gap:14px;margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--bad-bg);border-left:6px solid var(--bad)}
+.avance-alerta b{font-size:40px;line-height:1;color:var(--bad);font-variant-numeric:tabular-nums}.avance-alerta span{font-weight:700;color:var(--bad);font-size:15px}
+.avance-alerta.ok{background:var(--good-bg);border-left-color:var(--good)}.avance-alerta.ok b,.avance-alerta.ok span{color:var(--good)}
+.pj{margin:0 0 12px}.pjh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pjb{position:relative;height:18px;border-radius:6px;background:var(--na-bg);margin:4px 0;overflow:visible}
+.pjb i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.pjb i.pr{background:color-mix(in srgb,var(--bad) 30%,transparent)}.pjb i.he{background:var(--s1)}
+.pjb s{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink);border-radius:2px;text-decoration:none}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:4px}.leg span{display:inline-flex;align-items:center;gap:5px}
+.leg i{display:inline-block;width:14px;height:10px;border-radius:2px}.leg i.he{background:var(--s1)}.leg i.pr{background:color-mix(in srgb,var(--bad) 30%,transparent)}.leg i.mk{width:3px;height:14px;background:var(--ink)}
+.kv.cap{grid-template-columns:repeat(3,minmax(0,1fr))}.kv.cap b{font-size:17px}.kv.cap small{display:block}
+@media (max-width:700px){.kv.cap{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#cvs td,#cvd td{vertical-align:top}#cvs tr.eng td{background:color-mix(in srgb,var(--surface-2) 60%,transparent)}tr.we td{color:var(--muted)}
+.hsel{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.hsel select{font:inherit;font-size:12.5px;padding:4px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
 svg text{fill:var(--muted);font-size:11px}
 @media print{.top nav,.tabs,.ask,.chips{display:none}.tab{display:block}}
 </style>
@@ -108,6 +129,26 @@ svg text{fill:var(--muted);font-size:11px}
 <section class="row r-hero">
   <div class="card" id="hero"></div>
   <div class="card" id="alerta"></div>
+</section>
+<section class="card row" style="display:block" id="cv2">
+  <h2>¿Cómo vamos? · avance real de Satélite del 02/11 a hoy y qué hace falta para cumplir</h2>
+  <div id="cvv"></div>
+  <div class="kpis" id="cvk"></div>
+  <div class="cols2">
+    <div><h3>Proyección al cierre de cada área con el ritmo actual</h3><div id="cvp"></div></div>
+    <div><h3>¿Cuántas personas, turnos, máquinas y probadores hacen falta? (engaste, cuello de botella)</h3><div id="cvc"></div></div>
+  </div>
+  <h3 style="margin-top:10px">¿Mejoramos o empeoramos semana a semana?</h3>
+  <div class="tw"><table id="cvs"></table></div><p class="small" id="cvs-n"></p>
+  <div class="cols2" style="margin-top:8px">
+    <div><div class="hsel"><h3>Tendencia del ritmo diario</h3><select id="cvt-e" aria-label="Área"></select></div><div id="cvt"></div></div>
+    <div><h3>Engastadores por turno: más personas, ¿más engaste?</h3><div id="cvtu"></div></div>
+  </div>
+  <details style="margin-top:10px"><summary>Día por día desde el 02/11: cada día contra el anterior</summary>
+    <div class="hsel" style="margin:8px 0"><span class="small">Valores de Satélite y Kardex; la flecha compara con</span><select id="cvd-m" aria-label="Comparar con"><option value="ant">el día anterior</option><option value="sem">el mismo día de la semana pasada</option></select></div>
+    <div class="tw" style="max-height:460px;overflow:auto"><table id="cvd"></table></div></details>
+  <h3 style="margin-top:12px">Qué debemos hacer para cumplir</h3><ol class="recs" id="cva"></ol>
+  <p class="small" id="cvf"></p>
 </section>
 <section class="row r3" id="comp"></section>
 
@@ -234,7 +275,8 @@ function hero(){const M=D.meta,p=M.entregado/M.total,dias=Math.max(0,Math.round(
   $("#hero").innerHTML=`<div class="lbl">Total a entregar al 05/01 · México + nacional + exportación + imprevistos</div><div class="big">${fmt(M.total)}</div>
    <div class="bar"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i></div>
    <div class="pair"><div class="tile ok"><span>Entregado (PT)</span><b>${fmt(M.entregado)}</b></div><div class="tile bad"><span>Nos falta</span><b>${fmt(M.falta)}</b></div></div>
-   <p class="small" style="margin:8px 0 0">${pct(p)} entregado · quedan ${dias} días calendario · datos al ${dm(D.hoy)} · meta: ${esc(D.metas_fuente||"")}</p>`;
+   ${(()=>{const V=(D.como_vamos||{}).veredicto||{},ok=!!V.cumple;return `<div class="avance-alerta ${ok?"ok":""}"><b>${pct(p)}</b><span>${ok?"entregado · vamos a cumplir":`entregado de la meta · ${nz(V.pct_pt)?`al ritmo actual llegaríamos al ${pct(V.pct_pt)}: NO VAMOS A CUMPLIR`:"NO VAMOS A CUMPLIR"}`}</span></div>`})()}
+   <p class="small" style="margin:8px 0 0">Quedan ${dias} días calendario · datos al ${dm(D.hoy)} · meta: ${esc(D.metas_fuente||"")}</p>`;
   const A=D.alerta,lab={VERDE:["✔","Vamos bien"],AMARILLO:["▲","Atención"],ROJO:["✖","No llegamos"],SIN_DATO:["?","Sin datos"]}[A.semaforo];
   const AN=(D.anomalias||[]);
   $("#alerta").innerHTML=(AN.length?`<div class="small" style="margin-bottom:8px;color:var(--bad,#b42318)">▲ Datos a corregir en Satélite: ${AN.map(esc).join(" · ")}</div>`:"")+`<div class="lbl">Alerta</div><div class="alerta" style="margin-top:8px"><div class="sema ${A.semaforo}"><b>${lab[0]}</b>${lab[1]}</div>
@@ -275,6 +317,88 @@ function areas(){const sel=$("#ar-seg");if(sel){sel.value=ARS;sel.onchange=()=>{
    <p class="small">Fuente: ${esc(a.fuente)}${tot?"":" · aquí, solo las órdenes de este segmento (21_avance_of_dia.sql; segmento = UNIFICADO PCP y, si la OF es nueva, su tipo en el ERP)"}</p>
    ${tot?`<p class="small">Eficiencia (meta ${pct(a.eficiencia_meta)}): ${esc(a.eficiencia_fuente)}</p>`:""}
    <details open><summary>Día por día${tot?"":` · ${esc(S.nombre)}`}</summary><div class="tw" style="margin-top:6px;max-height:420px;overflow:auto"><table><thead><tr><th>Día</th><th title="Peso de operación del día">Peso</th><th>Debimos</th><th>Hicimos</th><th>Acumulado</th><th>% avance del día</th>${SB.map(n=>`<th class="small">${esc(n)}</th>`).join("")}${tot?`<th>Personas</th><th>Und/pers.</th><th title="${esc(a.eficiencia_fuente)}">Eficiencia (Power BI)</th>`:""}<th>Brecha</th></tr></thead><tbody>${fil?fil+pie:`<tr><td colspan="${nc}">Sin datos</td></tr>`}</tbody></table></div></details></div>`}).join("")}
+
+/* ---------------- ¿Cómo vamos? (Directorio) ---------------- */
+const arr=(v,inv)=>{if(!nz(v))return '<span class="small">—</span>';const up=v>=0,good=inv?!up:up;return `<span class="${good?"pos":"neg"}">${up?"▲":"▼"} ${Math.abs(Math.round(v*100))} %</span>`};
+const fmtM=v=>nz(v)?(Math.abs(v)>=1e6?(v/1e6).toLocaleString("es-PE",{maximumFractionDigits:2})+" M":fmt(v)):"—";
+const CVT="tablero_cv_etapa",CVM="tablero_cv_modo";
+let CVE=(()=>{try{return localStorage.getItem(CVT)||"engaste"}catch(e){return "engaste"}})(),CVMO=(()=>{try{return localStorage.getItem(CVM)||"ant"}catch(e){return "ant"}})();
+function comoVamos(){const C=D.como_vamos;if(!C||!C.dias){$("#cv2").style.display="none";return}
+  const V=C.veredicto||{},P=C.proyeccion||[],K=C.capacidad||{},E=C.etapas||[],pt=P.find(p=>p.id==="pt"),eg=P.find(p=>p.id==="engaste");
+  $("#cvv").className="veredicto "+(V.cumple?"ok":"bad");
+  $("#cvv").innerHTML=`<div class="vx">${V.cumple?"✔":"✖"}</div><div><div class="vt">${V.cumple?"Vamos a cumplir":"No vamos a cumplir la meta del 05/01"}</div><p>${esc(V.mensaje||"")}</p></div>`;
+  $("#cvk").innerHTML=[
+    pt&&`<div class="kpi bad"><span>PT entregado a hoy</span><b>${pct(pt.avance)}</b><small>${fmt(pt.hecho)} de ${fmt(pt.meta)}</small></div>`,
+    pt&&`<div class="kpi bad"><span>Llegaríamos al 05/01 (ritmo actual)</span><b>${pct(pt.pct)}</b><small>${fmtM(pt.proyectado)} · faltarían ${fmtM(-pt.brecha)}</small></div>`,
+    eg&&`<div class="kpi ${eg.veces>1?"bad":"ok"}"><span>Engaste: hay que hacer por día lun–vie</span><b>${fmt(eg.necesario)}</b><small>ritmo ${fmt(eg.ritmo)} · ×${fmt1(eg.veces)} lo actual</small></div>`,
+    K.engastadores_necesarios&&`<div class="kpi bad"><span>Engastadores con producción por día</span><b>${fmt(K.engastadores_hoy)} → ${fmt(K.engastadores_necesarios)}</b><small>faltan ${fmt(K.faltan_engastadores)} · hoy T1 ${fmt1(K.engastadores_hoy_t1)} · T2 ${fmt1(K.engastadores_hoy_t2)}</small></div>`,
+    K.cap_probado&&`<div class="kpi ${K.cap_probado<K.necesario_dia?"bad":"ok"}"><span>Probado por día (tope)</span><b>${fmt(K.cap_probado)}</b><small>${K.probadores} probadores · hacen falta ${K.probadores_necesarios}</small></div>`].filter(Boolean).join("");
+  // proyección por área
+  const mx=Math.max(...P.map(p=>Math.max(p.meta,p.proyectado)))||1;
+  $("#cvp").innerHTML=P.map(p=>`<div class="pj"><div class="pjh"><b>${esc(p.nombre)}</b><span class="small">meta ${fmtM(p.meta)} · hasta el ${dm(p.fin)}</span></div>
+    <div class="pjb" title="Hecho ${fmt(p.hecho)} · proyectado ${fmt(p.proyectado)} · meta ${fmt(p.meta)}"><i class="pr" style="width:${(p.proyectado/mx*100).toFixed(1)}%"></i><i class="he" style="width:${(p.hecho/mx*100).toFixed(1)}%"></i><s style="left:${(p.meta/mx*100).toFixed(1)}%"></s></div>
+    <div class="small">Hecho <b>${fmt(p.hecho)}</b> (${pct(p.avance)}) · llegaríamos a <b class="${p.pct>=1?"pos":"neg"}">${fmt(p.proyectado)} (${pct(p.pct)})</b> · hay que hacer <b>${fmt(p.necesario)}</b>/día lun–vie, ritmo ${fmt(p.ritmo)}${p.veces?` (×${fmt1(p.veces)})`:""}</div></div>`).join("")
+    +`<div class="leg"><span><i class="he"></i>Hecho</span><span><i class="pr"></i>Proyectado al cierre</span><span><i class="mk"></i>Meta</span></div>`;
+  // capacidad
+  $("#cvc").innerHTML=K.necesario_dia?`<div class="kv cap">
+    <div><span>Necesario por día lun–vie</span><b>${fmt(K.necesario_dia)}</b><small class="small">ritmo ${fmt(K.ritmo)}</small></div>
+    <div><span>Und por engastador·turno (real)</span><b>${fmt(K.und_engastador)}</b><small class="small">T1 ${fmt(K.und_engastador_t1)} · T2 ${fmt(K.und_engastador_t2)} · mejor semana ${fmt(K.mejor_semana_und)}</small></div>
+    <div><span>Engastadores necesarios</span><b>${fmt(K.engastadores_necesarios)}</b><small class="small">con la mejor semana: ${fmt(K.engastadores_necesarios_mejor)}</small></div>
+    <div><span>Turnos necesarios</span><b>${fmt(K.turnos_necesarios)}</b><small class="small">puestos: 1 turno ${K.puestos["1"]} · 2 turnos ${K.puestos["2"]} · 3 turnos ${K.puestos["3"]}</small></div>
+    <div><span>Máquinas usadas</span><b>día ${fmt(K.maquinas_usadas_t1)} · noche ${fmt(K.maquinas_usadas_t2)}</b><small class="small">de ${K.maquinas_operativas} máquinas</small></div>
+    <div><span>Probadores</span><b>${K.probadores} → ${K.probadores_necesarios}</b><small class="small">${fmt(K.und_probador)} und por probador·día</small></div></div>
+    <p class="small">Calculado con los 5 últimos días lun–vie cerrados (${(K.dias_lv||[]).map(dm).join(", ")}). ${esc(K.supuestos||"")}</p>`:`<p class="small">Sin datos por turno de engaste.</p>`;
+  // semana contra semana
+  const S=C.semanas||[];
+  const hs=S.map((s,i)=>`<th>Semana ${i+1}<br><span class="small">${dm(s.ini)}–${dm(s.fin)}${s.completa?"":` · en curso (${s.dias} d)`}</span></th>`).join("");
+  const rE=E.map(([k,n])=>`<tr><td><b>${esc(n)}</b><div class="small">promedio por día lun–vie · total</div></td>${S.map(s=>{const e=s.etapas[k]||{};return `<td><b>${fmt(e.prom_lv)}</b> ${arr(e.var_lv)}<div class="small">total ${fmt(e.total)}</div></td>`}).join("")}</tr>`).join("");
+  const g=(f,lab,sub,inv)=>`<tr class="eng"><td>${lab}<div class="small">${sub}</div></td>${S.map(s=>`<td>${f(s.engaste||{},s)}</td>`).join("")}</tr>`;
+  $("#cvs").innerHTML=`<thead><tr><th>Área</th>${hs}</tr></thead><tbody>${rE}
+    ${g(x=>`<b>${fmt1(x.eng_t1)}</b> + <b>${fmt1(x.eng_t2)}</b> ${arr(x.var_engastadores)}`,"Engastadores con producción","T1 + T2, promedio lun–vie")}
+    ${g(x=>`${fmt1(x.maq_t1)} + ${fmt1(x.maq_t2)}`,"Máquinas usadas","T1 + T2, promedio lun–vie")}
+    ${g(x=>`<b>${fmt(x.und_engastador)}</b> ${arr(x.var_und_engastador)}`,"Und por engastador·turno","rendimiento real")}
+    ${g(x=>fmt(x.asistencia),"Asistencia engaste (centro 4)","personas que marcaron, promedio lun–vie")}</tbody>`;
+  const s2=S.filter(s=>s.etapas.engaste.prom_lv).slice(-2);
+  $("#cvs-n").innerHTML=s2.length===2?`Engaste: el promedio lun–vie pasó de ${fmt(s2[0].etapas.engaste.prom_lv)} a ${fmt(s2[1].etapas.engaste.prom_lv)} (${arr(s2[1].etapas.engaste.var_lv)}), con ${fmt1((s2[1].engaste.eng_t1||0)+(s2[1].engaste.eng_t2||0))} engastadores por día (${arr(s2[1].engaste.var_engastadores)}) y ${fmt(s2[1].engaste.und_engastador)} und por engastador·turno (${arr(s2[1].engaste.var_und_engastador)}). Hay que llegar a ${fmt(K.necesario_dia)}.`:"";
+  // tendencia
+  const sel=$("#cvt-e");sel.innerHTML=E.map(([k,n])=>`<option value="${k}"${k===CVE?" selected":""}>${esc(n)}</option>`).join("");
+  sel.onchange=()=>{CVE=sel.value;try{localStorage.setItem(CVT,CVE)}catch(e){}cvTend()};cvTend();
+  cvTurnos();
+  // día contra día
+  const ms=$("#cvd-m");ms.value=CVMO;ms.onchange=()=>{CVMO=ms.value;try{localStorage.setItem(CVM,CVMO)}catch(e){}cvDias()};cvDias();
+  $("#cva").innerHTML=(V.acciones||[]).map(a=>`<li><b>${esc(a.que)}</b> <span class="st na">${esc(a.quien)}</span></li>`).join("");
+  $("#cvf").textContent="Fuente: "+(C.fuente||"")}
+
+function cvTend(){const C=D.como_vamos,k=CVE,R=C.dias.map(d=>({f:d.fecha,v:d.etapas[k].v,deb:d.etapas[k].debimos,cur:d.en_curso}));
+  const W=640,H=250,pl=52,pr=10,pt=14,pb=34,n=R.length,mx=Math.max(1,...R.map(r=>Math.max(r.v||0,r.deb||0)))*1.08;
+  const bw=(W-pl-pr)/n,x=i=>pl+i*bw,y=v=>H-pb-(v/mx)*(H-pb-pt);
+  const lv=[],ma=R.map((r,i)=>{const d=dow(r.f);if(!r.cur&&d>0&&d<6&&r.v)lv.push(r.v);return d>0&&d<6&&lv.length?lv.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,lv.length):null});
+  let t="";for(let j=0;j<=4;j++){const v=mx*j/4;t+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${fmtM(v)}</text>`}
+  const bars=R.map((r,i)=>{const d=dow(r.f),we=d===0||d===6;return r.v?`<rect x="${x(i)+bw*.15}" y="${y(r.v)}" width="${bw*.7}" height="${H-pb-y(r.v)}" rx="2" fill="${we?"var(--s2)":"var(--s1)"}" opacity="${r.cur?.45:1}"><title>${DS[d]} ${dm(r.f)}: ${fmt(r.v)}${r.cur?" (en curso)":""} · debimos ${fmt(r.deb)}</title></rect>`:""}).join("");
+  const pts=(arr_)=>arr_.map((v,i)=>v==null?null:`${x(i)+bw/2},${y(v)}`).filter(Boolean).join(" ");
+  const xl=R.map((r,i)=>i%2===0||n<12?`<text x="${x(i)+bw/2}" y="${H-pb+14}" text-anchor="middle">${dm(r.f).slice(0,2)}</text><text x="${x(i)+bw/2}" y="${H-pb+26}" text-anchor="middle" style="font-size:9px">${DS[dow(r.f)]}</text>`:"").join("");
+  $("#cvt").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Producción diaria, ritmo y lo que debíamos">${t}${bars}
+    <polyline points="${pts(R.map(r=>r.deb))}" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 4"/>
+    <polyline points="${pts(ma)}" fill="none" stroke="var(--lime)" stroke-width="3"/>${xl}</svg>
+    <div class="leg"><span><i style="background:var(--s1)"></i>Hicimos lun–vie</span><span><i style="background:var(--s2)"></i>sáb / dom</span><span><i style="background:var(--lime);height:4px"></i>Ritmo (promedio 5 días lun–vie)</span><span><i style="background:var(--bad);height:3px"></i>Debimos (por peso del día)</span></div>`}
+
+function cvTurnos(){const C=D.como_vamos,R=C.dias.map(d=>{const T=d.turnos||{},t1=T.T1||{},t2=T.T2||{},n=(t1.engastadores||0)+(t2.engastadores||0),c=(t1.cantidad||0)+(t2.cantidad||0);return {f:d.fecha,e1:t1.engastadores||0,e2:t2.engastadores||0,m1:t1.maquinas||0,m2:t2.maquinas||0,u:n?c/n:null,a:d.personas_engaste,cur:d.en_curso}});
+  const W=640,H=250,pl=40,pr=48,pt=14,pb=34,n=R.length,mx=Math.max(10,...R.map(r=>Math.max(r.e1+r.e2,r.a||0)))*1.1,mu=Math.max(1,...R.map(r=>r.u||0))*1.15;
+  const bw=(W-pl-pr)/n,x=i=>pl+i*bw,y=v=>H-pb-(v/mx)*(H-pb-pt),yu=v=>H-pb-(v/mu)*(H-pb-pt);
+  let t="";for(let j=0;j<=4;j++){const v=mx*j/4;t+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${Math.round(v)}</text><text x="${W-pr+6}" y="${yu(mu*j/4)+4}">${fmt(mu*j/4)}</text>`}
+  const bars=R.map((r,i)=>`<g opacity="${r.cur?.45:1}"><title>${DS[dow(r.f)]} ${dm(r.f)} · T1 ${r.e1} engastadores en ${r.m1} máquinas · T2 ${r.e2} en ${r.m2} · ${r.u?fmt(r.u)+" und por engastador·turno":""}${r.a?" · asistencia centro 4: "+r.a:""}</title>
+    <rect x="${x(i)+bw*.15}" y="${y(r.e1)}" width="${bw*.7}" height="${H-pb-y(r.e1)}" fill="var(--s1)"/><rect x="${x(i)+bw*.15}" y="${y(r.e1+r.e2)}" width="${bw*.7}" height="${y(r.e1)-y(r.e1+r.e2)}" fill="var(--s2)"/>
+    ${r.a?`<circle cx="${x(i)+bw/2}" cy="${y(r.a)}" r="3.5" fill="none" stroke="var(--warn)" stroke-width="2"/>`:""}</g>`).join("");
+  const line=R.map((r,i)=>r.u&&!r.cur?`${x(i)+bw/2},${yu(r.u)}`:null).filter(Boolean).join(" ");
+  const xl=R.map((r,i)=>i%2===0||n<12?`<text x="${x(i)+bw/2}" y="${H-pb+14}" text-anchor="middle">${dm(r.f).slice(0,2)}</text><text x="${x(i)+bw/2}" y="${H-pb+26}" text-anchor="middle" style="font-size:9px">${DS[dow(r.f)]}</text>`:"").join("");
+  $("#cvtu").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Engastadores por turno y unidades por engastador">${t}${bars}<polyline points="${line}" fill="none" stroke="var(--bad)" stroke-width="2.5"/>${xl}</svg>
+    <div class="leg"><span><i style="background:var(--s1)"></i>Engastadores T1 (07–19)</span><span><i style="background:var(--s2)"></i>Engastadores T2 (19–07)</span><span><i style="background:var(--bad);height:3px"></i>Und por engastador·turno (eje derecho)</span><span><i style="border:2px solid var(--warn);border-radius:50%;width:9px;height:9px;background:none"></i>Asistencia engaste (centro 4)</span></div>`}
+
+function cvDias(){const C=D.como_vamos,E=C.etapas,m=CVMO;
+  const cell=e=>{const b=m==="sem"?e.sem:e.ant,v=e.v;return `<td><b>${fmt(v)}</b><div class="small">${nz(v)&&nz(b)&&b?arr((v-b)/b):"—"}</div></td>`};
+  $("#cvd").innerHTML=`<thead><tr><th>Día</th>${E.map(([k,n])=>`<th>${esc(n)}</th>`).join("")}<th>Engastadores T1 + T2</th><th>Und por engastador</th></tr></thead><tbody>`+
+   C.dias.slice().reverse().map(d=>{const T=d.turnos||{},t1=T.T1||{},t2=T.T2||{},ne=(t1.engastadores||0)+(t2.engastadores||0),ce=(t1.cantidad||0)+(t2.cantidad||0),w=dow(d.fecha);
+    return `<tr class="${d.en_curso?"fer":""}${w===0||w===6?" we":""}"><td>${DS[w]} ${dm(d.fecha)}${d.en_curso?" <small>(en curso)</small>":""}</td>${E.map(([k])=>cell(d.etapas[k])).join("")}<td>${ne?`${t1.engastadores||0} + ${t2.engastadores||0}`:"—"}</td><td>${ne?fmt(ce/ne):"—"}</td></tr>`}).join("")+"</tbody>"}
 
 /* ---------------- ciclo de vida de fabricación ---------------- */
 let CVS="TOTAL";
@@ -484,7 +608,7 @@ function pintar(){const V=D.vivo||{};$("#sub").innerHTML=`Datos al ${dm(D.hoy)} 
     ?`producción en vivo ${esc(V.hora||"")}<span class="fuente vivo">● Producción</span>`
     :`Gold del ${esc(D.generado||"—")}<span class="fuente gold" title="${esc(V.error||"")}">▲ Sin conexión a producción (VPN): datos del último Gold</span>`)
     +` · PCP ${dm(D.backlog.fecha)}`;
-  hero();comp();flujo();ciclo();engasteHora();areas();seguimiento();simInit();cumplir();backlog();personas();if(!$("#ia-msgs").children.length)ia();
+  hero();comoVamos();comp();flujo();ciclo();engasteHora();areas();seguimiento();simInit();cumplir();backlog();personas();if(!$("#ia-msgs").children.length)ia();
   $("#pie").textContent="Fuentes (producción, solo lectura): las mismas reglas de las pantallas de Satélite (engaste digitador, engastes probados, record productividad, acondicionado digitador, esterilización, secado) y de Power BI (Capacidad PCP, LC_Engaste, LC_Acondicionado), leídas en vivo y solo lectura de SatelliteCore y PROD_UNILENE2; PT = Kardex entregado a almacén por lote; caja final = UNIFICADO PCP, UNIFICADO PCP (backlog, metas, OF de México); Seguimiento operativo = Excel de SharePoint «Proceso productivo» (solo lectura, se bajan los que cambiaron en cada Actualizar). Sin conexión se usa el último Gold. Meta L-V sin feriados."}
 async function cargar(){if(location.protocol!=="file:"){try{const r=await fetch("/api/tablero");if(r.ok)D=await r.json()}catch(e){}}
   if(D)pintar();else document.querySelector("main").insertAdjacentHTML("beforeend","<p>Sin datos: ejecute la actualización.</p>")}

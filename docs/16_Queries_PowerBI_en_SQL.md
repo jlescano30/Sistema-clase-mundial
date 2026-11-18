@@ -293,3 +293,33 @@ siguiente: el tablero siempre muestra lo que hay en la base en ese momento, igua
 | 11.Secado | — | — | la tabla diaria es copia de la plantilla; el sistema sí tiene secado (`15_secado_dia.sql`) |
 
 Ojo: en las copias de la plantilla, el 09/11 «caja final» = 198 070 es la meta diaria (198 070 × peso 1), no un real.
+
+---
+
+## 9. Satélite corregido · SP oficiales con tipo P (18/11/2026)
+
+Satélite corrigió sus pantallas. Desde hoy la Torre replica, con SELECT y NOLOCK (sin ejecutar los SP), estos dos SP con
+`@TipoProceso = 'P'` (Producción):
+
+| Área | SP de Satélite | Consulta ops | Regla |
+|---|---|---|---|
+| Engaste · Hicimos | `usp_Satelite_ReporteEngasteDigitador` | `01_engaste_dia_turno.sql` (por día y turno) · `21` por OF · `19` ciclo | Estado R, TipoProceso P, día = FechaInicio − 7 h (07:00–06:59), INNER JOIN OF / ítem / familia / subfamilia |
+| Acondicionado · Hicimos | `usp_Satelite_ReporteAcondicionadoDigitador` | `07_acondicionado_dia.sql` (`cantidad_produccion`) · `21` por OF | Estado R, TipoProceso P, CAST(FechaProduccion AS date), mismos INNER JOIN |
+
+Para reproducir un día D de engaste en Satélite: desde D 07:00 hasta D+1 06:59 con tipo Producción. El turno noche cuenta
+para el día en que empieza, y antes de las 07:00 el tablero sigue mostrando como «en curso» el día anterior.
+
+Verificado 02/11–17/11: engaste 1,377,510 y acondicionado 1,404,348; la suma por OF (`21`) = el total del área en los 16 días.
+Diferencias contra el corte anterior (día calendario, Estado ≠ E, con reproceso): mismo total de acondicionado y engaste
+repartido por día laborable (p. ej. 08/11 11,664 → 28,720; 13/11 120,958 → 107,719).
+
+### Inventario de `sql/ops/` (qué usa cada cosa)
+
+| Consulta | La usa |
+|---|---|
+| 01, 07, 08, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21 | Tablero `/tablero` (en vivo) |
+| 01, 02, 03, 04, 05, 08, 09, 10, 11, 12 | `/api/ops/hoy` (`ops.resumen_hoy`) y `python -m scm.ops --probar` |
+| 06 | Solo conciliación con Power BI (`--probar`) |
+| 00_vistas_ops.sql, permisos.sql | Scripts para TI / DBA (vistas y permisos); la Torre no los ejecuta |
+
+No hay consultas huérfanas: todas tienen un uso.

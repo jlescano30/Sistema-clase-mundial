@@ -10,7 +10,7 @@
      dispensado    TBDDispensacionHistorica, hebra/aguja (lote HE/AG), Estado AP (hasta ene-2026) o PR (hoy)
                    fecha_disp_empaque = material de empaque / insumo (lote ME / IN) para acondicionado; las OF de México con
                    semiterminado engastado en China solo dispensan empaque (no hebra/aguja)
-     engastado     TBMEngasteDigitador Estado <> E (= Power BI Capacidad PCP «Engaste»)
+     engastado     TBMEngasteDigitador Estado R, TipoProceso P, día FechaInicio − 7 h (= SP usp_Satelite_ReporteEngasteDigitador 'P')
      acondicionado TBMAcondicionadoDigitador Estado R, TipoProceso P, Cantidad (= pantalla Satélite con filtro Producción)
      esterilizado  lo acondicionado cuyo ciclo (TBMEsterilizacionProgramacion) ya inició (PRO/EST/DET/FIN)
      secado        SecadoRecepcionDet (recepción del secado)
@@ -27,7 +27,8 @@ WITH ofs AS (
      WHERE Estado IN ('AP', 'PR') AND LEFT(Lote, 2) IN ('HE', 'AG')
        AND ISNULL(FechaAprobacion, FechaRegistro) >= @desde AND ISNULL(FechaAprobacion, FechaRegistro) < DATEADD(DAY, 1, @hasta)
     UNION SELECT OrdenFabricacion FROM SatelliteCore.dbo.TBMEngasteDigitador WITH (NOLOCK)
-     WHERE Estado <> 'E' AND FechaEngaste >= @desde AND FechaEngaste < DATEADD(DAY, 1, @hasta)
+     WHERE Estado = 'R' AND TipoProceso = 'P'
+       AND FechaInicio >= DATEADD(HOUR, 7, CAST(@desde AS datetime)) AND FechaInicio < DATEADD(HOUR, 31, CAST(@hasta AS datetime))
     UNION SELECT OrdenFabricacion FROM SatelliteCore.dbo.TBMAcondicionadoDigitador WITH (NOLOCK)
      WHERE Estado = 'R' AND FechaProduccion >= @desde AND FechaProduccion < DATEADD(DAY, 1, @hasta)
     UNION SELECT Lote FROM SatelliteCore.dbo.SecadoRecepcionDet WITH (NOLOCK)
@@ -41,9 +42,11 @@ di AS (SELECT h.OrdenFabricacion AS of_,
               MIN(CASE WHEN LEFT(h.Lote, 2) IN ('ME', 'IN') THEN ISNULL(h.FechaAprobacion, h.FechaRegistro) END) AS fecha_disp_empaque
        FROM SatelliteCore.dbo.TBDDispensacionHistorica h WITH (NOLOCK) JOIN base ON base.of_ = h.OrdenFabricacion
        WHERE h.Estado IN ('AP', 'PR') AND LEFT(h.Lote, 2) IN ('HE', 'AG', 'ME', 'IN') GROUP BY h.OrdenFabricacion),
-en AS (SELECT e.OrdenFabricacion AS of_, SUM(e.Cantidad) AS engastado, MIN(e.FechaEngaste) AS fecha_ini_engaste, MAX(e.FechaEngaste) AS fecha_ult_engaste
+en AS (SELECT e.OrdenFabricacion AS of_, SUM(e.Cantidad) AS engastado,
+              MIN(CAST(DATEADD(HOUR, -7, e.FechaInicio) AS date)) AS fecha_ini_engaste,
+              MAX(CAST(DATEADD(HOUR, -7, e.FechaInicio) AS date)) AS fecha_ult_engaste
        FROM SatelliteCore.dbo.TBMEngasteDigitador e WITH (NOLOCK) JOIN base ON base.of_ = e.OrdenFabricacion
-       WHERE e.Estado <> 'E' GROUP BY e.OrdenFabricacion),
+       WHERE e.Estado = 'R' AND e.TipoProceso = 'P' GROUP BY e.OrdenFabricacion),
 ac AS (SELECT a.OrdenFabricacion AS of_,
               SUM(CASE WHEN a.TipoProceso = 'P' THEN a.Cantidad ELSE 0 END) AS acondicionado,   -- = pantalla Satélite, filtro Producción
               SUM(CASE WHEN a.TipoProceso = 'P' AND m.IdEsterilizacion IS NOT NULL THEN a.Cantidad ELSE 0 END) AS esterilizado,
