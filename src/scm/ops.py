@@ -4,7 +4,9 @@ Cada vez que la Torre pulsa «Actualizar» se ejecutan las consultas de sql/ops/
 (SatelliteCore + PROD_UNILENE2), sin pasar por bronce/silver/gold. SOLO LECTURA (ApplicationIntent=ReadOnly,
 solo SELECT y lectura con NOLOCK). Caché en memoria por SCM_OPS_TTL segundos (60) para no golpear el ERP en cada clic.
 
-Día del engaste = día de Satélite (07:00–06:59, FechaInicio − 7 h, como dbo.usp_Satelite_ReporteEngasteDigitador).
+Engaste = SP dbo.usp_Satelite_ReporteEngasteDigitador con @TipoProceso 'P' (01_engaste_dia_turno.sql): día de Satélite
+07:00–06:59 (FechaInicio − 7 h), Estado R, Producción. Acondicionado = dbo.usp_Satelite_ReporteAcondicionadoDigitador 'P'
+(07_acondicionado_dia.sql, cantidad_produccion). Ambos SP se replican en SELECT: la Torre nunca ejecuta SP de Satélite.
 Turno: DIA 07:00–18:59 · NOCHE 19:00–06:59. El corte de Power BI (día calendario) está en 06_engaste_corte_powerbi.sql
 solo para conciliar (ver docs/16_Queries_PowerBI_en_SQL.md).
 

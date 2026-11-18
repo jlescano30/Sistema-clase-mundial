@@ -12,6 +12,8 @@
       cantidad = Cantidad producción + reproceso (Power BI); cantidad_produccion = solo TipoProceso P (pantalla Satélite con
       filtro Producción); cantidad_neta_corregida = neto con la merma de cada registro topada en su cantidad
       (registros_merma_anomala = cuántos registros tenían merma > cantidad).
+   Digitador = SP usp_Satelite_ReporteAcondicionadoDigitador (Estado R, CAST(FechaProduccion AS date), mismos INNER JOIN de
+   OF / ítem / familia; la Torre lo replica en SELECT, nunca ejecuta el SP). Hicimos = cantidad_produccion (tipo P).
    Estados = los de Satélite: record cabecera y detalle 'R' (usp_Satelite_ReporteRecordProductividad), digitador 'R'
    (usp_Satelite_ListaAcondicionadoDigitador; la tabla solo tiene R y E, así que coincide con el «<> E» de Power BI).
    Día: rc.Fecha / FechaProduccion (día de trabajo digitado, sin hora; no hay corte 07:00).
@@ -89,6 +91,10 @@ SELECT CAST(a.FechaProduccion AS date), 'DIGITADOR_ACONDICIONADO', 'Acondicionad
        -- = pantalla Satélite con filtro «Producción» = Excel 07.Enrollado (verificado 07/11 61 219, 08/11 23 763, 09/11 89 555)
        SUM(CASE WHEN a.TipoProceso = 'P' THEN a.Cantidad END)
 FROM SatelliteCore.dbo.TBMAcondicionadoDigitador a WITH (NOLOCK)
+JOIN PROD_UNILENE2.dbo.EP_ProgramacionLote plx WITH (NOLOCK) ON plx.NumeroLote = a.OrdenFabricacion     -- INNER JOIN del SP de Satélite
+JOIN PROD_UNILENE2.dbo.WH_ItemMast imx WITH (NOLOCK) ON imx.Item = plx.Item
+JOIN PROD_UNILENE2.dbo.WH_ClaseFamilia cfx WITH (NOLOCK) ON cfx.Linea = imx.Linea AND cfx.Familia = imx.Familia
+JOIN PROD_UNILENE2.dbo.WH_ClaseSubFamilia csfx WITH (NOLOCK) ON csfx.Linea = imx.Linea AND csfx.Familia = imx.Familia AND csfx.SubFamilia = imx.SubFamilia
 WHERE a.Estado = 'R' AND a.FechaProduccion >= @desde AND a.FechaProduccion < DATEADD(DAY, 1, @hasta)
 GROUP BY CAST(a.FechaProduccion AS date)
 ORDER BY 1, 2, 3;

@@ -103,10 +103,11 @@ def _real_etapa(g: dict, foto: dict) -> dict[str, dict]:
 
 # Fuente oficial por etapa (las mismas tablas que Capacidad PCP / LC_Acondicionado). Sin fuente = no hay sistema.
 FUENTES = {
-    "ENGASTE": "Satélite «Listado de engaste digitador» = Power BI Capacidad PCP «Engaste» (FechaEngaste, Estado R) · "
+    "ENGASTE": "Satélite «Listado de engastes» = SP usp_Satelite_ReporteEngasteDigitador con tipo P (TBMEngasteDigitador, "
+               "Estado R, Producción; día laborable 07:00–06:59, el turno noche cuenta para el día en que empieza) · "
                "Probado = Satélite «Engastes probados» · personas = asistencia centro 4",
-    "ACONDICIONADO": "Hicimos = Satélite «Listado de acondicionado digitador» con filtro Producción, columna Cantidad "
-                     "(TBMAcondicionadoDigitador, Estado R, TipoProceso P; 14/11: 80,750 en 212 registros) · Power BI "
+    "ACONDICIONADO": "Hicimos = Satélite «Listado de acondicionado» = SP usp_Satelite_ReporteAcondicionadoDigitador con tipo P, "
+                     "columna Cantidad (TBMAcondicionadoDigitador, Estado R, TipoProceso P; 14/11: 80,750 en 212 registros) · Power BI "
                      "Capacidad PCP «Enrollado» resta la merma sobre y suma reproceso (14/11: 80,750 − 585 = 80,165) · "
                      "Enrollado / Ensobrado / Etiquetado = Satélite «Record productividad» · personas = asistencia centro 21",
     "ESTERILIZADO": "Satélite «Módulo de Esterilización» (usp_Esterilizacion_Esterilizacion_Listar): unidades de las bolsas "
@@ -138,7 +139,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
     real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · sub {etapa: {columna: {fecha: valor}}} · colas {etapa: foto}
     pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
     out = {"real": {}, "pres": {}, "sub": {}, "colas": {}, "anomalias": [], "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(),
-           "engaste_hora": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
+           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
            "hora": dt.datetime.now().strftime("%d/%m %H:%M")}
     if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
         out["error"] = _SIN_RED["error"]
@@ -156,7 +157,8 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             raise ops.OpsError(f"No se pudo conectar a {srv}:1433 (¿VPN / red de planta?)")
         cn = ops.conexion()
         try:
-            eg = ops.consultar("engaste_corte_powerbi", desde, hasta, cn)  # = Capacidad PCP[Engaste] (día calendario)
+            # = SP usp_Satelite_ReporteEngasteDigitador 'P' (Listado de engastes): día 07:00–06:59, Estado R, Producción
+            eg = ops.consultar("engaste_dia_turno", desde, hasta, cn)
             ac = ops.consultar("acondicionado_dia", desde, hasta, cn)
             en = ops.consultar("entregado_almacen_lote", desde, hasta, cn)
             asi = ops.consultar("asistencia_area", desde, hasta, cn)
@@ -184,6 +186,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
                         sub.setdefault(etapa, {}).setdefault(nombre, {})[f] = float(v)
         if len(eg):
             eg = eg.assign(f=pd.to_datetime(eg.fecha).dt.date)
+            out["engaste_turno"] = eg
             for f, v in eg.groupby("f").cantidad.sum().items():
                 if v:
                     real.setdefault("ENGASTE", {})[f] = float(v)
@@ -541,6 +544,183 @@ def _presentes(g: dict) -> dict:
     return pres
 
 
+ETAPAS_CV = [("engaste", "Engaste"), ("acondicionado", "Acondicionado"), ("esterilizado", "Esterilizado"),
+             ("secado", "Secado"), ("pt", "PT (encajado)")]
+
+
+def _var(a, b) -> float | None:
+    """Variación de a contra b (0.12 = +12 %); None si no hay base."""
+    return (a - b) / b if a is not None and b else None
+
+
+def _turnos_engaste(viv: dict) -> dict:
+    """fecha -> {T1|T2: {cantidad, engastadores, maquinas}} del digitador de engaste (mismo SP de Satélite que el Hicimos)."""
+    et = viv.get("engaste_turno", pd.DataFrame())
+    out: dict = {}
+    if len(et):
+        for r in et.itertuples():
+            t = "T1" if str(r.turno).upper().startswith("DIA") else "T2"
+            out.setdefault(r.f, {})[t] = {"cantidad": float(r.cantidad or 0), "engastadores": int(r.engastadores or 0),
+                                          "maquinas": int(r.maquinas or 0)}
+    return out
+
+
+def _como_vamos(areas: list, viv: dict, hoy: dt.date) -> dict:
+    """«¿Cómo vamos?» para el Directorio: día contra día, semana contra semana, proyección al 05/01 con el ritmo real,
+    personas por turno y qué hace falta para cumplir. Solo reglas fijas sobre los mismos datos de Satélite / Kardex."""
+    A = {a["id"]: a for a in areas}
+    ini = parte.INICIO
+    dias = [ini + dt.timedelta(days=i) for i in range((hoy - ini).days + 1)]
+    serie = {k: {dt.date.fromisoformat(f["fecha"]): f["hicimos"] for f in A[k]["dias"] if f["hicimos"] is not None}
+             for k, _ in ETAPAS_CV if k in A}
+    deb = {k: {dt.date.fromisoformat(f["fecha"]): f["debimos"] for f in A[k]["dias"]} for k, _ in ETAPAS_CV if k in A}
+    pers = {dt.date.fromisoformat(f["fecha"]): f["personas"] for f in A["engaste"]["dias"]} if "engaste" in A else {}
+    tur = _turnos_engaste(viv)
+
+    filas = []
+    for d in dias:
+        fila = {"fecha": str(d), "en_curso": d == hoy, "etapas": {}}
+        for k, _ in ETAPAS_CV:
+            fila["etapas"][k] = {"v": serie.get(k, {}).get(d), "debimos": deb.get(k, {}).get(d),
+                                 "ant": serie.get(k, {}).get(d - dt.timedelta(days=1)),
+                                 "sem": serie.get(k, {}).get(d - dt.timedelta(days=7))}
+        fila["turnos"] = tur.get(d, {})
+        fila["personas_engaste"] = pers.get(d)
+        filas.append(fila)
+
+    # semanas lunes–domingo desde el 02/11; la comparación justa es el promedio por día lun–vie CERRADO
+    semanas, w0 = [], ini - dt.timedelta(days=ini.weekday())
+    while w0 <= hoy:
+        w1 = w0 + dt.timedelta(days=6)
+        dd = [d for d in dias if w0 <= d <= w1]
+        lv = [d for d in dd if d.weekday() < 5 and d < hoy]
+        s = {"ini": str(max(w0, ini)), "fin": str(w1), "completa": w1 < hoy, "dias": len([d for d in dd if d < hoy]), "etapas": {}}
+        for k, _ in ETAPAS_CV:
+            vals = serie.get(k, {})
+            lvv = [vals.get(d) for d in lv if vals.get(d)]
+            s["etapas"][k] = {"total": round(sum(vals.get(d) or 0 for d in dd if d < hoy)),
+                              "prom_lv": round(sum(lvv) / len(lvv)) if lvv else None, "dias_lv": len(lvv),
+                              "debimos": round(sum(deb.get(k, {}).get(d) or 0 for d in dd if d < hoy))}
+        lvt = [d for d in lv if tur.get(d)]
+
+        def prom(t, c, lvt=lvt):
+            return round(sum(tur[d].get(t, {}).get(c, 0) for d in lvt) / len(lvt), 1) if lvt else None
+        cant = sum(sum(x.get("cantidad", 0) for x in tur[d].values()) for d in lvt)
+        n_eng = sum(sum(x.get("engastadores", 0) for x in tur[d].values()) for d in lvt)
+        pp_ = [pers.get(d) for d in lv if pers.get(d)]
+        s["engaste"] = {"eng_t1": prom("T1", "engastadores"), "eng_t2": prom("T2", "engastadores"),
+                        "maq_t1": prom("T1", "maquinas"), "maq_t2": prom("T2", "maquinas"),
+                        "und_engastador": round(cant / n_eng) if n_eng else None,
+                        "asistencia": round(sum(pp_) / len(pp_)) if pp_ else None}
+        semanas.append(s)
+        w0 += dt.timedelta(days=7)
+    for i, s in enumerate(semanas):
+        p = semanas[i - 1] if i else None
+        for k, _ in ETAPAS_CV:
+            e = s["etapas"][k]
+            e["var_lv"] = _var(e["prom_lv"], p["etapas"][k]["prom_lv"]) if p else None
+        if p:
+            s["engaste"]["var_und_engastador"] = _var(s["engaste"]["und_engastador"], p["engaste"]["und_engastador"])
+            s["engaste"]["var_engastadores"] = _var((s["engaste"]["eng_t1"] or 0) + (s["engaste"]["eng_t2"] or 0),
+                                                    (p["engaste"]["eng_t1"] or 0) + (p["engaste"]["eng_t2"] or 0))
+
+    # proyección al cierre de cada área con el ritmo real (promedio de los 5 últimos días lun–vie cerrados × peso que queda)
+    proy = []
+    for k, n in ETAPAS_CV:
+        a = A.get(k)
+        if not a or a.get("hecho") is None:
+            continue
+        rit, base, wr = a.get("ritmo") or 0, a.get("base_dia") or 0, a.get("peso_restante") or 0
+        pr_ = a["hecho"] + rit * wr
+        proy.append({"id": k, "nombre": n, "meta": a["meta"], "hecho": a["hecho"], "ritmo": rit, "necesario": base and round(base),
+                     "peso_restante": wr, "fin": a["fin"], "proyectado": round(pr_), "pct": pr_ / a["meta"] if a["meta"] else None,
+                     "brecha": round(pr_ - a["meta"]), "veces": (base / rit) if rit and base else None,
+                     "avance": a["hecho"] / a["meta"] if a["meta"] else None})
+
+    # capacidad de engaste: cuántos engastadores, turnos, máquinas y probadores hacen falta con el rendimiento REAL
+    cap = {}
+    e = A.get("engaste")
+    lv5 = [d for d in sorted(tur) if d < hoy and d.weekday() < 5][-5:]
+    if e and e.get("base_dia") and lv5:
+        nec = float(e["base_dia"])
+        c5 = {t: sum(tur[d].get(t, {}).get("cantidad", 0) for d in lv5) for t in ("T1", "T2")}
+        n5 = {t: sum(tur[d].get(t, {}).get("engastadores", 0) for d in lv5) for t in ("T1", "T2")}
+        m5 = {t: sum(tur[d].get(t, {}).get("maquinas", 0) for d in lv5) / len(lv5) for t in ("T1", "T2")}
+        upp = (c5["T1"] + c5["T2"]) / (n5["T1"] + n5["T2"]) if (n5["T1"] + n5["T2"]) else None
+        # mejor semana completa (und por engastador·turno): lo que ya se demostró posible
+        mejor = max([s["engaste"]["und_engastador"] for s in semanas if s["completa"] and s["engaste"]["und_engastador"]] or [0]) or None
+        eh = ENGASTE_HORA  # máquinas del seguimiento por hora (Planta 1 Napo 450 + Planta 2 Napo 476), editables en el tablero
+        maq = int(eh["p1_total"] - eh["p1_inoperativas"] + eh["p2_total"] - eh["p2_inoperativas"])
+        prob = sum(simulacion.PROBADORES.values())
+        hoy_eng = {t: n5[t] / len(lv5) for t in ("T1", "T2")}
+        tot_eng = round(hoy_eng["T1"] + hoy_eng["T2"])
+        req = math.ceil(nec / upp) if upp else None
+        req_mejor = math.ceil(nec / mejor) if mejor else None
+        turnos = (1 if req <= maq else 2 if req <= 2 * maq else 3) if req else None
+        cap = {"necesario_dia": round(nec), "ritmo": e.get("ritmo"), "und_engastador": upp and round(upp),
+               "und_engastador_t1": round(c5["T1"] / n5["T1"]) if n5["T1"] else None,
+               "und_engastador_t2": round(c5["T2"] / n5["T2"]) if n5["T2"] else None,
+               "mejor_semana_und": mejor, "engastadores_hoy_t1": round(hoy_eng["T1"], 1),
+               "engastadores_hoy_t2": round(hoy_eng["T2"], 1), "engastadores_hoy": tot_eng,
+               "maquinas_usadas_t1": round(m5["T1"], 1), "maquinas_usadas_t2": round(m5["T2"], 1),
+               "maquinas_operativas": maq, "inoperativas": int(eh["p1_inoperativas"] + eh["p2_inoperativas"]),
+               "engastadores_necesarios": req, "engastadores_necesarios_mejor": req_mejor,
+               "faltan_engastadores": max(0, req - tot_eng) if req else None,
+               "turnos_necesarios": turnos, "puestos": {"1": maq, "2": 2 * maq, "3": 3 * maq},
+               "probadores": prob, "und_probador": simulacion.UND_PROBADOR, "cap_probado": prob * simulacion.UND_PROBADOR,
+               "probadores_necesarios": math.ceil(nec / simulacion.UND_PROBADOR), "dias_lv": [str(d) for d in lv5],
+               "supuestos": f"{maq} máquinas de engaste (Planta 1: {eh['p1_total']}, Planta 2: {eh['p2_total']}, parámetros de "
+                            f"«Engaste por hora») y {prob} probadores × {simulacion.UND_PROBADOR:,} und/día (simulador) · CONFIRMAR "
+                            f"con Producción · engastadores = personas con producción en el digitador de engaste ese turno"}
+
+    # veredicto y acciones (reglas fijas; el LLM no calcula)
+    pt = next((p for p in proy if p["id"] == "pt"), None)
+    eg = next((p for p in proy if p["id"] == "engaste"), None)
+    cumple = bool(pt and pt["pct"] and pt["pct"] >= 1 and eg and eg["pct"] and eg["pct"] >= 1)
+    acc = []
+    if cap:
+        if cap["faltan_engastadores"]:
+            acc.append({"tipo": "personas", "quien": "RRHH + Jefatura de Planta",
+                        "que": f"Sumar {cap['faltan_engastadores']} engastadores con producción por día: hoy {cap['engastadores_hoy']}, "
+                               f"hacen falta {cap['engastadores_necesarios']} con el rendimiento real de "
+                               f"{cap['und_engastador']:,} und por engastador·turno"})
+        if cap["turnos_necesarios"] and cap["turnos_necesarios"] >= 2:
+            acc.append({"tipo": "turnos", "quien": "Jefatura de Planta",
+                        "que": f"Llenar el turno noche: de noche se usan {cap['maquinas_usadas_t2']:.0f} máquinas y de día "
+                               f"{cap['maquinas_usadas_t1']:.0f} de {cap['maquinas_operativas']} operativas"
+                               + (". Con 2 turnos completos no alcanzan los puestos: hace falta un 3.er turno o más máquinas"
+                                  if cap["turnos_necesarios"] >= 3 else "")})
+        if cap["mejor_semana_und"] and cap["und_engastador"] and cap["und_engastador"] < cap["mejor_semana_und"]:
+            acc.append({"tipo": "eficiencia", "quien": "Producción + Ingeniería",
+                        "que": f"Recuperar el rendimiento de la mejor semana ({cap['mejor_semana_und']:,} und por engastador·turno; "
+                               f"hoy {cap['und_engastador']:,}): capacitar a los ingresos nuevos, asegurar agujas y alambre, bono por "
+                               f"productividad. Con ese rendimiento bastan {cap['engastadores_necesarios_mejor']} engastadores"})
+        if cap["cap_probado"] < cap["necesario_dia"]:
+            acc.append({"tipo": "probado", "quien": "Jefatura de Planta",
+                        "que": f"El probado limita: {cap['probadores']} probadores × {cap['und_probador']:,} = {cap['cap_probado']:,} "
+                               f"por día; hacen falta {cap['probadores_necesarios']} probadores para {cap['necesario_dia']:,}"})
+    for p in proy:
+        if p["id"] != "engaste" and p["veces"] and p["veces"] > 1.2:
+            acc.append({"tipo": "area", "quien": f"Líder de {p['nombre']}",
+                        "que": f"{p['nombre']}: hacer {p['necesario']:,} por día lun–vie (ritmo {p['ritmo']:,}, ×{p['veces']:.1f})"
+                               + (" · CONFIRMAR si todo el producto pasa por secado: si no, su meta es menor" if p["id"] == "secado" else "")})
+    acc.append({"tipo": "china", "quien": "Compras + PCP",
+                "que": "Confirmar la fecha de llegada de los 2,350,000 engastados de China: si se atrasan, engaste y acondicionado "
+                       "necesitan aún más"})
+    ver = {"cumple": cumple, "pct_pt": pt and pt["pct"], "pct_engaste": eg and eg["pct"],
+           "faltaria_pt": pt and max(0, -pt["brecha"]), "faltaria_engaste": eg and max(0, -eg["brecha"]),
+           "mensaje": ("Con el ritmo actual llegamos a la meta." if cumple else
+                       f"Con el ritmo actual al 05/01 llegaríamos a {pt['proyectado']:,} de {pt['meta']:,.0f} "
+                       f"de PT ({pt['pct']:.0%}); faltarían {max(0, -pt['brecha']):,}. El contrato con México tiene penalidades "
+                       "por entrega incompleta o tardía." if pt else "Sin datos suficientes"),
+           "acciones": acc}
+    return {"dias": filas, "semanas": semanas, "proyeccion": proy, "capacidad": cap, "veredicto": ver,
+            "etapas": ETAPAS_CV,
+            "fuente": "Satélite (SP de engaste y de acondicionado con tipo P, esterilización, secado) y Kardex del ERP, en vivo y "
+                      "solo lectura · ritmo = promedio de los 5 últimos días lun–vie cerrados · proyección = hecho + ritmo × peso "
+                      "de los días que quedan"}
+
+
 def datos(g: dict, generado: str = "") -> dict:
     est = g.get("dim_estado_general", pd.DataFrame())
     hoy = pd.to_datetime(est.fecha.iloc[0]).date() if len(est) else dt.date.today()
@@ -550,7 +730,8 @@ def datos(g: dict, generado: str = "") -> dict:
     mp = foto.get("meta_pcp_nov") or {}
     real = _real_etapa(g, foto)
     pres = _presentes(g)
-    hoy_sat = dt.date.today()  # corte de Power BI: día calendario (00:00–23:59)
+    # día laborable de Satélite (07:00–06:59, SP de engaste): antes de las 07:00 sigue en curso el día anterior (turno noche)
+    hoy_sat = (dt.datetime.now() - dt.timedelta(hours=7)).date()
     viv = _vivo(dt.date(2026, 11, 1), max(hoy, hoy_sat), g)
     if viv["ok"]:
         # Producción manda: reemplaza cada etapa completa y las personas (el Hub / Gold llegan con atraso)
@@ -764,7 +945,7 @@ def datos(g: dict, generado: str = "") -> dict:
             "simulacion": sim, "recomendaciones": recs,
             "vivo": {"ok": viv["ok"], "hora": viv["hora"], "error": viv["error"]}, "anomalias": viv["anomalias"],
             "seguimiento": seguimiento, "engaste_hora": _engaste_hora(viv, hoy), "ciclo": _ciclo(viv, g),
-            "metas_fuente": mt["fuente"], "avisos": viv.get("avisos", [])}
+            "metas_fuente": mt["fuente"], "avisos": viv.get("avisos", []), "como_vamos": _como_vamos(areas, viv, hoy)}
 
 
 def html(datos_: dict) -> str:

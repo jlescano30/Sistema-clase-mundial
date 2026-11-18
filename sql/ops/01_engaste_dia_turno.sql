@@ -3,9 +3,11 @@
    Servidor 172.168.60.20 (ERPBD\SQLSERVER) · lee SatelliteCore + PROD_UNILENE2 · SOLO LECTURA
    Parámetros: @desde, @hasta (DATE, día de Satélite)
 
-   Regla de día = la del SP oficial dbo.usp_Satelite_ReporteEngasteDigitador:
+   = HICIMOS DE ENGASTE DE LA TORRE. Regla = SP oficial dbo.usp_Satelite_ReporteEngasteDigitador con @TipoProceso = 'P'
+   (pantalla Satélite «Listado de engastes», corregida el 18/11/2026); se replica en SELECT, la Torre nunca ejecuta el SP:
      día = CAST(DATEADD(HOUR, -7, FechaInicio) AS DATE)  -> el día va de 07:00 a 06:59 del día siguiente
-     Estado = 'R' y la OF debe existir en EP_ProgramacionLote + WH_ItemMast + familia/subfamilia (INNER JOIN del SP)
+     Estado = 'R', TipoProceso = 'P' (Producción) y la OF debe existir en EP_ProgramacionLote + WH_ItemMast +
+     familia/subfamilia (INNER JOIN del SP). Para reproducir el día D en Satélite: desde D 07:00 hasta D+1 06:59.
    Turno: DIA = inicio 07:00–18:59 · NOCHE = inicio 19:00–06:59 (la madrugada pertenece al día anterior)
    Eficiencia Power BI (LC_Engaste[Eficiencia] = DIVIDE([Engastes], SUM(Engaste[TiempoMin]))) =
      Σ cantidad_pbi / Σ cantidad_esperada  -> cantidad_pbi = unidades de ítems PS% con componente ISTAG (universo del .pbix),
@@ -51,7 +53,7 @@ WITH reg AS (
                        AND IIF(SUBSTRING(im.NumeroDeParte, 18, 1) = 'B', 'SI', 'NO') = b2.Doble_Aguja
                  WHERE r.ITEM = im.Item AND r.ITEMCOMPONENTE LIKE 'ISTAG%' AND im.Item LIKE 'PS%'
                  ORDER BY CASE WHEN ISNULL(b.[Und_h_Teórica], b2.[Und_h_Teórica]) IS NULL THEN 1 ELSE 0 END) std
-    WHERE ed.Estado = 'R'
+    WHERE ed.Estado = 'R' AND ed.TipoProceso = 'P'
       AND ed.FechaInicio >= DATEADD(HOUR, 7, CAST(@desde AS datetime))      -- sargable: 07:00 de @desde
       AND ed.FechaInicio <  DATEADD(HOUR, 31, CAST(@hasta AS datetime))     -- hasta 06:59 del día siguiente a @hasta
 )

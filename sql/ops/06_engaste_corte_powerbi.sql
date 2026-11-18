@@ -1,5 +1,6 @@
 /* =====================================================================================
-   ops · ENGASTE CON EL CORTE DE POWER BI (cifra del tablero: = Capacidad PCP[Engaste] y LC_Engaste[Eficiencia])
+   ops · ENGASTE CON EL CORTE DE POWER BI · SOLO PARA CONCILIAR (python -m scm.ops --probar). La Torre ya NO lo usa:
+   desde el 18/11/2026 el Hicimos de engaste = 01_engaste_dia_turno.sql (SP de Satélite, día 07:00–06:59, Estado R, tipo P).
    Servidor 172.168.60.20 · SatelliteCore · SOLO LECTURA · Parámetros @desde, @hasta (día CALENDARIO)
    Replica la tabla Engaste de «Capacidad PCP» (sql/powerbi/Capacidad_PCP/Engaste.sql):
      día = TBMEngasteDigitador.FechaEngaste = fecha calendario de FechaInicio (00:00–23:59)
