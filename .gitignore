@@ -32,3 +32,6 @@ web/.angular/
 
 # herramientas (husky)
 node_modules/
+
+# diagramas locales de archify (no van al repo)
+.archify/
