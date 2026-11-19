@@ -16,7 +16,7 @@ description: Úsala cuando pregunten de dónde sale un número de la Torre de Co
 | Asistencia y personas | Hub de Datos (asistencia) y ReporteAsignacion | Preliminar antes de las marcaciones. |
 | Plan, backlog, OF, México | **PCP** (UNIFICADO PCP en SharePoint) | Foto con fecha. |
 | Tableros históricos | **Power BI** | Se refresca con retraso; no es la fuente del día. |
-| Meta | Gerencia (hoja `cfg_monitor_meta`) | 9,064,608 al 05/01/2027. |
+| Meta | Excel 01.Original (General · Resumen), `scm/metas.py` | 9,692,912 de PT al 05/01/2027 (engaste 7,342,912). |
 | Clima | Open-Meteo | Pronóstico, sin API key. |
 
 ## Reglas de tiempo
