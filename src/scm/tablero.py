@@ -50,7 +50,7 @@ GRUPO_AREA = (("NOCHE", "Turno noche"), ("450", "Planta 1 · Napo 450"), ("476",
 # -> esterilizar -> secado -> encajado -> control de calidad. Una tarjeta por líder; «subs» = columnas extra del día a día.
 AREAS = [
     {"id": "engaste", "nombre": "Engaste", "etapa": "ENGASTE", "proceso": "ENGASTE", "lead": 8, "falta": "falta_engastar",
-     "subs": ["Probado"]},
+     "subs": ["Probado", "Listado Satélite"]},
     {"id": "acondicionado", "nombre": "Acondicionado", "etapa": "ACONDICIONADO", "proceso": "ENROLLADO_ENSOBRADO", "lead": 5,
      "falta": "falta_enrollar", "subs": ["Enrollado", "Ensobrado", "Etiquetado", "Sellado (Satélite)", "Merma sobre", "Power BI"]},
     {"id": "esterilizado", "nombre": "Esterilizado", "etapa": "ESTERILIZADO", "proceso": "ESTERILIZADO", "lead": 3,
@@ -105,7 +105,9 @@ def _real_etapa(g: dict, foto: dict) -> dict[str, dict]:
 FUENTES = {
     "ENGASTE": "Satélite «Listado de engastes» = SP usp_Satelite_ReporteEngasteDigitador con tipo P (TBMEngasteDigitador, "
                "Estado R, Producción; día laborable 07:00–06:59, el turno noche cuenta para el día en que empieza) · "
-               "Probado = Satélite «Engastes probados» · personas = asistencia centro 4",
+               "Probado = Satélite «Engastes probados» · personas = asistencia centro 4 · «Listado Satélite» = lo que muestra la "
+               "pantalla o el Excel de Satélite, que filtra por la fecha TECLEADA: el turno noche después de las 00:00 suele "
+               "teclearse con la fecha siguiente y por eso aparece un día después (22_engaste_listado_satelite.sql)",
     "ACONDICIONADO": "Hicimos = Satélite «Listado de acondicionado» = SP usp_Satelite_ReporteAcondicionadoDigitador con tipo P, "
                      "columna Cantidad (TBMAcondicionadoDigitador, Estado R, TipoProceso P; 14/11: 80,750 en 212 registros) · Power BI "
                      "Capacidad PCP «Enrollado» resta la merma sobre y suma reproceso (14/11: 80,750 − 585 = 80,165) · "
@@ -139,7 +141,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
     real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · sub {etapa: {columna: {fecha: valor}}} · colas {etapa: foto}
     pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
     out = {"real": {}, "pres": {}, "sub": {}, "colas": {}, "anomalias": [], "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(),
-           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
+           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "engaste_listado": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
            "hora": dt.datetime.now().strftime("%d/%m %H:%M")}
     if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
         out["error"] = _SIN_RED["error"]
@@ -170,7 +172,8 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             cs = ops.consultar("cola_secado", hasta, hasta, cn, usar_cache=False)
             for clave, nombre, d1, cache in (("engaste_hora", "engaste_hora", hasta - dt.timedelta(days=6), False),
                                              ("ciclo", "ciclo_vida_of", parte.INICIO, True),
-                                             ("avance_of", "avance_of_dia", parte.INICIO, True)):
+                                             ("avance_of", "avance_of_dia", parte.INICIO, True),
+                                             ("engaste_listado", "engaste_listado_satelite", desde, True)):
                 try:
                     out[clave] = ops.consultar(nombre, d1, hasta, cn, usar_cache=cache)
                 except Exception as ex:  # una consulta lenta no tumba el tablero
@@ -195,6 +198,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             for f, r in eg.groupby("f")[[num, "cantidad_esperada"]].sum().iterrows():
                 efic[("ENGASTE", f)] = (_num(r[num]) or 0.0, _num(r.cantidad_esperada) or 0.0)
         _sub("ENGASTE", "Probado", pr, "cantidad_probada")
+        _sub("ENGASTE", "Listado Satélite", out["engaste_listado"], "cantidad", fecha="fecha_tecleada")
         rp = ac[ac.fuente == "RECORD_PRODUCCION"] if len(ac) else ac
         if len(rp):  # LC_Acondicionado[Eficiencia]: todas las actividades del record (ENR, ENS, ALU, ETI)
             rp = rp.assign(f=pd.to_datetime(rp.fecha).dt.date)

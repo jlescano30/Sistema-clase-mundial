@@ -313,11 +313,28 @@ Verificado 02/11–17/11: engaste 1,377,510 y acondicionado 1,404,348; la suma p
 Diferencias contra el corte anterior (día calendario, Estado ≠ E, con reproceso): mismo total de acondicionado y engaste
 repartido por día laborable (p. ej. 08/11 11,664 → 28,720; 13/11 120,958 → 107,719).
 
+### Por qué el Excel del «Listado de engastes» no cuadra día por día con la Torre
+
+La pantalla y el «Exportar Excel» del Listado de engastes **filtran por `FechaEngaste`**, la fecha que teclea el
+digitador. El SP y la Torre usan el día laborable de `FechaInicio` (07:00–06:59). El turno noche que empieza después de
+las 00:00 suele teclearse con la fecha siguiente, así que el Listado lo muestra un día después.
+
+| 17/11/2026 | Registros | Cantidad |
+|---|---:|---:|
+| Torre (día laborable 17/11) | 279 | **102,384** |
+| + turno noche del 16/11 (00:00–06:55 del 17/11), tecleado 17/11 | 35 | 13,201 |
+| − inicio 18/11 06:50–06:55 (cuenta para el 17/11), tecleado 18/11 | 4 | 1,203 |
+| **= Excel del Listado (filtro 17/11)** | **310** | **114,382** |
+
+Solo cambia el día en que cae el turno noche. Desde el 18/11 la tarjeta de engaste trae la columna **«Listado Satélite»**
+(`22_engaste_listado_satelite.sql`), con la cifra exacta de la pantalla para cada día. Para que la pantalla cuadre con el
+SP, Satélite debería filtrar el Listado por el día laborable de `FechaInicio`, igual que el SP.
+
 ### Inventario de `sql/ops/` (qué usa cada cosa)
 
 | Consulta | La usa |
 |---|---|
-| 01, 07, 08, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21 | Tablero `/tablero` (en vivo) |
+| 01, 07, 08, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 | Tablero `/tablero` (en vivo) |
 | 01, 02, 03, 04, 05, 08, 09, 10, 11, 12 | `/api/ops/hoy` (`ops.resumen_hoy`) y `python -m scm.ops --probar` |
 | 06 | Solo conciliación con Power BI (`--probar`) |
 | 00_vistas_ops.sql, permisos.sql | Scripts para TI / DBA (vistas y permisos); la Torre no los ejecuta |
