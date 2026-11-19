@@ -1,6 +1,6 @@
 ---
 name: torre-meta
-description: Úsala cuando pregunten por la meta de producción de Unilene al 05/01/2027 (9,064,608 suturas), «¿cómo vamos?», «¿llegamos?», «¿cuánto falta?», «¿cuánto llevamos?», «¿cuánto hay que entregar/engastar cada día?», avance de México vs pedidos regulares, cuánto hicimos ayer o esta semana, o el parte diario de la Torre de Control.
+description: Úsala cuando pregunten por la meta de producción de Unilene al 05/01/2027 (9,692,912 suturas de PT, la del tablero /tablero), «¿cómo vamos?», «¿llegamos?», «¿cuánto falta?», «¿cuánto llevamos?», «¿cuánto hay que entregar/engastar cada día?», avance de México vs pedidos regulares, cuánto hicimos ayer o esta semana, o el parte diario de la Torre de Control.
 ---
 
 # Torre · meta y avance
@@ -10,19 +10,22 @@ description: Úsala cuando pregunten por la meta de producción de Unilene al 05
 - «¿Cuánto hay que hacer por día?», «¿cuánto hicimos ayer?», «¿cuánto llevamos desde el lunes / desde el 02/11?».
 - Avance de México (1.ª entrega) frente a regulares de noviembre y diciembre.
 
-## La meta (referencia fija)
-| Componente | Suturas |
+## La meta (la del tablero; la herramienta `como_vamos` trae siempre el valor vigente)
+| Componente | Suturas de PT |
 |---|---|
-| Proyecto México, 1.ª entrega | 5,764,608 |
-| Regulares noviembre | 1,600,000 |
-| Regulares diciembre | 1,700,000 |
-| **Total al 05/01/2027** | **9,064,608** |
+| Proyecto México, 1.ª entrega | 5,912,912 |
+| Nacional + exportación noviembre | 1,818,000 |
+| Nacional + exportación diciembre | 1,612,000 |
+| Imprevistos y oportunidades | 350,000 |
+| **Total al 05/01/2027** | **9,692,912** |
 
-- Días de meta: lunes a viernes; feriados 08/12, 09/12, 25/12 y 01/01 no cuentan. El PT debe estar listo el 04/01.
-- El engaste debe terminar ~8 días antes del último día de PT (ciclo probado → acondicionado → sellado → esterilizado → etiquetado → encajado).
-- Sábados, domingos y feriados que se trabajan suman al avance, pero no tienen meta propia.
+- Engaste: 7,342,912 (se descuentan 2,350,000 que llegan engastados de China). Las demás áreas: 9,692,912.
+- Cada área termina antes que el PT (04/01): engaste 27/12, acondicionado 30/12, esterilizado 01/01, secado 02/01.
+- Peso del día: lunes a viernes 1, sábado 0.25, domingo 0.20 (o el del Excel 05.Engaste día). Ritmo = promedio de los
+  últimos 5 días lunes a viernes cerrados. Si otra herramienta da otra meta o calendario, manda `como_vamos`.
 
 ## Herramientas (servidor MCP `torre-unilene`), en este orden
+0. `como_vamos` (asistente del tablero) — veredicto, proyección por área, capacidad y acciones: mismos números del tablero.
 1. `estado_meta` — vamos/falta total, México y regulares; requerido por día hábil; ritmo 5 días; ayer; semáforo.
 2. `parte_diario` — el parte que ve todos los días la Gerencia; con `desde`/`hasta` (AAAA-MM-DD) el detalle por día.
 3. `recomendaciones` — solo si piden «¿qué hacemos?».

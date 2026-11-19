@@ -62,6 +62,15 @@ AREAS = [
 ]
 
 
+def _ahora() -> dt.datetime:
+    """Hora de Lima aunque el contenedor o el servidor estén en UTC (el día de Satélite cambia a las 07:00 de Lima)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return dt.datetime.now(ZoneInfo("America/Lima")).replace(tzinfo=None)
+    except Exception:
+        return dt.datetime.now()
+
+
 def _num(v) -> float | None:
     try:
         f = float(v)
@@ -142,7 +151,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
     pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
     out = {"real": {}, "pres": {}, "sub": {}, "colas": {}, "anomalias": [], "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(),
            "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "engaste_listado": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
-           "hora": dt.datetime.now().strftime("%d/%m %H:%M")}
+           "hora": _ahora().strftime("%d/%m %H:%M")}
     if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
         out["error"] = _SIN_RED["error"]
         return out
@@ -497,7 +506,7 @@ def _ciclo(viv: dict, g: dict) -> dict:
                   ["Control de calidad", num(r.en_cc), None, fch(getattr(r, "fecha_cc", None))],
                   ["PT (almacén)", num(r.pt), fch(getattr(r, "fecha_ini_pt", None)), fch(getattr(r, "fecha_ult_pt", None))]]}
              for r in x.itertuples()]
-    return {"segmentos": segs, "ofs": ofs, "lista": lista, "etapas": ETAPAS_CICLO, "fecha": str(dt.date.today()),
+    return {"segmentos": segs, "ofs": ofs, "lista": lista, "etapas": ETAPAS_CICLO, "fecha": str(_ahora().date()),
             "cerradas": cerradas,
             "fuente": "sql/ops/19_ciclo_vida_of.sql: programación (TBDDividirProgramacion), dispensación (TBDDispensacionHistorica), "
                       "engaste (TBMEngasteDigitador), acondicionado y esterilizado (TBMAcondicionadoDigitador + ciclo), secado "
@@ -727,7 +736,7 @@ def _como_vamos(areas: list, viv: dict, hoy: dt.date) -> dict:
 
 def datos(g: dict, generado: str = "") -> dict:
     est = g.get("dim_estado_general", pd.DataFrame())
-    hoy = pd.to_datetime(est.fecha.iloc[0]).date() if len(est) else dt.date.today()
+    hoy = pd.to_datetime(est.fecha.iloc[0]).date() if len(est) else _ahora().date()
     ph = g.get("dim_parte_hoy", pd.DataFrame())
     ph = registros(ph)[0] if len(ph) else {}
     foto = _foto_pcp()
@@ -735,7 +744,7 @@ def datos(g: dict, generado: str = "") -> dict:
     real = _real_etapa(g, foto)
     pres = _presentes(g)
     # día laborable de Satélite (07:00–06:59, SP de engaste): antes de las 07:00 sigue en curso el día anterior (turno noche)
-    hoy_sat = (dt.datetime.now() - dt.timedelta(hours=7)).date()
+    hoy_sat = (_ahora() - dt.timedelta(hours=7)).date()
     viv = _vivo(dt.date(2026, 11, 1), max(hoy, hoy_sat), g)
     if viv["ok"]:
         # Producción manda: reemplaza cada etapa completa y las personas (el Hub / Gold llegan con atraso)

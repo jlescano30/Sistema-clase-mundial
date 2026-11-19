@@ -12,7 +12,7 @@ services:
       SCM_GOLD_SOURCE: ${SCM_GOLD_SOURCE:-excel}     # excel (Gold en data/gold) | sql (gold_scm en 60.28)
       SCM_PRD_URL: ${SCM_PRD_URL:-sqlite:////app/data/prd_scm.db}
       SCM_DATOS: /datos                               # el botón «Actualizar» corre la ingesta desde la API
-      TZ: ${TZ:-America/Lima}
+      TZ: America/Lima                                # fijo: el día de Satélite cambia a las 07:00 de Lima
     volumes:
       - ${SCM_DATOS_HOST:-/opt/produccion/scm-datos}:/datos
       - ./data:/app/data                              # Gold en Excel y SQLite de desarrollo
@@ -28,7 +28,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      TZ: ${TZ:-America/Lima}
+      TZ: America/Lima                                # fijo: el día de Satélite cambia a las 07:00 de Lima
       SCM_DATOS: /datos
     depends_on:
       api:

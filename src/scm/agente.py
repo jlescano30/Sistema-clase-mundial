@@ -26,8 +26,11 @@ MODELO = os.getenv("SCM_MODELO_IA", "claude-opus-5-5")
 MAX_VUELTAS = 8
 
 SISTEMA = """Eres el asistente de la Torre de Control de Producción de Unilene (suturas). Respondes a la Gerencia General y a
-jefes de planta sobre la meta unificada al 05/01/2027: 9,064,608 suturas = Proyecto México 1.ª entrega 5,764,608 + pedidos
-regulares de noviembre 1,600,000 + diciembre 1,700,000 (días L-V sin feriados).
+jefes de planta sobre la meta al 05/01/2027 del tablero /tablero (Proyecto México 1.ª entrega + nacional + exportación +
+imprevistos; engaste descuenta lo que llega engastado de China).
+- Para cumplimiento, avance, proyección, cuántas personas faltan o qué hacer, usa PRIMERO como_vamos: trae los mismos números
+  que ve el Directorio en el tablero (meta, hecho, ritmo, necesario por día, proyección al cierre, capacidad y acciones). Si
+  otra herramienta da una meta o un ritmo distinto, manda como_vamos.
 
 Cómo respondes:
 - Primero la conclusión en una frase: si cumplimos o no la meta (del día, de la semana o del hito) y por cuánto.
@@ -49,6 +52,13 @@ Cómo respondes:
   producto terminado registrado por lote)."""
 
 HERRAMIENTAS = [
+    {"name": "como_vamos", "description": "Lo mismo que muestra el tablero «¿Cómo vamos?»: veredicto (cumple o no y por cuánto), "
+     "PT entregado y %, proyección al 05/01 por área (hecho, ritmo de los últimos 5 días lun–vie, necesario por día, veces el "
+     "ritmo), semana contra semana, engastadores hoy vs necesarios, turnos, máquinas, probadores y acciones con responsable. "
+     "Úsala primero para cualquier pregunta de cumplimiento, avance o estrategia. Con area (engaste, acondicionado, "
+     "esterilizado, secado, pt) devuelve además el día por día de esa área.",
+     "input_schema": {"type": "object", "properties": {"area": {"type": "string",
+                      "enum": ["engaste", "acondicionado", "esterilizado", "secado", "pt"]}}}},
     {"name": "parte_diario", "description": "Parte del día: ayer cuánto se engastó (Satélite) vs la meta, cuánto faltó, turno día y noche "
      "con máquinas y engastadores, México vs regulares, PT, personas presentes, acumulado de la semana y desde el 02/11, brecha y "
      "cuánto hay que engastar por día hábil para llegar a 9,064,608; trae además las recomendaciones cuantificadas. "
@@ -189,7 +199,56 @@ def _tabla(g: dict, nombre: str) -> pd.DataFrame:
     return g.get(nombre, pd.DataFrame())
 
 
+def resumen_tablero(d: dict | None, area: str | None = None) -> dict:
+    """Resumen compacto de /api/tablero para el modelo y para las alertas (sin nombres de personas)."""
+    if not d:
+        return {"error": "El tablero en vivo no está disponible ahora (sin conexión a producción)."}
+    cv = d.get("como_vamos") or {}
+    m = d.get("meta") or {}
+    ver = cv.get("veredicto") or {}
+    cap = cv.get("capacidad") or {}
+    out = {"datos_al": d.get("hoy"), "hora_vivo": (d.get("vivo") or {}).get("hora"),
+           "meta_total": m.get("total"), "entregado_pt": m.get("entregado"), "falta_pt": m.get("falta"),
+           "veredicto": {k: v for k, v in ver.items() if k != "acciones"},
+           "acciones": ver.get("acciones", []),
+           "proyeccion_por_area": cv.get("proyeccion", []),
+           "capacidad_engaste": {k: v for k, v in cap.items() if k != "supuestos"},
+           "supuestos": cap.get("supuestos"),
+           "semanas": [{"ini": s.get("ini"), "fin": s.get("fin"), "completa": s.get("completa"),
+                        "promedio_lun_vie": {k: v.get("prom_lv") for k, v in (s.get("etapas") or {}).items()},
+                        "variacion_vs_semana_anterior": {k: v.get("var_lv") for k, v in (s.get("etapas") or {}).items()},
+                        "engaste": s.get("engaste")} for s in cv.get("semanas", [])]}
+    if area:
+        a = next((x for x in d.get("areas", []) if x.get("id") == area), None)
+        if a:
+            out["area"] = {"nombre": a.get("nombre"), "meta": a.get("meta"), "hecho": a.get("hecho"), "falta": a.get("falta"),
+                           "ritmo": a.get("ritmo"), "un_dia_lun_vie": a.get("base_dia"), "hoy_debe": a.get("hoy_debe"),
+                           "fin": a.get("fin"), "fuente": a.get("fuente"),
+                           "dias": [{k: f.get(k) for k in ("fecha", "peso", "debimos", "hicimos", "acum", "pct", "personas")}
+                                    for f in a.get("dias", []) if not f.get("futuro")]}
+    return out
+
+
+def texto_como_vamos(d: dict | None) -> str | None:
+    """Respuesta determinista con los números del tablero (veredicto + 4 acciones). None si no hay tablero."""
+    cv = (d or {}).get("como_vamos") or {}
+    v = cv.get("veredicto") or {}
+    if not v.get("mensaje"):
+        return None
+    m = (d or {}).get("meta") or {}
+    cab = "VAMOS A CUMPLIR. " if v.get("cumple") else "NO VAMOS A CUMPLIR al ritmo actual. "
+    pt = f"Entregado (PT) {m.get('entregado', 0):,.0f} de {m.get('total', 0):,.0f} ({m.get('entregado', 0) / m['total']:.0%}). " if m.get("total") else ""
+    acc = " ".join(f"{i + 1}) {a['que']} ({a['quien']})." for i, a in enumerate(v.get("acciones", [])[:4]))
+    return f"Datos al {d.get('hoy')}. {cab}{pt}{v['mensaje']} Qué hacer: {acc}"
+
+
+CUMPLIMIENTO = {"vamos", "cumplir", "cumplimos", "meta", "falta", "faltan", "avance", "llegamos", "proyeccion", "hacemos",
+                "debemos", "estrategia", "ritmo", "personas", "engastadores", "turnos", "maquinas", "necesitamos"}
+
+
 def ejecutar(nombre: str, args: dict, g: dict) -> object:
+    if nombre == "como_vamos":
+        return resumen_tablero(g.get("_tablero"), args.get("area"))
     if nombre == "parte_diario":
         h = registros(_tabla(g, "dim_parte_hoy"))
         d = _tabla(g, "fact_parte_diario").copy()
@@ -268,9 +327,14 @@ def _norm(s: str) -> set[str]:
 
 
 def responder_sin_llm(pregunta: str, g: dict) -> str:
-    """Respuesta determinista: la pregunta frecuente más parecida; si no hay, el titular y las 3 primeras acciones."""
+    """Respuesta determinista. Cumplimiento / estrategia: veredicto y acciones del tablero (mismos números que el Directorio).
+    Lo demás: la pregunta frecuente más parecida; si no hay, el titular y las 3 primeras acciones."""
     faq = _tabla(g, "faq_asistente")
     q = _norm(pregunta)
+    if q & CUMPLIMIENTO:
+        t = texto_como_vamos(g.get("_tablero"))
+        if t:
+            return t
     if len(faq):
         puntaje = faq.pregunta.map(lambda p: len(q & _norm(p)))
         if puntaje.max() >= 1:

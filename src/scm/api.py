@@ -160,6 +160,7 @@ def asistente(p: Pregunta, user: str = Depends(usuario)):
     from scm import agente
     g = dict(gold.tablas())
     g["_generado"] = gold.generado()
+    g["_tablero"] = tablero_actual()  # mismos números que /tablero (meta, ritmo, proyección, veredicto y acciones)
     return agente.responder(p.pregunta, p.historial, g)
 
 
@@ -212,11 +213,35 @@ def pagina_tablero():
     return FileResponse(WEB / "tablero.html")
 
 
+_TABLERO: dict = {}  # último cálculo del tablero (lo reutilizan el asistente y las alertas sin volver a consultar)
+
+
+def tablero_actual(max_min: int = 15) -> dict | None:
+    """Último /api/tablero si tiene menos de `max_min` minutos; si no, lo recalcula (lectura en vivo, ~1-2 min)."""
+    import time
+    if _TABLERO.get("datos") and time.time() - _TABLERO.get("t", 0) < max_min * 60:
+        return _TABLERO["datos"]
+    try:
+        return api_tablero()
+    except Exception:  # sin producción en vivo: el asistente sigue con el Gold
+        return _TABLERO.get("datos")
+
+
+@app.get("/api/alerta")
+def api_alerta():
+    """Alerta diaria para la Gerencia (nivel, texto corto para WhatsApp/Teams), con los números del tablero."""
+    from scm import alertas
+    return alertas.alerta(tablero_actual())
+
+
 @app.get("/api/tablero")
 def api_tablero():
     """Meta 05/01: vamos / falta, alerta, flujo, debimos vs hicimos por área, backlog, personas, parte y simulación."""
+    import time
     from scm import tablero
-    return tablero.datos(gold.tablas(), gold.generado())
+    d = tablero.datos(gold.tablas(), gold.generado())
+    _TABLERO.update(datos=d, t=time.time())
+    return d
 
 
 @app.get("/monitor")
