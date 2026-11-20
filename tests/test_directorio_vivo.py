@@ -77,3 +77,12 @@ def test_xl_serie_elige_columna():
     assert tablero._xl_serie(arch, "07", "dias", ["trabadores enrollado/"], []) == {D0: 97.0}
     assert tablero._xl_serie(arch, "07", "dias", ["trabadores enrollado noche"], []) == {D0: 9.0}
     assert tablero._xl_serie(arch, "99", "dias", ["x"], []) == {}
+
+
+def test_grafana_misma_regla_que_la_torre():
+    from pathlib import Path
+    s = (Path(__file__).resolve().parents[1] / "sql" / "grafana" / "engaste_por_personal.sql").read_text(encoding="utf-8")
+    cuerpo = s.split("*/", 1)[1]
+    assert "FechaEngaste" not in cuerpo and "<> 'E'" not in cuerpo and "!='E'" not in cuerpo
+    assert cuerpo.count("DATEADD(HOUR, -7, GETDATE())") >= 5 and "TipoProceso = 'P'" in cuerpo
+    assert "und_h IS NOT NULL THEN Cantidad" in cuerpo   # eficiencia: solo unidades con estándar

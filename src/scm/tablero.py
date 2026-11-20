@@ -134,7 +134,7 @@ ASISTENCIA_ETAPA = {"ENGASTE": 4, "ACONDICIONADO": 21, "SECADO": 6, "ENCAJADO": 
 # Eficiencia = la misma medida DAX de Power BI, calculada con los datos de producción (Σ/Σ, nunca promedio de %).
 META_EFICIENCIA = 0.65  # meta por área del «Reporte de Producción.xlsx» (columna Metas, hoja Producción- Eficiencia)
 EFICIENCIA_PBI = {
-    "ENGASTE": "LC_Engaste · Eficiencia = [Engastes] ÷ Σ cantidad esperada (minutos × und/h teórica de AlambresBonoCP ÷ 60)",
+    "ENGASTE": "Eficiencia = Σ unidades con estándar ÷ Σ cantidad esperada (minutos × und/h teórica de AlambresBonoCP ÷ 60); igual que Grafana corregido (LC_Engaste suma también las unidades sin estándar y da más)",
     "ACONDICIONADO": "LC_Acondicionado · Eficiencia = Σ cantidad ÷ Σ cantidad esperada del record de producción "
                      "(segundos netos ÷ segundos estándar de tiemposAcond_Det)",
 }
@@ -205,8 +205,9 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             for f, v in eg.groupby("f").cantidad.sum().items():
                 if v:
                     real.setdefault("ENGASTE", {})[f] = float(v)
-            # LC_Engaste: numerador = unidades de ítems PS% con ISTAG (cantidad_pbi), denominador = cantidad esperada
-            num = "cantidad_pbi" if "cantidad_pbi" in eg.columns else "cantidad"
+            # Eficiencia = unidades CON estándar ÷ cantidad esperada (las unidades sin estándar no tienen tiempo esperado;
+            # sumarlas en el numerador, como LC_Engaste, la infla: noviembre 60 % en vez de 52 %). Igual que Grafana corregido.
+            num = "cantidad_con_estandar" if "cantidad_con_estandar" in eg.columns else "cantidad"
             for f, r in eg.groupby("f")[[num, "cantidad_esperada"]].sum().iterrows():
                 efic[("ENGASTE", f)] = (_num(r[num]) or 0.0, _num(r.cantidad_esperada) or 0.0)
         _sub("ENGASTE", "Probado", pr, "cantidad_probada")

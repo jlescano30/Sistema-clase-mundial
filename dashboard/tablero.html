@@ -10,16 +10,16 @@
 :root{color-scheme:light;
   --page:#f3f7fc;--surface:#fff;--surface-2:#eaf2fb;--brand:#1c3f8f;--brand-dark:#0d2a63;--lime:#84bb2a;
   --ink:#0d1b33;--ink-2:#33425b;--muted:#55627a;--grid:#e3e9f2;--border:rgba(13,42,99,.12);
-  --s1:#1c5cab;--s2:#6da7ec;--good:#0b7a3e;--good-bg:#e3f4ea;--warn:#a86a00;--warn-bg:#fff2d6;--bad:#b3261e;--bad-bg:#fbe6e4;--na-bg:#eef2f7;
+  --s1:#1c5cab;--s2:#6da7ec;--good:#0b7a3e;--good-bg:#e3f4ea;--warn:#a86a00;--warn-bg:#fff2d6;--bad:#b3261e;--bad-bg:#fbe6e4;--na-bg:#eef2f7;--blue:#1a56c4;--blue-bg:#e2ecfd;
   --shadow:0 2px 10px rgba(13,42,99,.07);font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
   --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
   --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;
-  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--shadow:0 2px 10px rgba(0,0,0,.3)}}
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--blue:#8fb8ff;--blue-bg:#1d2f55;--shadow:0 2px 10px rgba(0,0,0,.3)}}
 :root[data-theme="dark"]{color-scheme:dark;
   --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
   --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;
-  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--shadow:0 2px 10px rgba(0,0,0,.3)}
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--blue:#8fb8ff;--blue-bg:#1d2f55;--shadow:0 2px 10px rgba(0,0,0,.3)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font-size:14px;line-height:1.45}
 main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
@@ -73,14 +73,14 @@ details summary{cursor:pointer;color:var(--s1);font-size:12.5px;font-weight:600}
 th,td{padding:5px 8px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}th{color:var(--muted);font-weight:600;background:var(--surface-2);position:sticky;top:0}
 td:first-child,th:first-child{text-align:left}.neg{color:var(--bad);font-weight:600}.pos{color:var(--good);font-weight:600}
 tr.real td{background:color-mix(in srgb,var(--good-bg) 45%,transparent)}tr.fer td{color:var(--muted);font-style:italic}tr.fin td{background:var(--surface-2)}
-.st{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:700}.st.ok{background:var(--good-bg);color:var(--good)}.st.warn{background:var(--warn-bg);color:var(--warn)}.st.bad{background:var(--bad-bg);color:var(--bad)}.st.na{background:var(--na-bg);color:var(--muted)}
+.st{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:700}.st.ok{background:var(--good-bg);color:var(--good)}.st.warn{background:var(--warn-bg);color:var(--warn)}.st.bad{background:var(--bad-bg);color:var(--bad)}.st.na{background:var(--na-bg);color:var(--muted)}.st.blue{background:var(--blue-bg);color:var(--blue)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tabs button[aria-selected="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
 .tab{display:none}.tab.on{display:block}
 .ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
 .ctl label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}.ctl input,.ctl select{font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
 .ops{width:100%}.ops input{width:64px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;text-align:right}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
-.kpi{background:var(--surface-2);border-radius:10px;padding:10px 12px}.kpi small{display:block;font-size:11px;color:var(--muted)}.kpi.ok{background:var(--good-bg)}.kpi.ok b{color:var(--good)}.kpi.bad{background:var(--bad-bg)}.kpi.bad b{color:var(--bad)}.kpi span{font-size:11.5px;color:var(--muted);display:block}.kpi b{font-size:20px;font-variant-numeric:tabular-nums}
+.kpi{background:var(--surface-2);border-radius:10px;padding:10px 12px}.kpi small{display:block;font-size:11px;color:var(--muted)}.kpi.ok{background:var(--good-bg)}.kpi.ok b{color:var(--good)}.kpi.bad{background:var(--bad-bg)}.kpi.bad b{color:var(--bad)}.kpi.blue{background:var(--blue-bg)}.kpi.blue b{color:var(--blue)}.kpi span{font-size:11.5px;color:var(--muted);display:block}.kpi b{font-size:20px;font-variant-numeric:tabular-nums}
 .ans{border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:600}.ans.ok{background:var(--good-bg);color:var(--good)}.ans.bad{background:var(--bad-bg);color:var(--bad)}
 ol.recs{margin:0;padding-left:20px}ol.recs li{margin:6px 0}
 .cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:900px){.cols2{grid-template-columns:1fr}}
@@ -445,6 +445,7 @@ function cvOf(q){const L=((D.ciclo||{}).lista)||[],o=L.find(x=>x.of.toUpperCase(
    <p class="small">Cantidades acumuladas de la vida de la OF. Fechas: primer → último registro de cada etapa (Satélite / ERP). Programación = programación masiva (vive desde el 12/11; puede registrarse después de que la OF ya avanzó). Secado solo aplica a suturas absorbibles. Control de calidad y PT quedan en «sin registro» hasta que la OF llegue ahí.</p>`}
 
 /* ---------------- engaste por hora (Simulador engaste.xlsx, dinámico) ---------------- */
+const semC=p=>p==null||Number.isNaN(+p)?"na":p<=0.9?"bad":p<=1.05?"ok":"blue";   // ≤90 % rojo · 90–105 % verde · >105 % azul
 const EHK="tablero_engaste_hora_v2";let EHP=null,EHD=null;
 const EHC=[["p1_total","T1 · máquinas Planta 1 (Napo 450)"],["p1_inoperativas","T1 · inoperativas P1"],["p2_total","T1 · máquinas Planta 2 (Napo 476)"],["p2_inoperativas","T1 · inoperativas P2"],["noche_p1","T2 · máquinas Planta 1 (Napo 450)"],["noche_p2","T2 · máquinas Planta 2 (Napo 476)"],["und_dia_redondo","Und por máquina por turno · dado redondo (P1)"],["und_dia_cuadrado","Und por máquina por turno · dado cuadrado (P2)"],["horas_efectivas","Horas efectivas por turno"],["dia_ini","T1 desde (h)"],["dia_fin","T1 hasta (h)"],["almuerzo","Almuerzo T1 (h)"],["noche_ini","T2 desde (h)"],["noche_fin","T2 hasta (h)"],["refrigerio_noche","Refrigerio T2 (h)"],["sabado","Sábado con plan (1 = sí)"],["domingo","Domingo con plan (1 = sí)"]];
 function ehLab(f){const w=new Date(f+"T12:00:00").getDay();return w===0?!!EHP.domingo:w===6?!!EHP.sabado:true}
@@ -494,19 +495,19 @@ function ehPintar(){const G=D.engaste_hora||{},P=EHP,dd=(G.dias||{})[EHD]||{hora
   $("#eh-kpi").innerHTML=[["Plan del día (todas las máquinas)",fmt(cap),`T1: ${MQ.T1_NAPO_450} P1 + ${MQ.T1_NAPO_476} P2 · T2: ${MQ.T2_NAPO_450} P1 + ${MQ.T2_NAPO_476} P2`],
     ["Plan a esta hora",fmt(planHasta),EHD===sat.dia?`día de Satélite ${dm(EHD)} 07:00 hasta las ${String(sat.hora).padStart(2,"0")}:59`:`${fechaLarga(EHD)} completo (07:00 a 06:59 del ${dm(addD(EHD,1))})`],
     ["Real probado acumulado",fmt(ar),`T1 P1 ${fmt(q("T1_NAPO_450"))} · T1 P2 ${fmt(q("T1_NAPO_476"))} · T2 P1 ${fmt(q("T2_NAPO_450"))} · T2 P2 ${fmt(q("T2_NAPO_476"))}`],
-    ["Brecha",fmt(planHasta-ar),cumpl!=null?`cumplimiento ${pct(cumpl)}${cumpl<P.alerta?` · ▲ debajo del ${pct(P.alerta)}`:""}`:"—"],
+    ["Brecha",fmt(planHasta-ar),cumpl!=null?`cumplimiento ${pct(cumpl)}${cumpl<=0.9?" · ▲ 90 % o menos":cumpl>1.05?" · sobre 105 %":""}`:"—"],
     ["Máquinas que trabajaron",`${fmt(tot.mr)} de ${fmt(tot.mp)}`,`faltaron ${fmt(tot.falt)} → ${fmt(tot.porMaq)} und de brecha por máquinas paradas`]]
-    .map(([l,v,s],i)=>`<div class="kpi${i===3&&cumpl!=null?(cumpl>=P.alerta?" ok":" bad"):""}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join("");
+    .map(([l,v,s],i)=>`<div class="kpi${i===3&&cumpl!=null?" "+semC(cumpl):""}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join("");
   const hT1=EH_HS.filter(h=>h>=7&&h<19&&ehTurno(h,P.dia_ini,P.dia_fin,P.almuerzo)).length,hT2=EH_HS.filter(h=>(h>=19||h<7)&&ehTurno(h,P.noche_ini,P.noche_fin,P.refrigerio_noche)).length;
   const fl=(n,m,u,r)=>`<b>${n}</b> = ${fmt(m)} máquinas × ${fmt(u)} und por turno ÷ ${fmt1(P.horas_efectivas)} h = <b>${fmt(m*r)} por hora</b>`;
   $("#eh-form").innerHTML=`<b>Cómo sale el plan por hora:</b> ${fl("T1 Planta 1 (dado redondo)",MQ.T1_NAPO_450,P.und_dia_redondo,r1)} · ${fl("T1 Planta 2 (dado cuadrado)",MQ.T1_NAPO_476,P.und_dia_cuadrado,r2)} · ${fl("T2 Planta 1",MQ.T2_NAPO_450,P.und_dia_redondo,r1)}${MQ.T2_NAPO_476?" · "+fl("T2 Planta 2",MQ.T2_NAPO_476,P.und_dia_cuadrado,r2):""}. `
     +`Horas con plan: turno 1 ${hT1} (de ${P.dia_ini}:00 a ${P.dia_fin}:00, sin el almuerzo de las ${P.almuerzo}:00) · turno 2 ${hT2} (de ${P.noche_ini}:00 a ${P.noche_fin}:00). Máquinas = las de los campos de arriba menos inoperativas. Estos valores son parámetros editables (Simulador engaste.xlsx y hoja Datos de 05.Engaste), no vienen de Satélite; lo real sí es de Satélite.`;
   $("#eh-brecha").innerHTML=`<thead><tr><th>Turno · planta</th><th>Máquinas plan</th><th>Máquinas que trabajaron</th><th>Faltaron</th><th>Plan${EHD===sat.dia?" a esta hora":""}</th><th>Real</th><th>Brecha</th><th>Por máquinas paradas</th><th>Por rendimiento</th><th>%</th></tr></thead><tbody>`
-    +B.map(b=>`<tr><td>${esc(b.n.replace("T1","T1 · mañana").replace("T2","T2 · noche").replace("P1","· Planta 1 Napo 450").replace("P2","· Planta 2 Napo 476"))}</td><td>${fmt(b.mp)}</td><td>${fmt(b.mr)}</td><td class="${b.falt?"neg":""}">${fmt(b.falt)}</td><td>${fmt(b.ph)}</td><td>${fmt(b.real)}</td><td class="${b.brecha>0?"neg":"pos"}">${fmt(b.brecha)}</td><td>${fmt(b.porMaq)}</td><td>${fmt(b.porRend)}</td><td>${b.pct!=null?`<span class="st ${b.pct>=P.alerta?"ok":"bad"}">${pct(b.pct)}</span>`:"—"}</td></tr>`).join("")
+    +B.map(b=>`<tr><td>${esc(b.n.replace("T1","T1 · mañana").replace("T2","T2 · noche").replace("P1","· Planta 1 Napo 450").replace("P2","· Planta 2 Napo 476"))}</td><td>${fmt(b.mp)}</td><td>${fmt(b.mr)}</td><td class="${b.falt?"neg":""}">${fmt(b.falt)}</td><td>${fmt(b.ph)}</td><td>${fmt(b.real)}</td><td class="${b.brecha>0?"neg":"pos"}">${fmt(b.brecha)}</td><td>${fmt(b.porMaq)}</td><td>${fmt(b.porRend)}</td><td>${b.pct!=null?`<span class="st ${semC(b.pct)}">${pct(b.pct)}</span>`:"—"}</td></tr>`).join("")
     +`<tr class="fin"><td><b>Total</b></td><td><b>${fmt(tot.mp)}</b></td><td><b>${fmt(tot.mr)}</b></td><td class="neg"><b>${fmt(tot.falt)}</b></td><td><b>${fmt(tot.ph)}</b></td><td><b>${fmt(tot.real)}</b></td><td class="${tot.brecha>0?"neg":"pos"}"><b>${fmt(tot.brecha)}</b></td><td><b>${fmt(tot.porMaq)}</b></td><td><b>${fmt(tot.porRend)}</b></td><td>${tot.ph?pct(tot.real/tot.ph):"—"}</td></tr></tbody>`;
-  const fila=f=>{const c=f.fut||!f.tp?null:f.tr/f.tp;return `<tr class="${f.fut?"fer":""}"><td>${dm(f.fecha)}</td><td>${String(f.h).padStart(2,"0")}:00</td><td>${f.turno}</td>${EHG.map(([k])=>`<td>${fmt(f.pl[k])}</td><td>${f.fut?"—":fmt(f.x[k]||0)}</td>`).join("")}<td>${fmt(f.tp)}</td><td><b>${f.fut?"—":fmt(f.tr)}</b></td><td class="${!f.fut&&f.tp-f.tr>0?"neg":""}">${f.fut?"—":fmt(f.tp-f.tr)}</td><td>${c!=null?`<span class="st ${c>=P.alerta?"ok":"bad"}">${pct(c)}</span>`:"—"}</td><td>${fmt(f.ap)}</td><td>${f.fut?"—":fmt(f.ar)}</td></tr>`};
+  const fila=f=>{const c=f.fut||!f.tp?null:f.tr/f.tp;return `<tr class="${f.fut?"fer":""}"><td>${dm(f.fecha)}</td><td>${String(f.h).padStart(2,"0")}:00</td><td>${f.turno}</td>${EHG.map(([k])=>`<td>${fmt(f.pl[k])}</td><td>${f.fut?"—":fmt(f.x[k]||0)}</td>`).join("")}<td>${fmt(f.tp)}</td><td><b>${f.fut?"—":fmt(f.tr)}</b></td><td class="${!f.fut&&f.tp-f.tr>0?"neg":""}">${f.fut?"—":fmt(f.tp-f.tr)}</td><td>${c!=null?`<span class="st ${semC(c)}">${pct(c)}</span>`:"—"}</td><td>${fmt(f.ap)}</td><td>${f.fut?"—":fmt(f.ar)}</td></tr>`};
   const sub=(t,n)=>{const X=F.filter(f=>f.turno===t),u=X[X.length-1],hz=X.filter(f=>!f.fut),r=hz.length?hz[hz.length-1].tr:0,pp=hz.length?hz[hz.length-1].tp:0;
-    return `<tr class="fin"><td colspan="3"><b>${n}</b></td>${EHG.map(([k])=>`<td>${fmt(X.reduce((s,f)=>s+f.pl[k],0))}</td><td>${fmt(hz.reduce((s,f)=>s+(f.x[k]||0),0))}</td>`).join("")}<td><b>${fmt(u.tp)}</b></td><td><b>${fmt(r)}</b></td><td class="${pp-r>0?"neg":""}">${fmt(pp-r)}</td><td>${pp?`<span class="st ${r/pp>=P.alerta?"ok":"bad"}">${pct(r/pp)}</span>`:"—"}</td><td></td><td></td></tr>`};
+    return `<tr class="fin"><td colspan="3"><b>${n}</b></td>${EHG.map(([k])=>`<td>${fmt(X.reduce((s,f)=>s+f.pl[k],0))}</td><td>${fmt(hz.reduce((s,f)=>s+(f.x[k]||0),0))}</td>`).join("")}<td><b>${fmt(u.tp)}</b></td><td><b>${fmt(r)}</b></td><td class="${pp-r>0?"neg":""}">${fmt(pp-r)}</td><td>${pp?`<span class="st ${semC(r/pp)}">${pct(r/pp)}</span>`:"—"}</td><td></td><td></td></tr>`};
   $("#eh-tab").innerHTML=`<thead><tr><th>Fecha</th><th>Hora</th><th>Turno</th>${EHG.map(([k,n])=>`<th>Plan ${n}</th><th>Real ${n}</th>`).join("")}<th>Plan acum. turno</th><th>Real acum. turno</th><th>Brecha turno</th><th>% turno</th><th>Plan acum. día</th><th>Real acum. día</th></tr></thead><tbody>`
     +F.slice(0,12).map(fila).join("")+sub("T1",`Turno 1 · ${dm(EHD)} 07:00–18:59`)
     +F.slice(12).map(fila).join("")+sub("T2",`Turno 2 noche · ${dm(EHD)} 19:00 – ${dm(addD(EHD,1))} 06:59`)
