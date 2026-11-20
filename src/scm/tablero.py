@@ -150,7 +150,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
     real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · sub {etapa: {columna: {fecha: valor}}} · colas {etapa: foto}
     pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
     out = {"real": {}, "pres": {}, "sub": {}, "colas": {}, "anomalias": [], "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(),
-           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "engaste_listado": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
+           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "engaste_listado": pd.DataFrame(), "backlog_ped": pd.DataFrame(), "pt_lote": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
            "hora": _ahora().strftime("%d/%m %H:%M")}
     if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
         out["error"] = _SIN_RED["error"]
@@ -182,7 +182,8 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             for clave, nombre, d1, cache in (("engaste_hora", "engaste_hora", hasta - dt.timedelta(days=6), False),
                                              ("ciclo", "ciclo_vida_of", parte.INICIO, True),
                                              ("avance_of", "avance_of_dia", parte.INICIO, True),
-                                             ("engaste_listado", "engaste_listado_satelite", desde, True)):
+                                             ("engaste_listado", "engaste_listado_satelite", desde, True),
+                                             ("backlog_ped", "backlog_pedidos", parte.INICIO, True)):
                 try:
                     out[clave] = ops.consultar(nombre, d1, hasta, cn, usar_cache=cache)
                 except Exception as ex:  # una consulta lenta no tumba el tablero
@@ -255,6 +256,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             seg = _segmento_of(g)
             en["seg"] = en.lote.astype(str).str.strip().map(seg).fillna("SIN_OF_EN_PCP")
             en["seg"] = _mexico_por_cliente(en, "seg")
+            out["pt_lote"] = en
             for (f, s), v in en.groupby(["f", "seg"]).cantidad.sum().items():
                 out["pt_seg"].setdefault(s, {})[f] = float(v)
         if len(asi):
@@ -512,6 +514,103 @@ def _ciclo(viv: dict, g: dict) -> dict:
                       "engaste (TBMEngasteDigitador), acondicionado y esterilizado (TBMAcondicionadoDigitador + ciclo), secado "
                       "(SecadoRecepcionDet), control de calidad (TBMLOControlCalidad + WH_ControlCalidad) y PT (Kardex). "
                       "Acumulado de la vida de cada OF abierta con movimiento desde el 02/11."}
+
+
+CLIENTES_MX = {24326}   # código ERP de Impoexpo (Proyecto México); se suman los de las OF México del PCP y SCM_CLIENTES_MX
+MX_PEDIDOS_DESDE = dt.date(2026, 11, 1)   # pedidos de México de la 1.ª entrega (05/01): preparados desde esta fecha
+SEG_BACKLOG = [("MEXICO", "México"), ("EXPORTACION", "Exportación"), ("NACIONAL", "Nacional"), ("LICITACIONES", "Licitaciones")]
+
+
+def _backlog_pedidos(viv: dict, hoy: dt.date, meta_mx: float | None = None) -> dict:
+    """Backlog en vivo = pedido − entregado a almacén de PT (sql/ops/23_backlog_pedidos.sql), por segmento y fecha requerida.
+
+    Lo entregado de una OF se reparte entre sus líneas de pedido empezando por el más antiguo (no se cuenta dos veces).
+    Además valida México: pedidos de la 1.ª entrega cargados en el ERP vs la meta, y de qué pedidos sale el PT México
+    que cuenta la Torre."""
+    import os
+    df = viv.get("backlog_ped")
+    if df is None or not len(df):
+        return {"ok": False, "fecha": str(hoy)}
+    x = df.copy()
+    for c in ("pedida", "entregado_of"):
+        x[c] = pd.to_numeric(x[c], errors="coerce").fillna(0.0)
+    x["fecha_pedido"] = pd.to_datetime(x.fecha_pedido, errors="coerce").dt.date
+    x["fecha_requerida"] = pd.to_datetime(x.fecha_requerida, errors="coerce").dt.date
+    x["orden_fabricacion"] = [str(v).strip() if v is not None and not pd.isna(v) and str(v).strip() else None
+                              for v in x.orden_fabricacion]
+    # México por código de cliente (el SQL no lee nombres)
+    mx = set(CLIENTES_MX) | {int(v) for v in os.environ.get("SCM_CLIENTES_MX", "").replace(";", ",").split(",") if v.strip().isdigit()}
+    pl = viv.get("pt_lote")
+    if pl is not None and len(pl) and {"cliente_id", "seg"} <= set(pl.columns):
+        mx |= set(pd.to_numeric(pl.loc[pl.seg == "LICITACION_MX", "cliente_id"], errors="coerce").dropna().astype(int))
+    x.loc[pd.to_numeric(x.cliente_id, errors="coerce").isin(mx), "segmento"] = "MEXICO"
+    # reparto de lo entregado de cada OF entre sus líneas (primero el pedido más antiguo)
+    x["entregado"] = 0.0
+    con = x.orden_fabricacion.notna()
+    if con.any():
+        y = x[con].sort_values(["fecha_pedido", "pedido"])
+        previo = y.groupby(["orden_fabricacion", "item"]).pedida.cumsum() - y.pedida
+        x.loc[y.index, "entregado"] = (y.entregado_of - previo).clip(lower=0).combine(y.pedida, min)
+    x["backlog"] = (x.pedida - x.entregado).clip(lower=0)
+    ini = hoy.replace(day=1)
+    fin = (ini + dt.timedelta(days=32)).replace(day=1)
+
+    def tramo(f):
+        if f is None or pd.isna(f):
+            return "sin_fecha"
+        return "atrasado" if f < ini else ("mes" if f < fin else "siguientes")
+    x["tramo"] = x.fecha_requerida.map(tramo)
+    b = x[x.backlog > 0]
+    r = lambda v: round(float(v))
+    segs = []
+    for clave, nombre in [("TOTAL", "Total")] + SEG_BACKLOG:
+        s_ = b if clave == "TOTAL" else b[b.segmento == clave]
+        t = s_.groupby("tramo").backlog.sum()
+        segs.append({"id": clave, "nombre": nombre, **{k: r(t.get(k, 0)) for k in ("atrasado", "mes", "siguientes", "sin_fecha")},
+                     "total": r(s_.backlog.sum()), "sin_of": r(s_.loc[s_.orden_fabricacion.isna(), "backlog"].sum()),
+                     "pedidos": int(s_.pedido.nunique()),
+                     "pedidos_mes": int(s_.loc[s_.tramo.isin(["atrasado", "mes"]), "pedido"].nunique())})
+    nseg = dict(SEG_BACKLOG)
+    pedidos = []
+    if len(b):
+        pg = b.groupby(["segmento", "pedido"]).agg(
+            fecha_pedido=("fecha_pedido", "min"), fecha_requerida=("fecha_requerida", "max"), pedida=("pedida", "sum"),
+            entregado=("entregado", "sum"), backlog=("backlog", "sum"), lineas=("item", "count"),
+            sin_of=("orden_fabricacion", lambda v: int(v.isna().sum())), tramo=("tramo", "first")).reset_index()
+        orden = {"atrasado": 0, "mes": 1, "siguientes": 2, "sin_fecha": 3}
+        pg = pg.assign(_o=pg.tramo.map(orden)).sort_values(["_o", "backlog"], ascending=[True, False])
+        fs = lambda v: None if v is None or pd.isna(v) else str(v)
+        pedidos = [{"pedido": p.pedido, "segmento": nseg.get(p.segmento, p.segmento), "tramo": p.tramo,
+                    "fecha_pedido": fs(p.fecha_pedido), "fecha_requerida": fs(p.fecha_requerida), "pedida": r(p.pedida),
+                    "entregado": r(p.entregado), "backlog": r(p.backlog), "lineas": int(p.lineas), "sin_of": int(p.sin_of)}
+                   for p in pg.head(600).itertuples()]
+    # --- validación México -------------------------------------------------------------------------------
+    m = x[x.segmento == "MEXICO"]
+    m1 = m[m.fecha_pedido.map(lambda f: f is not None and not pd.isna(f) and f >= MX_PEDIDOS_DESDE)]
+    por_mes = [{"mes": k, "pedidos": int(g_.pedido.nunique()), "pedida": r(g_.pedida.sum()), "entregado": r(g_.entregado.sum()),
+                "backlog": r(g_.backlog.sum())}
+               for k, g_ in m.groupby(m.fecha_pedido.map(lambda f: "—" if f is None or pd.isna(f) else f"{f:%Y-%m}"))]
+    pt = {"total": None}
+    if pl is not None and len(pl) and {"seg", "lote", "cantidad"} <= set(pl.columns):
+        pm = pl[pl.seg == "LICITACION_MX"]
+        of1, ofm = set(m1.orden_fabricacion.dropna()), set(m.orden_fabricacion.dropna())
+        lote = pm.lote.astype(str).str.strip()
+        pt = {"total": r(pm.cantidad.sum()), "pedidos_1a": r(pm.loc[lote.isin(of1), "cantidad"].sum()),
+              "otros_pedidos": r(pm.loc[~lote.isin(of1) & lote.isin(ofm), "cantidad"].sum()),
+              "sin_pedido": r(pm.loc[~lote.isin(ofm), "cantidad"].sum()), "of_sin_pedido": int(lote[~lote.isin(ofm)].nunique())}
+    mexico = {"desde": str(MX_PEDIDOS_DESDE), "meta": r(meta_mx) if meta_mx else None,
+              "pedidos_1a": int(m1.pedido.nunique()), "pedida_1a": r(m1.pedida.sum()), "entregado_1a": r(m1.entregado.sum()),
+              "backlog_1a": r(m1.backlog.sum()), "sin_of_1a": r(m1.loc[m1.orden_fabricacion.isna(), "pedida"].sum()),
+              "lineas_1a": int(len(m1)), "lineas_sin_of_1a": int(m1.orden_fabricacion.isna().sum()),
+              "falta_cargar": r(max(0.0, meta_mx - m1.pedida.sum())) if meta_mx else None,
+              "por_mes": por_mes, "pt_torre": pt}
+    return {"ok": True, "fecha": str(hoy), "mes": f"{ini:%m/%Y}", "segmentos": segs, "pedidos": pedidos, "mexico": mexico,
+            "lineas": int(len(x)), "lineas_backlog": int(len(b)),
+            "fuente": "sql/ops/23_backlog_pedidos.sql (ERP en vivo, solo lectura): pedido = EP_PEDIDO + EP_PEDIDODETALLE desde el "
+                      "01/01/2026, estado distinto de anulado, ítems de sutura; entregado = Kardex NI/CCI a almacenes de PT de la OF del "
+                      "pedido (EP_PEDIDODETALLE.NUMEROLOTE), repartido entre líneas empezando por el pedido más antiguo; fecha = "
+                      "FECHAREQUERIDA. México = código de cliente de Impoexpo / Birmex / Insomed; exportación = tipo de venta EXP; "
+                      "licitaciones = LIC; nacional = el resto. «Sin OF» = línea aún no loteada (no se puede fabricar todavía)."}
 
 
 def _series_sistema(viv: dict, real: dict, sub: dict) -> dict[str, dict]:
@@ -958,7 +1057,8 @@ def datos(g: dict, generado: str = "") -> dict:
             "simulacion": sim, "recomendaciones": recs,
             "vivo": {"ok": viv["ok"], "hora": viv["hora"], "error": viv["error"]}, "anomalias": viv["anomalias"],
             "seguimiento": seguimiento, "engaste_hora": _engaste_hora(viv, hoy), "ciclo": _ciclo(viv, g),
-            "metas_fuente": mt["fuente"], "avisos": viv.get("avisos", []), "como_vamos": _como_vamos(areas, viv, hoy)}
+            "metas_fuente": mt["fuente"], "avisos": viv.get("avisos", []), "como_vamos": _como_vamos(areas, viv, hoy),
+            "backlog_pedidos": _backlog_pedidos(viv, hoy, META.get("mexico"))}
 
 
 def html(datos_: dict) -> str:

@@ -207,7 +207,7 @@ svg text{fill:var(--muted);font-size:11px}
   <div class="tabs" role="tablist" id="tabs">
     <button role="tab" data-t="sim" aria-selected="true">Simulador diario 02/11 → 05/01</button>
     <button role="tab" data-t="cumplir">Qué hacemos para cumplir</button>
-    <button role="tab" data-t="backlog">Backlog: qué va y qué no va</button>
+    <button role="tab" data-t="backlog">Backlog de pedidos</button>
     <button role="tab" data-t="pers">Personas que asistieron</button>
     <button role="tab" data-t="ia">Asistente IA</button>
   </div>
@@ -237,6 +237,18 @@ svg text{fill:var(--muted);font-size:11px}
   </div>
 
   <div class="tab" id="t-backlog">
+    <h3 id="bp-tit">Backlog en vivo · pedido − entregado a almacén (ERP)</h3>
+    <div class="kpis" id="bp-kpi"></div>
+    <div class="tw"><table id="bp-seg"></table></div>
+    <h3 style="margin-top:12px">Validación Proyecto México · pedidos en el ERP vs meta y PT que cuenta la Torre</h3>
+    <div id="bp-mx"></div>
+    <details style="margin-top:8px"><summary>Pedidos con backlog (detalle)</summary>
+      <div class="ctl"><label>Segmento<select id="bp-fs"></select></label><label>Vencimiento<select id="bp-ft">
+        <option value="">Todos</option><option value="atrasado">Antes de este mes</option><option value="mes">Este mes</option>
+        <option value="siguientes">Meses siguientes</option><option value="sin_fecha">Sin fecha</option></select></label></div>
+      <div class="tw" style="max-height:480px"><table id="bp-ped"></table></div></details>
+    <p class="small" id="bp-f"></p>
+    <h3 style="margin-top:14px">Foto del PCP (Excel UNIFICADO PCP)</h3>
     <div class="cols2">
       <div><h3>Pedidos: qué va y qué no va</h3><div id="bk-va"></div><p class="small" id="bk-f"></p></div>
       <div><h3>Backlog por etapa y canal</h3><div class="tw"><table id="bk-tab"></table></div></div>
@@ -577,6 +589,36 @@ function backlog(){const B=D.backlog,all=[...B.va.map(x=>({...x,ok:1})),...B.no_
   $("#bk-tab").innerHTML=`<thead><tr><th>Etapa</th><th>Stand by</th>${B.canales.map(c=>`<th>${esc(c)}</th>`).join("")}<th>Total</th></tr></thead><tbody>${B.etapas.map(e=>`<tr><td>${esc(e.etapa)}</td><td>${fmt(e.stand_by)}</td>${e.valores.map(v=>`<td>${fmt(v)}</td>`).join("")}<td><b>${fmt(e.total)}</b></td></tr>`).join("")}
    ${B.pedidos.map(e=>`<tr class="fin"><td>${esc(e.concepto)}</td><td></td>${e.valores.map(v=>`<td>${fmt(v)}</td>`).join("")}<td><b>${fmt(e.total)}</b></td></tr>`).join("")}</tbody>`}
 
+const TRAMO={atrasado:"Antes de este mes",mes:"Este mes",siguientes:"Meses siguientes",sin_fecha:"Sin fecha"};
+function backlogPed(){const B=D.backlog_pedidos||{};
+  if(!B.ok){$("#bp-kpi").innerHTML="";$("#bp-seg").innerHTML="";$("#bp-mx").innerHTML="<p class='small'>Sin conexión al ERP: el backlog en vivo aparece al pulsar Actualizar con la red de planta.</p>";$("#bp-ped").innerHTML="";$("#bp-f").textContent="";return}
+  const S=B.segmentos||[],T=S.find(s=>s.id==="TOTAL")||{};
+  $("#bp-tit").textContent=`Backlog en vivo al ${dm(B.fecha)} · pedido − entregado a almacén (ERP)`;
+  $("#bp-kpi").innerHTML=[["Backlog total",fmt(T.total),`${fmt(T.pedidos)} pedidos`],
+    [`Vence hasta fin de mes (${B.mes})`,fmt((T.atrasado||0)+(T.mes||0)),`atrasado ${fmt(T.atrasado)} + este mes ${fmt(T.mes)}`],
+    ["Sin OF (no loteado)",fmt(T.sin_of),"no se puede fabricar hasta que PCP lo lotee"]]
+    .map(([l,v,s],i)=>`<div class="kpi${i===2&&T.sin_of?" bad":""}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join("");
+  $("#bp-seg").innerHTML=`<thead><tr><th>Segmento</th><th>Antes de este mes</th><th>Este mes</th><th>Hasta fin de mes</th><th>Meses siguientes</th><th>Sin fecha</th><th>Total</th><th>Sin OF</th><th>Pedidos</th></tr></thead><tbody>`
+    +S.filter(s=>s.id!=="TOTAL").concat([T]).map(s=>`<tr class="${s.id==="TOTAL"?"fin":""}"><td>${esc(s.nombre)}</td><td class="${s.atrasado?"neg":""}">${fmt(s.atrasado)}</td><td>${fmt(s.mes)}</td><td><b>${fmt(s.atrasado+s.mes)}</b></td><td>${fmt(s.siguientes)}</td><td>${fmt(s.sin_fecha)}</td><td><b>${fmt(s.total)}</b></td><td class="${s.sin_of?"neg":""}">${fmt(s.sin_of)}</td><td>${fmt(s.pedidos)}</td></tr>`).join("")+"</tbody>";
+  const M=B.mexico||{},P=M.pt_torre||{};
+  $("#bp-mx").innerHTML=`<div class="kpis">${[
+      ["Pedidos 1.ª entrega en el ERP",fmt(M.pedida_1a),`${fmt(M.pedidos_1a)} pedidos (${fmt(M.lineas_1a)} líneas) preparados desde el ${dm(M.desde)}`],
+      ["Meta México 1.ª entrega",fmt(M.meta),M.falta_cargar!=null?`faltan cargar como pedido ${fmt(M.falta_cargar)}`:""],
+      ["Backlog de esos pedidos",fmt(M.backlog_1a),`entregado ${fmt(M.entregado_1a)} · sin OF ${fmt(M.sin_of_1a)} (${fmt(M.lineas_sin_of_1a)} líneas)`],
+      ["PT México que cuenta la Torre",fmt(P.total),P.total!=null?`de pedidos 1.ª entrega ${fmt(P.pedidos_1a)} · de pedidos anteriores ${fmt(P.otros_pedidos)} · OF sin pedido en el ERP ${fmt(P.sin_pedido)} (${fmt(P.of_sin_pedido)} OF)`:"sin PT por lote"]]
+    .map(([l,v,s],i)=>`<div class="kpi${i===1&&M.falta_cargar?" bad":""}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join("")}</div>`
+    +`<div class="tw"><table><thead><tr><th>Pedidos de México preparados en</th><th>Pedidos</th><th>Pedido</th><th>Entregado</th><th>Backlog</th></tr></thead><tbody>${(M.por_mes||[]).map(r=>`<tr><td>${esc(r.mes)}</td><td>${fmt(r.pedidos)}</td><td>${fmt(r.pedida)}</td><td>${fmt(r.entregado)}</td><td>${fmt(r.backlog)}</td></tr>`).join("")}</tbody></table></div>`
+    +`<p class="small">El PT México del tablero (componente «Proyecto México») suma todo el PT de OF de clientes de México desde el 02/11, sean de los pedidos de la 1.ª entrega, de pedidos anteriores o de OF que no tienen línea de pedido en el ERP. «Faltan cargar» = meta − pedidos de la 1.ª entrega ya registrados en el ERP.</p>`;
+  const segs=["",...new Set((B.pedidos||[]).map(p=>p.segmento))];
+  if(!$("#bp-fs").options.length){$("#bp-fs").innerHTML=segs.map(s=>`<option value="${esc(s)}">${s?esc(s):"Todos"}</option>`).join("");
+    $("#bp-fs").onchange=$("#bp-ft").onchange=bpTabla}
+  bpTabla();$("#bp-f").textContent=B.fuente||""}
+function bpTabla(){const B=D.backlog_pedidos||{},fs=$("#bp-fs").value,ft=$("#bp-ft").value;
+  const L=(B.pedidos||[]).filter(p=>(!fs||p.segmento===fs)&&(!ft||p.tramo===ft));
+  $("#bp-ped").innerHTML=`<thead><tr><th>Pedido</th><th>Segmento</th><th>Vencimiento</th><th>Fecha pedido</th><th>Fecha requerida</th><th>Pedido</th><th>Entregado</th><th>Backlog</th><th>Líneas</th><th>Sin OF</th></tr></thead><tbody>`
+    +L.map(p=>`<tr><td>${esc(p.pedido)}</td><td>${esc(p.segmento)}</td><td>${TRAMO[p.tramo]||""}</td><td>${p.fecha_pedido?dm(p.fecha_pedido):"—"}</td><td>${p.fecha_requerida?dm(p.fecha_requerida):"—"}</td><td>${fmt(p.pedida)}</td><td>${fmt(p.entregado)}</td><td><b>${fmt(p.backlog)}</b></td><td>${fmt(p.lineas)}</td><td class="${p.sin_of?"neg":""}">${fmt(p.sin_of)}</td></tr>`).join("")
+    +`</tbody><tfoot><tr class="fin"><td colspan="5">${fmt(L.length)} pedidos</td><td>${fmt(L.reduce((a,p)=>a+p.pedida,0))}</td><td>${fmt(L.reduce((a,p)=>a+p.entregado,0))}</td><td><b>${fmt(L.reduce((a,p)=>a+p.backlog,0))}</b></td><td></td><td></td></tr></tfoot>`}
+
 function personas(){const H=D.asistencia.hub||[],F=D.asistencia.foto;
   $("#ps-tit").textContent=`Por proceso · ${D.asistencia.fuente||"Hub"}${D.asistencia.fecha?" · "+dm(D.asistencia.fecha):""}`;
   $("#ps-tab").innerHTML=`<thead><tr><th>Proceso</th><th>Asignados</th><th>Presentes</th><th>Asistencia</th><th>Necesarios</th><th>Faltan</th></tr></thead><tbody>${H.map(r=>`<tr><td>${esc(String(r.concepto||r.proceso_scm).replace("Personas en ",""))}</td><td>${fmt(r.asignados_hoy)}</td><td>${fmt(r.presentes_hoy)}</td><td><span class="st ${cls(r.pct_asistencia/0.9)}">${pct(r.pct_asistencia)}</span></td><td>${fmt(r.requeridos)}</td><td class="${r.faltan>0?"neg":""}">${fmt(r.faltan)}</td></tr>`).join("")}</tbody>`;
@@ -608,7 +650,7 @@ function pintar(){const V=D.vivo||{};$("#sub").innerHTML=`Datos al ${dm(D.hoy)} 
     ?`producción en vivo ${esc(V.hora||"")}<span class="fuente vivo">● Producción</span>`
     :`Gold del ${esc(D.generado||"—")}<span class="fuente gold" title="${esc(V.error||"")}">▲ Sin conexión a producción (VPN): datos del último Gold</span>`)
     +` · PCP ${dm(D.backlog.fecha)}`;
-  hero();comoVamos();comp();flujo();ciclo();engasteHora();areas();seguimiento();simInit();cumplir();backlog();personas();if(!$("#ia-msgs").children.length)ia();
+  hero();comoVamos();comp();flujo();ciclo();engasteHora();areas();seguimiento();simInit();cumplir();backlog();backlogPed();personas();if(!$("#ia-msgs").children.length)ia();
   $("#pie").textContent="Fuentes (producción, solo lectura): las mismas reglas de las pantallas de Satélite (engaste digitador, engastes probados, record productividad, acondicionado digitador, esterilización, secado) y de Power BI (Capacidad PCP, LC_Engaste, LC_Acondicionado), leídas en vivo y solo lectura de SatelliteCore y PROD_UNILENE2; PT = Kardex entregado a almacén por lote; caja final = UNIFICADO PCP, UNIFICADO PCP (backlog, metas, OF de México); Seguimiento operativo = Excel de SharePoint «Proceso productivo» (solo lectura, se bajan los que cambiaron en cada Actualizar). Sin conexión se usa el último Gold. Meta L-V sin feriados."}
 async function cargar(){if(location.protocol!=="file:"){try{const r=await fetch("/api/tablero");if(r.ok)D=await r.json()}catch(e){}}
   if(D)pintar();else document.querySelector("main").insertAdjacentHTML("beforeend","<p>Sin datos: ejecute la actualización.</p>")}

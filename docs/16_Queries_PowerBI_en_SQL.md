@@ -334,9 +334,29 @@ SP, Satélite debería filtrar el Listado por el día laborable de `FechaInicio`
 
 | Consulta | La usa |
 |---|---|
-| 01, 07, 08, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 | Tablero `/tablero` (en vivo) |
+| 01, 07, 08, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 | Tablero `/tablero` (en vivo) |
 | 01, 02, 03, 04, 05, 08, 09, 10, 11, 12 | `/api/ops/hoy` (`ops.resumen_hoy`) y `python -m scm.ops --probar` |
 | 06 | Solo conciliación con Power BI (`--probar`) |
 | 00_vistas_ops.sql, permisos.sql | Scripts para TI / DBA (vistas y permisos); la Torre no los ejecuta |
 
 No hay consultas huérfanas: todas tienen un uso.
+
+## 10. Backlog de pedidos en vivo (20/11/2026)
+
+`23_backlog_pedidos.sql` → pestaña **«Backlog de pedidos»** del tablero (`tablero._backlog_pedidos`, clave `backlog_pedidos`).
+
+- **Backlog = pedido − entregado a almacén de PT.** Pedido = `EP_PEDIDO` + `EP_PEDIDODETALLE` (desde el 01/01/2026, estado
+  distinto de AN, ítems de sutura). Entregado = Kardex NI/CCI a ALMPRT, ALMLICIT, ALMSD, ALMDRO, ALMMAT, ALMPRO de la OF de la
+  línea (`EP_PEDIDODETALLE.NUMEROLOTE`). Si una OF atiende varias líneas, lo entregado se reparte empezando por el pedido más
+  antiguo (no se cuenta dos veces).
+- **Fecha** = `FECHAREQUERIDA` (año > 2030 = mal digitado → sin fecha). Tramos: antes de este mes, este mes, meses siguientes.
+- **Segmento:** México = código de cliente (24326 Impoexpo + clientes de las OF que el PCP marca como Birmex / Insomed /
+  Impoexpo + `SCM_CLIENTES_MX`); exportación = TipoVenta EXP; licitaciones = LIC; nacional = el resto. El SQL no lee nombres.
+- **«Sin OF»** = línea sin loteo: no se puede fabricar hasta que PCP la lotee.
+- **No usar `EP_PEDIDODETALLE.CANTIDADPENDIENTE`:** no descuenta lo entregado a almacén (suma ~14.9 M al 19/11).
+- **Validación México:** pedidos de la 1.ª entrega (preparados desde el 01/11, `MX_PEDIDOS_DESDE`) frente a la meta, y de qué
+  pedidos sale el PT México del tablero (1.ª entrega / pedidos anteriores / OF sin línea de pedido en el ERP).
+
+Cuadre al 20/11: backlog 4,100,649 (México 2,583,000 · exportación 1,058,431 · nacional 449,570 · licitaciones 9,648). Los
+58 pedidos del Excel «Pedidos México al 16-11-2026» (65 líneas, 2,359,584) están todos en el ERP con la misma cantidad e ítem;
+el ERP tiene además 3 pedidos de México de noviembre que no están en el Excel (PE00152113, PE00152180, PE00152181 = 264,384).
