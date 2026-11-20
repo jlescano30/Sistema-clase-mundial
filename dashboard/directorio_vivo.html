@@ -9,16 +9,16 @@
 :root{color-scheme:light;
   --page:#f3f7fc;--surface:#fff;--surface-2:#eaf2fb;--brand:#1c3f8f;--brand-dark:#0d2a63;
   --ink:#0d1b33;--ink-2:#33425b;--muted:#55627a;--grid:#e3e9f2;--border:rgba(13,42,99,.12);
-  --s1:#1c5cab;--s2:#6da7ec;--plan:#8a96a8;--good:#0b7a3e;--good-bg:#e3f4ea;--warn:#a86a00;--warn-bg:#fff2d6;--bad:#b3261e;--bad-bg:#fbe6e4;--na-bg:#eef2f7;
+  --s1:#1c5cab;--s2:#6da7ec;--plan:#8a96a8;--good:#0b7a3e;--good-bg:#e3f4ea;--warn:#a86a00;--warn-bg:#fff2d6;--bad:#b3261e;--bad-bg:#fbe6e4;--na-bg:#eef2f7;--blue:#1a56c4;--blue-bg:#e2ecfd;
   --shadow:0 2px 10px rgba(13,42,99,.07);font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
   --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
   --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;--plan:#7d8aa0;
-  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--shadow:0 2px 10px rgba(0,0,0,.3)}}
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--blue:#8fb8ff;--blue-bg:#1d2f55;--shadow:0 2px 10px rgba(0,0,0,.3)}}
 :root[data-theme="dark"]{color-scheme:dark;
   --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
   --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;--plan:#7d8aa0;
-  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--shadow:0 2px 10px rgba(0,0,0,.3)}
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--blue:#8fb8ff;--blue-bg:#1d2f55;--shadow:0 2px 10px rgba(0,0,0,.3)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font-size:14px;line-height:1.45}
 main{max-width:1500px;margin:0 auto;padding:0 16px 40px}
@@ -38,7 +38,7 @@ h2{font-size:16px;margin:0 0 4px;color:var(--brand-dark)}h2 small{font-weight:50
 @media (max-width:1100px){.g5{grid-template-columns:repeat(2,minmax(0,1fr))}.g3,.g2{grid-template-columns:1fr}}
 .kpi{background:var(--surface-2);border-radius:12px;padding:12px 14px}.kpi span{display:block;font-size:12px;color:var(--muted);font-weight:600}
 .kpi b{display:block;font-size:28px;font-weight:800;color:var(--brand-dark);font-variant-numeric:tabular-nums;line-height:1.15}.kpi small{display:block;font-size:12px;color:var(--muted)}
-.kpi.bad{background:var(--bad-bg)}.kpi.bad b{color:var(--bad)}.kpi.ok{background:var(--good-bg)}.kpi.ok b{color:var(--good)}.kpi.warn{background:var(--warn-bg)}.kpi.warn b{color:var(--warn)}
+.kpi.bad{background:var(--bad-bg)}.kpi.bad b{color:var(--bad)}.kpi.ok{background:var(--good-bg)}.kpi.ok b{color:var(--good)}.kpi.warn{background:var(--warn-bg)}.kpi.warn b{color:var(--warn)}.kpi.blue{background:var(--blue-bg)}.kpi.blue b{color:var(--blue)}
 .ver{display:flex;gap:14px;align-items:center;border-radius:12px;padding:12px 16px;margin-bottom:12px}
 .ver.bad{background:var(--bad-bg);border-left:8px solid var(--bad)}.ver.ok{background:var(--good-bg);border-left:8px solid var(--good)}
 .ver .ic{flex:0 0 46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#fff}
@@ -56,13 +56,13 @@ th{color:var(--muted);font-weight:600;background:var(--surface-2);position:stick
 th.g{text-align:center;border-left:2px solid var(--surface)}td.sep,th.sep{border-left:2px solid var(--grid)}
 tr.we td{color:var(--muted)}tr.hoy td{font-style:italic;color:var(--muted)}tr.tot td{font-weight:700;background:var(--surface-2)}
 .st{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:700}
-.st.ok{background:var(--good-bg);color:var(--good)}.st.warn{background:var(--warn-bg);color:var(--warn)}.st.bad{background:var(--bad-bg);color:var(--bad)}.st.na{background:var(--na-bg);color:var(--muted)}
+.st.ok{background:var(--good-bg);color:var(--good)}.st.warn{background:var(--warn-bg);color:var(--warn)}.st.bad{background:var(--bad-bg);color:var(--bad)}.st.na{background:var(--na-bg);color:var(--muted)}.st.blue{background:var(--blue-bg);color:var(--blue)}
 /* pulso diario (mapa de calor) */
 .pulso{display:grid;gap:3px;align-items:stretch}.pulso .lab{font-size:12px;font-weight:600;display:flex;align-items:center;padding-right:6px;white-space:nowrap}
 .pulso .dh{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.1}
 .pulso .c{border-radius:6px;min-height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;cursor:default}
 .pulso .c small{font-size:9.5px;font-weight:500;opacity:.85}
-.c.ok{background:var(--good-bg);color:var(--good)}.c.warn{background:var(--warn-bg);color:var(--warn)}.c.bad{background:var(--bad-bg);color:var(--bad)}.c.na{background:var(--na-bg);color:var(--muted)}
+.c.ok{background:var(--good-bg);color:var(--good)}.c.warn{background:var(--warn-bg);color:var(--warn)}.c.bad{background:var(--bad-bg);color:var(--bad)}.c.na{background:var(--na-bg);color:var(--muted)}.c.blue{background:var(--blue-bg);color:var(--blue)}
 .c.cur{outline:2px dashed var(--border)}
 .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:8px}.leg span{display:inline-flex;align-items:center;gap:5px}
 .leg i{display:inline-block;width:14px;height:10px;border-radius:2px}
@@ -98,8 +98,8 @@ const pct=v=>nz(v)?Math.round(v*100)+" %":"—";
 const fmtM=v=>nz(v)?(Math.abs(v)>=1e6?(v/1e6).toLocaleString("es-PE",{maximumFractionDigits:2})+" M":Math.abs(v)>=1e4?Math.round(v/1e3).toLocaleString("es-PE")+" mil":fmt(v)):"—";
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const dm=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7):"—",DS=["lun","mar","mié","jue","vie","sáb","dom"];
-const cls=p=>!nz(p)?"na":p>=1?"ok":p>=.85?"warn":"bad";
-const lab=p=>!nz(p)?"Sin dato":p>=1?"Cumple":p>=.85?"Cerca":"Debajo";
+const cls=p=>!nz(p)?"na":p<=0.9?"bad":p<=1.05?"ok":"blue";   // ≤90 % rojo · 90–105 % verde · >105 % azul
+const lab=p=>!nz(p)?"Sin dato":p<=0.9?"Debajo":p<=1.05?"Cumple":"Sobre la meta";
 function tema(){const r=document.documentElement,o=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=o?"light":"dark";try{localStorage.setItem("dir_tema",r.dataset.theme)}catch(e){}}
 try{const t=localStorage.getItem("dir_tema");if(t)document.documentElement.dataset.theme=t}catch(e){}
 /* tooltip: cualquier elemento con data-tip */
@@ -159,7 +159,7 @@ function pulso(R){const E=R.etapas||[],L=R.dias||[];if(!L.length)return"";
   const P=(R.simulador||{}).procesos||[],ids=E.map(e=>e[0]);
   const sm=P.filter(p=>ids.includes(p.id)).map(p=>mini(p,R)).join("");
   return `<section class="card"><h2>Pulso diario <small>% del plan del simulador que se hizo cada día, por área (pase el mouse para ver cantidades y personas)</small></h2>
-   <div class="tw">${g}</div><div class="leg"><span><i style="background:var(--good-bg);border:1px solid var(--good)"></i>Cumple (≥ 100 %)</span><span><i style="background:var(--warn-bg);border:1px solid var(--warn)"></i>Cerca (85–99 %)</span><span><i style="background:var(--bad-bg);border:1px solid var(--bad)"></i>Debajo (&lt; 85 %)</span><span><i style="background:var(--na-bg)"></i>Sin plan / en curso</span></div>
+   <div class="tw">${g}</div><div class="leg"><span><i style="background:var(--bad-bg);border:1px solid var(--bad)"></i>Debajo (≤ 90 %)</span><span><i style="background:var(--good-bg);border:1px solid var(--good)"></i>Cumple (más de 90 % hasta 105 %)</span><span><i style="background:var(--blue-bg);border:1px solid var(--blue)"></i>Sobre la meta (&gt; 105 %)</span><span><i style="background:var(--na-bg)"></i>Sin plan / en curso</span></div>
    <h2 style="margin-top:16px">¿Alcanzamos al plan? <small>acumulado real (línea azul) contra el acumulado que pide el simulador (línea gris punteada) desde el 02/11</small></h2>
    <div class="grid g5">${sm}</div></section>`}
 function mini(p,R){const L=p.dias.filter(d=>d.fecha<=R.simulador.al),W=260,H=120,pl=4,pr=4,pt=8,pb=16;if(!L.length)return"";
@@ -167,7 +167,7 @@ function mini(p,R){const L=p.dias.filter(d=>d.fecha<=R.simulador.al),W=260,H=120
   const path=k=>L.map((d,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(d[k]||0).toFixed(1)).join("");
   const u=L[L.length-1],r=u.plan_acum?u.real_acum/u.plan_acum:null;
   const pts=L.map((d,i)=>`<rect x="${(x(i)-(W/L.length)/2).toFixed(1)}" y="0" width="${(W/L.length).toFixed(1)}" height="${H}" fill="transparent" data-tip="${esc(`<b>${esc(p.nombre)} · ${dm(d.fecha)}</b><br>Real acumulado: <b>${fmt(d.real_acum)}</b><br>Plan acumulado: ${fmt(d.plan_acum)}`)}"></rect>`).join("");
-  return `<div class="sm"><h3>${esc(p.nombre)}</h3><div class="r"><b class="${cls(r)==="ok"?"good":"bad"}">${pct(r)}</b> del plan · ${fmtM(u.real_acum)} de ${fmtM(u.plan_acum)}</div>
+  return `<div class="sm"><h3>${esc(p.nombre)}</h3><div class="r"><b class="${cls(r)==="bad"?"bad":"good"}">${pct(r)}</b> del plan · ${fmtM(u.real_acum)} de ${fmtM(u.plan_acum)}</div>
    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.nombre)}: real ${fmt(u.real_acum)}, plan ${fmt(u.plan_acum)}">
     <line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" stroke="var(--grid)"/>
     <path d="${path("plan_acum")}" fill="none" stroke="var(--plan)" stroke-width="2" stroke-dasharray="4 3"/>

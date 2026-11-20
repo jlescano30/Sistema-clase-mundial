@@ -388,3 +388,68 @@ Satélite no tiene un maestro con el estado de cada máquina. Solo hay MaquinaMa
 - PT de los proyectos = Kardex.
 - Meta de engaste del simulador = meta de Perú.
 - Satélite contra el Excel de cada líder: al 19/11, engaste −10 %, acondicionado +2.5 %, esterilizado −4.5 %, secado +8.4 % y PT −7.4 %. Los líderes anotan otro corte de día u otro concepto.
+
+## 12. Grafana «Engaste por Personal» frente a la Torre (20/11/2026)
+
+### Por qué no cuadraban
+
+Las dos leen Satélite, pero con reglas distintas. La Torre usa la regla del SP oficial `usp_Satelite_ReporteEngasteDigitador` 'P'.
+
+| | Grafana anterior | Torre / SP de Satélite |
+|---|---|---|
+| Día | `FechaEngaste` = fecha que teclea el digitador (día calendario) | Día de Satélite: `FechaInicio` de 07:00 a 06:59 del día siguiente |
+| Estado | `<> 'E'` | `'R'` y `TipoProceso = 'P'`, con OF en EP_ProgramacionLote + ítem + familia |
+| Eficiencia | Σ cantidad (incluye unidades sin estándar) ÷ Σ esperada | Σ cantidad **con estándar** ÷ Σ esperada |
+| Merma | `FechaInicio` tecleada del avance, día calendario | Día de Satélite de la hora de registro del avance |
+
+### Cifras medidas el 20/11 a las 13:08
+
+**Ayer, 19/11.** Grafana mostraba 117,750 = 16,823 (noche del 18/11 tecleada como 19/11) + 80,775 (día 19/11) + 20,152 (noche 19/11).
+
+La Torre muestra 102,576 = 80,775 + 20,152 + 1,649. Esos 1,649 son de la noche del 19/11, tecleados como 20/11.
+
+**Hoy, 20/11.** Grafana mostraba 25,345 = 23,696 (día 20/11) + 1,649 (noche 19/11 tecleada como 20/11). La Torre muestra 23,696.
+
+**El «Real acum. día» del cuadro hora por hora (28,535) es otra cosa:** es el **probado** (`TBDEngasteAvances`), que se registra en el momento. El digitador se carga horas después. Por eso se agregó en Grafana el panel «Probado hoy».
+
+**Eficiencia de noviembre:** 238,877 unidades no tienen estándar en AlambresBonoCP.
+
+| | Eficiencia |
+|---|---:|
+| Con la fórmula anterior | 60.4 % |
+| Corregida | 51.8 % |
+
+Por la misma causa salían personas con 158 %. La Torre usa ahora la fórmula corregida (antes replicaba LC_Engaste, que tiene el mismo problema).
+
+### Consultas corregidas
+
+`sql/grafana/engaste_por_personal.sql` tiene un bloque por panel. La tabla de engastadores lee la base 2 veces; la anterior la leía 9.
+
+Validación en vivo del 20/11:
+
+| | Grafana nuevo = Torre |
+|---|---:|
+| Engastes hoy | 23,696 |
+| Engastes ayer | 102,576 |
+| Engastes del mes | 1,670,961 |
+| Probado hoy | 28,535 |
+| Eficiencia hoy | 68.2 % |
+| Eficiencia ayer | 54.7 % |
+| Eficiencia del mes | 51.8 % |
+
+En la tabla, la suma de «Engaste Mes» es menor que el total del mes por dos razones:
+- solo lista a quienes engastaron hoy o ayer;
+- excluye el código 24205, igual que la consulta anterior.
+
+### Semáforo de eficiencia (Torre, Directorio y Grafana)
+
+| Rango | Color |
+|---|---|
+| ≤ 90 % | Rojo |
+| Más de 90 % hasta 105 % | Verde |
+| Más de 105 % | Azul |
+
+En Grafana se configura así:
+- Unidad «Percent (0.0-1.0)».
+- Thresholds: Base = rojo, **0.9001** = verde, **1.0501** = azul.
+- En la tabla, para las columnas Eficiencia: Cell display mode «Color background».
