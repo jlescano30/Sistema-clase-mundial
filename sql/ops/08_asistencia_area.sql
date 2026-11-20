@@ -10,6 +10,8 @@
    Permiso     = AS_AsistenciaDiaria con concepto FALT/PERM (01,14,22,24,SUBS) o licencia (HR_Licencias).
    Vacaciones  = PR_VacacionUtilizacion vigente. Injustificado = no marcó y no tiene permiso, licencia ni vacaciones.
    Falto       = no marcó (como la columna «Falto» de Capacidad PCP). Inasistencia LC = Σfalto_injustificado / (Σtotal − Σpermisos − Σvacaciones).
+   Centros: 4 engaste · 21 enrollado/acondicionado · 6 secado · 7 encajado · 10 soporte · 8 adm · 22 impresión · 23 central
+   de esterilización (agregados el 20/11/2026 para el Directorio).
    Áreas de ENGASTE (centro 4): ENGASTE - TURNO 1 / ENGASTE - TURNO 2 / ESPECIALIDAD - TURNO 1 / PROBADO TURNO 1-3 / LÍDER / DIGITACIÓN.
    Sin nombres: solo conteos (el detalle por persona se pide aparte y con autorización).
    ===================================================================================== */
@@ -28,7 +30,7 @@ WITH asig AS (
     JOIN SatelliteCore.dbo.TBMCentroProceso d WITH (NOLOCK) ON d.IdCentroProceso = c.IdCentroProceso
     WHERE a.Estado <> 'I'
       AND a.FechaAsignacion >= @desde AND a.FechaAsignacion < DATEADD(DAY, 1, @hasta)
-      AND c.IdCentroProceso IN (4, 21, 6, 10, 7, 8)
+      AND c.IdCentroProceso IN (4, 21, 6, 10, 7, 8, 22, 23)   -- 22 impresión (rotulado), 23 central de esterilización
       AND EXISTS (SELECT 1 FROM PROD_UNILENE2.dbo.PersonaMast b WITH (NOLOCK) WHERE b.Persona = a.IdEmpleado)
 ), per AS (
     SELECT s.*, f.asistio, f.permiso, f.licencia, f.vacacion
@@ -70,7 +72,9 @@ SELECT fecha, id_centro_proceso, centro_proceso, id_area, area,
             WHEN id_centro_proceso = 7  THEN 'ENCAJADO'
             WHEN id_centro_proceso = 6  THEN 'SECADO_SELLADO'
             WHEN id_centro_proceso = 10 THEN 'SOPORTE'
-            WHEN id_centro_proceso = 8  THEN 'ADMINISTRACION' END                          AS proceso_scm,
+            WHEN id_centro_proceso = 8  THEN 'ADMINISTRACION'
+            WHEN id_centro_proceso = 22 THEN 'IMPRESION'
+            WHEN id_centro_proceso = 23 THEN 'ESTERILIZACION' END                          AS proceso_scm,
        COUNT(*)                                                                             AS programados,
        SUM(asistio)                                                                         AS asistio,
        SUM(1 - asistio)                                                                     AS falto,

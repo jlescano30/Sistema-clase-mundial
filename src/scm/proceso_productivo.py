@@ -141,6 +141,18 @@ def leer_archivo(ruta: Path, hoy: dt.date) -> dict:
                 w = _numero(hv.cell(r, c_peso).value) if c_peso else None
                 if w is not None and 0 <= w <= 1.5:
                     out.setdefault("pesos", {})[f] = w
+        # todas las columnas numéricas de los días reales (personas día/noche, rendimiento, etc.) para el Directorio
+        cols = out.setdefault("columnas", {})
+        for c, t in enc.items():
+            if c <= 2 or c == c_marca or not t or t.startswith(("rend", "ratio", "peso")):
+                continue
+            vals = {}
+            for r, f, marcado in filas:
+                v = _numero(hv.cell(r, c).value)
+                if marcado and v is not None:
+                    vals[f] = v
+            if vals:
+                cols[f"{nombre}|{t}"] = vals
         for c, t in enc.items():
             if not t.startswith("cantidad"):
                 continue

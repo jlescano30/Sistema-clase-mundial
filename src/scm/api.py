@@ -186,6 +186,12 @@ def pagina_torre():
 
 
 @app.get("/directorio")
+def pagina_directorio_vivo():
+    """Directorio en vivo: los mismos números del tablero, en cuadros para la Gerencia."""
+    return FileResponse(WEB / "directorio_vivo.html")
+
+
+@app.get("/directorio/plan")
 def pagina_directorio():
     f = ROOT / "data" / "gold" / "directorio.html"  # autocontenido: lo regenera cada actualización
     if not f.exists():
@@ -242,6 +248,19 @@ def api_tablero():
     d = tablero.datos(gold.tablas(), gold.generado())
     _TABLERO.update(datos=d, t=time.time())
     return d
+
+
+@app.get("/api/directorio")
+def api_directorio(nuevo: bool = False):
+    """Lo que ve el Directorio (subconjunto de /api/tablero; reutiliza el último cálculo de menos de 15 min)."""
+    d = api_tablero() if nuevo else tablero_actual(15)
+    if not d:
+        raise HTTPException(503, "Tablero no disponible")
+    cv = d.get("como_vamos") or {}
+    return {"hoy": d.get("hoy"), "generado": d.get("generado"), "meta": d.get("meta"), "alerta": d.get("alerta"),
+            "vivo": d.get("vivo"), "anomalias": d.get("anomalias", []), "metas_fuente": d.get("metas_fuente"),
+            "como_vamos": {k: cv.get(k) for k in ("veredicto", "proyeccion", "capacidad", "fuente")},
+            "directorio": d.get("directorio") or {}}
 
 
 @app.get("/monitor")

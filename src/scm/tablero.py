@@ -150,7 +150,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
     real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · sub {etapa: {columna: {fecha: valor}}} · colas {etapa: foto}
     pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
     out = {"real": {}, "pres": {}, "sub": {}, "colas": {}, "anomalias": [], "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(),
-           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "engaste_listado": pd.DataFrame(), "backlog_ped": pd.DataFrame(), "pt_lote": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
+           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "engaste_listado": pd.DataFrame(), "backlog_ped": pd.DataFrame(), "pt_lote": pd.DataFrame(), "engaste_pt": pd.DataFrame(), "esteril": pd.DataFrame(), "secado_df": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
            "hora": _ahora().strftime("%d/%m %H:%M")}
     if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
         out["error"] = _SIN_RED["error"]
@@ -183,7 +183,8 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
                                              ("ciclo", "ciclo_vida_of", parte.INICIO, True),
                                              ("avance_of", "avance_of_dia", parte.INICIO, True),
                                              ("engaste_listado", "engaste_listado_satelite", desde, True),
-                                             ("backlog_ped", "backlog_pedidos", parte.INICIO, True)):
+                                             ("backlog_ped", "backlog_pedidos", parte.INICIO, True),
+                                             ("engaste_pt", "engaste_planta_turno", parte.INICIO, True)):
                 try:
                     out[clave] = ops.consultar(nombre, d1, hasta, cn, usar_cache=cache)
                 except Exception as ex:  # una consulta lenta no tumba el tablero
@@ -191,6 +192,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
         finally:
             cn.close()
         real, pres, efic, sub = out["real"], out["pres"], out["efic"], out["sub"]
+        out["esteril"], out["secado_df"] = es, se
 
         def _sub(etapa, nombre, df, col, fecha="fecha"):
             if len(df):
@@ -833,6 +835,263 @@ def _como_vamos(areas: list, viv: dict, hoy: dt.date) -> dict:
                       "de los días que quedan"}
 
 
+GRUPOS_ENG = [("P1_T1", "Planta 1 · turno 1 (día)"), ("P2_T1", "Planta 2 · turno 1 (día)"), ("T2", "Turno 2 (noche)")]
+# Máquinas por área: engaste sale de ENGASTE_HORA (Planta 1, Planta 2, inoperativas, noche). Secado = máquinas activas
+# de Satélite: MaquinaMast tiene 12 (1 Surgynique de 160 000 + 11 Unilab de 2 000), por eso None = equipos usados en el
+# periodo. Esterilizado: None = los que se usaron en el periodo (no hay maestro en Satélite).
+MAQUINAS = {"secado": None, "esterilizado": None}
+# Centro de proceso de Satélite (Asignación de personal) -> área del Directorio
+CENTRO_ETAPA = {4: "engaste", 21: "acondicionado", 23: "esterilizado", 6: "secado", 7: "pt", 22: "impresion"}
+# Excel del líder de cada área (Proceso productivo): (archivo, hoja, palabras de la columna, palabras que la excluyen)
+XL_DIR = {
+    "engaste": {"cant": ("05", "dias", ["cantidad engaste dia"], []), "pers": ("05", "dias", ["engastador"], []),
+                "cant_noche": ("05A", "dias", ["cantidad de engaste noche"], ["mexico"]),
+                "pers_noche": ("05A", "dias", ["personas"], [])},
+    "acondicionado": {"cant": ("07", "dias", ["cantidad de enrollado"], ["noche", "manana"]),
+                      "pers": ("07", "dias", ["trabadores enrollado/"], []),
+                      "cant_noche": ("07", "dias", ["enrollado noche"], ["trab", "rend", "persona"]),
+                      "pers_noche": ("07", "dias", ["trabadores enrollado noche"], [])},
+    "esterilizado": {"cant": ("12", "dias", ["esterilizado proyecto"], []), "pers": ("12", "dias", ["trabajadores"], [])},
+    "secado": {"cant": ("11", "dias", ["listo en caja final"], ["mexico"]), "pers": ("11", "dias", ["trabajadores"], [])},
+    "pt": {"cant": ("13", "dias", ["listo en caja final"], []), "pers": ("13", "dias", ["trabajadores"], [])},
+}
+# Real de los procesos del simulador que no tienen sistema: Excel del líder (archivo, palabras, excluye)
+XL_SIM = {"sobre_neumatico": ("09", ["ensachetad"], ["mexico"]), "sobre_manual": ("10", ["ensachetado"], ["mexico"]),
+          "impresion": ("04", ["entrega total"], [])}
+
+
+def _xl_serie(archivos: list, orden: str, hoja: str, claves: list, excluye: list) -> dict:
+    """{fecha: valor} de la primera columna del Excel `orden` que tenga todas las `claves` (días reales del líder).
+    Primero las series de cantidad (respetan la regla de cada Excel), luego las columnas de días cerrados."""
+    a = next((x for x in archivos if x.get("orden") == orden), None)
+    if not a:
+        return {}
+    ok = lambda t: all(k in t for k in claves) and not any(k in t for k in excluye)
+    for s in a.get("series", []):
+        col = s["columna"]
+        if metas._txt(s["hoja"]) == hoja and any(ok(t) for t in (col, "cantidad " + col, "cantidad de " + col)):
+            return {f: v for f, (v, real) in s["dias"].items() if real}
+    for k, vals in (a.get("columnas") or {}).items():
+        h, t = k.split("|", 1)
+        if metas._txt(h) == hoja and ok(t):
+            return dict(vals)
+    if claves == ["trabajadores"]:  # personas que el lector ya separó (columna «trabajadores»)
+        for s in a.get("series", []):
+            if metas._txt(s["hoja"]) == hoja and s.get("trabajadores"):
+                return dict(s["trabajadores"])
+    return {}
+
+
+def _grupo_personal(centro: int, area: str) -> str:
+    a = str(area or "").upper()
+    if centro == 4 and a.startswith("PROBADO"):
+        return "probado"
+    if "NOCHE" in a:
+        return "T2"
+    if "476" in a:
+        return "P2_T1"
+    if "450" in a or centro in (4, 7):
+        return "P1_T1"
+    return "otros" if centro == 21 else "T1"
+
+
+def _directorio(areas: list, viv: dict, hoy: dt.date, comp: list) -> dict:
+    """Vista del Directorio: avance día a día por área con personas reales (Satélite) y P1 T1 / P2 T1 / T2 en engaste,
+    simulador de 01.Original vs real, máquinas por turno y por día, y los cuadres con Satélite y con los Excel."""
+    from scm import proceso_productivo as pp
+    ini = parte.INICIO
+    try:
+        archivos = pp.obtener(hoy)["archivos"]
+    except Exception:
+        archivos = []
+    try:
+        plan = metas.plan_diario(pp.carpeta())
+    except Exception as ex:
+        plan = {"procesos": [], "fuente": str(ex)[:120]}
+    A = {a["id"]: a for a in areas}
+    real = {k: {dt.date.fromisoformat(f["fecha"]): f["hicimos"] for f in A[k]["dias"] if f["hicimos"] is not None}
+            for k in A}
+    deb_t = {k: {dt.date.fromisoformat(f["fecha"]): f["debimos"] for f in A[k]["dias"]} for k in A}
+    P = {p["id"]: p for p in plan["procesos"]}
+
+    # personas reales por día (asistencia de Satélite: asignado ese día y marcó en el reloj)
+    pers: dict = {}
+    asi = viv.get("asistencia", pd.DataFrame())
+    if len(asi) and "f" in asi:
+        for r in asi.itertuples():
+            et = CENTRO_ETAPA.get(int(r.id_centro_proceso))
+            if not et or not _num(r.asistio):
+                continue
+            g = _grupo_personal(int(r.id_centro_proceso), r.area)
+            d = pers.setdefault(r.f, {}).setdefault(et, {"total": 0, "programados": 0, "grupos": {}})
+            if g != "probado":
+                d["total"] += int(r.asistio)
+                d["programados"] += int(r.programados)
+            d["grupos"][g] = d["grupos"].get(g, 0) + int(r.asistio)
+
+    # engaste por planta y turno (24_engaste_planta_turno = mismo SP de Satélite que el Hicimos)
+    egp: dict = {}
+    ep = viv.get("engaste_pt", pd.DataFrame())
+    if len(ep):
+        for r in ep.itertuples():
+            f = pd.to_datetime(r.fecha).date()
+            egp.setdefault(f, {})[r.grupo] = {"cantidad": float(r.cantidad or 0), "engastadores": int(r.engastadores or 0),
+                                              "maquinas": int(r.maquinas or 0)}
+    xl = {et: {k: _xl_serie(archivos, *v) for k, v in cfg.items()} for et, cfg in XL_DIR.items()}
+
+    # máquinas: capacidad por turno de engaste y equipos usados por día en esterilizado y secado
+    eh = ENGASTE_HORA
+    # la planta del grupo sale del área del engastador (no de la máquina): la capacidad se mide por turno sobre todas las
+    # máquinas operativas (las de noche son las mismas de Planta 1 y Planta 2)
+    oper = eh["p1_total"] - eh["p1_inoperativas"] + eh["p2_total"] - eh["p2_inoperativas"]
+    es, se = viv.get("esteril", pd.DataFrame()), viv.get("secado_df", pd.DataFrame())
+    usa = {"esterilizado": {pd.to_datetime(r.fecha).date(): int(r.esterilizadores or 0) for r in es.itertuples()} if len(es) else {},
+           "secado": {pd.to_datetime(r.fecha).date(): int(r.maquinas or 0) for r in se.itertuples()} if len(se) else {}}
+    inv = {k: (MAQUINAS.get(k) or max(list(v.values()) or [0]) or None) for k, v in usa.items()}
+
+    etapas = [("engaste", "Engaste"), ("acondicionado", "Acondicionado (enrollado)"), ("esterilizado", "Esterilizado"),
+              ("secado", "Secado"), ("pt", "Producto terminado")]
+    dias = []
+    for i in range((hoy - ini).days + 1):
+        d = ini + dt.timedelta(days=i)
+        fila = {"fecha": str(d), "dow": d.weekday(), "en_curso": d >= hoy, "etapas": {}, "engaste": {}, "maquinas": {}}
+        for k, _ in etapas:
+            v = real.get(k, {}).get(d)
+            pl = (P.get(k, {}).get("dias", {}).get(d) or {}).get("dia")
+            deb = pl if pl is not None else deb_t.get(k, {}).get(d)
+            pe = pers.get(d, {}).get(k, {})
+            x = xl.get(k, {})
+            fila["etapas"][k] = {"v": v, "plan": deb and round(deb), "pct": (v / deb) if v is not None and deb else None,
+                                 "personas": pe.get("total") or None, "programados": pe.get("programados") or None,
+                                 "grupos": pe.get("grupos") or {},
+                                 "upp": round(v / pe["total"]) if v and pe.get("total") else None,
+                                 "xl": x.get("cant", {}).get(d), "xl_personas": x.get("pers", {}).get(d),
+                                 "xl_noche": x.get("cant_noche", {}).get(d), "xl_noche_personas": x.get("pers_noche", {}).get(d)}
+        ge = pers.get(d, {}).get("engaste", {}).get("grupos", {})
+        for g, _ in GRUPOS_ENG:
+            e = egp.get(d, {}).get(g)
+            fila["engaste"][g] = {**(e or {}), "asistieron": ge.get(g)} if (e or ge.get(g)) else None
+        fila["engaste"]["probadores"] = ge.get("probado")
+        for t, gs in (("T1", ("P1_T1", "P2_T1")), ("T2", ("T2",))):
+            u = [egp.get(d, {}).get(g, {}).get("maquinas") for g in gs]
+            if any(u):
+                us = min(oper, sum(x or 0 for x in u))
+                fila["maquinas"][t] = {"usadas": us, "operativas": oper, "paradas": oper - us,
+                                       "por_planta": {g: x for g, x in zip(gs, u) if x}}
+        for k in ("esterilizado", "secado"):
+            u = usa[k].get(d)
+            if u is not None:
+                fila["maquinas"][k] = {"usadas": u, "operativas": inv[k], "paradas": max(0, (inv[k] or u) - u)}
+        dias.append(fila)
+
+    # simulador (01.Original › Datos) vs real acumulado al último día cerrado
+    ayer = hoy - dt.timedelta(days=1)
+    fuente_real = {"engaste": "Satélite (digitador de engaste, SP tipo P)",
+                   "acondicionado": "Satélite (acondicionado digitador, Producción)",
+                   "esterilizado": "Satélite (esterilización)", "secado": "Satélite (secado)",
+                   "pt": "Kardex del ERP (entregado a almacén PT)"}
+    sim = []
+    for p in plan["procesos"]:
+        if p["id"] in real:
+            r_, fr = real[p["id"]], fuente_real.get(p["id"], "Satélite")
+        elif p["id"] in XL_SIM:
+            o, cl, ex = XL_SIM[p["id"]]
+            a = next((x for x in archivos if x.get("orden") == o), None)
+            s = next((s for s in (a or {}).get("series", []) if all(c in s["columna"] for c in cl)
+                      and not any(c in s["columna"] for c in ex)), None)
+            r_ = {f: v for f, (v, rl) in s["dias"].items() if rl} if s else {}
+            fr = f"Excel del líder ({a['archivo']})" if a else "Sin dato"
+        else:
+            r_, fr = {}, "Sin dato"
+        filas, acum = [], 0.0
+        for f in sorted(p["dias"]):
+            if f < ini:
+                continue
+            rv = r_.get(f) if f <= hoy else None
+            if f <= hoy:
+                acum += rv or 0
+            x = p["dias"][f]
+            filas.append({"fecha": str(f), "plan": x["dia"] and round(x["dia"]), "plan_acum": x["acum"] and round(x["acum"]),
+                          "personas_plan": x["personas"] and round(x["personas"]), "real": rv and round(rv),
+                          "real_acum": round(acum) if f <= hoy else None})
+        pa = (p["dias"].get(ayer) or {}).get("acum")
+        ra = sum(v for f, v in r_.items() if ini <= f <= ayer)
+        sim.append({"id": p["id"], "nombre": p["nombre"], "meta": round(p["meta"]), "plan_acum": pa and round(pa),
+                    "real_acum": round(ra), "dif": round(ra - pa) if pa else None, "pct_plan": ra / pa if pa else None,
+                    "pct_meta": ra / p["meta"] if p["meta"] else None, "fuente": fr, "dias": filas, "con_dato": bool(r_)})
+
+    # totales por área (02/11 a ayer) y comparación con el Excel del líder
+    tot = []
+    cerrados = [f for f in dias if not f["en_curso"]]
+    for k, n in etapas:
+        v = sum(f["etapas"][k]["v"] or 0 for f in cerrados)
+        pl = sum(f["etapas"][k]["plan"] or 0 for f in cerrados)
+        pp_ = [f["etapas"][k]["personas"] for f in cerrados if f["etapas"][k]["personas"] and f["dow"] < 5]
+        xt = lambda e, k=k: (e["xl"] or 0) + (e["xl_noche"] or 0) if k == "engaste" else e["xl"]
+        cmp_ = [(f["etapas"][k]["v"], xt(f["etapas"][k])) for f in cerrados if f["etapas"][k]["v"] and f["etapas"][k]["xl"]]
+        sv, sx = sum(a for a, _ in cmp_), sum(b for _, b in cmp_)
+        tot.append({"id": k, "nombre": n, "hecho": round(v), "plan": round(pl), "pct": v / pl if pl else None,
+                    "meta": A.get(k, {}).get("meta"), "personas_prom_lv": round(sum(pp_) / len(pp_)) if pp_ else None,
+                    "xl_dias": len(cmp_), "xl_satelite": round(sv), "xl_excel": round(sx),
+                    "xl_dif": (sx - sv) / sv if sv else None})
+
+    # cuadres
+    cuadre = []
+    of = viv.get("engaste_turno", pd.DataFrame())
+    if len(ep) and len(of):
+        a1 = ep.assign(f=pd.to_datetime(ep.fecha).dt.date).groupby("f").cantidad.sum()
+        a2 = of.groupby("f").cantidad.sum()
+        j = pd.concat([a1, a2], axis=1, keys=["g", "o"]).fillna(0)
+        j = j[[d >= ini for d in j.index]]
+        malos = int((j.g - j.o).abs().gt(0.5).sum())
+        cuadre.append({"control": "Engaste: P1 T1 + P2 T1 + T2 = Hicimos de Satélite (SP del Listado de engastes)",
+                       "satelite": round(j.o.sum()), "otro": round(j.g.sum()), "ok": malos == 0,
+                       "detalle": f"{len(j) - malos} de {len(j)} días iguales"})
+    pt_area = sum(v for f, v in real.get("pt", {}).items() if ini <= f <= hoy)
+    pt_comp = sum(c["vamos"] for c in comp if c["id"] != "imprevistos")
+    cuadre.append({"control": "PT: México + noviembre + diciembre = PT entregado a almacén desde el 02/11 (Kardex)",
+                   "satelite": round(pt_area), "otro": round(pt_comp), "ok": abs(pt_area - pt_comp) <= max(1.0, 0.005 * pt_area),
+                   "detalle": "iguales" if abs(pt_area - pt_comp) <= 1 else
+                              "noviembre nacional / exportación cuenta desde el 01/11 (el 01/11 fue domingo)"})
+    for t in tot:
+        if t["xl_dias"]:
+            cuadre.append({"control": f"{t['nombre']}: Satélite vs Excel del líder ({t['xl_dias']} días con ambos datos"
+                                      + (", día 05 + noche 05A)" if t["id"] == "engaste" else ")"),
+                           "satelite": t["xl_satelite"], "otro": t["xl_excel"],
+                           "ok": t["xl_dif"] is not None and abs(t["xl_dif"]) <= 0.02,
+                           "detalle": f"diferencia {t['xl_dif']:+.1%}" if t["xl_dif"] is not None else ""})
+    sim_e = next((s for s in sim if s["id"] == "engaste"), None)
+    if sim_e and "engaste" in A:
+        cuadre.append({"control": "Meta de engaste del simulador (01.Original › Datos) = meta Perú de la Torre (total − China)",
+                       "satelite": round(A["engaste"]["meta"]), "otro": sim_e["meta"],
+                       "ok": abs(A["engaste"]["meta"] - sim_e["meta"]) <= 1, "detalle": ""})
+
+    ult = next((f for f in reversed(dias) if any(f["engaste"].get(g) for g, _ in GRUPOS_ENG)), None)
+    return {"dias": dias, "totales": tot, "simulador": {"procesos": sim, "fuente": plan["fuente"], "al": str(ayer)},
+            "grupos": GRUPOS_ENG, "etapas": etapas, "cuadre": cuadre,
+            "maquinas": {"engaste": {"operativas": oper, "p1_total": eh["p1_total"], "p2_total": eh["p2_total"],
+                                     "inoperativas": eh["p1_inoperativas"] + eh["p2_inoperativas"]},
+                         "esterilizado": inv["esterilizado"], "secado": inv["secado"], "ultimo": ult and ult["fecha"],
+                         "nota": "Satélite no tiene un maestro con el estado de cada máquina (operativa / inoperativa). Usadas = "
+                                 "máquinas con producción registrada ese día y turno (engaste: PREE-nn del digitador; esterilizado y "
+                                 "secado: equipos con ciclo). Operativas = inventario menos inoperativas (parámetros de «Engaste por "
+                                 "hora»: Planta 1 25 + Planta 2 19 = 44 por turno; secado y esterilizado = equipos usados en el periodo). "
+                                 "Paradas = operativas − usadas. La planta de cada turno sale del área del engastador, por eso la "
+                                 "capacidad se mide por turno. CONFIRMAR inventario e inoperativas con Mantenimiento."},
+            "fuente": "Cantidades: Satélite y Kardex del ERP en vivo (las mismas del tablero). Personas: asistencia de Satélite "
+                      "(Asignación de personal + marcación del reloj), por área: Napo 450 = Planta 1, Napo 476 = Planta 2, «noche» = "
+                      "turno 2. Engaste por planta y turno: digitador de engaste con el área asignada al engastador ese día. Plan: "
+                      "simulador de 01.Original (hoja Datos). Excel del líder: Proceso productivo (SharePoint), solo días cerrados."}
+
+
+def _directorio_seguro(*args) -> dict:
+    try:
+        return _directorio(*args)
+    except Exception as ex:  # el Directorio nunca tumba el tablero
+        print(f"[tablero] directorio: {ex}")
+        return {"error": str(ex)[:300], "dias": [], "totales": [], "simulador": {"procesos": []}, "cuadre": []}
+
+
 def datos(g: dict, generado: str = "") -> dict:
     est = g.get("dim_estado_general", pd.DataFrame())
     hoy = pd.to_datetime(est.fecha.iloc[0]).date() if len(est) else _ahora().date()
@@ -1052,13 +1311,15 @@ def datos(g: dict, generado: str = "") -> dict:
     recs.insert(1, f"El probado limita: {sum(simulacion.PROBADORES.values())} probadores × ~{simulacion.UND_PROBADOR:,} = "
                    f"{sum(simulacion.PROBADORES.values()) * simulacion.UND_PROBADOR:,} por día. Más máquinas sin más probadores y "
                    f"biotensiles no suben el engaste registrado.")
+    cv = _como_vamos(areas, viv, hoy)
     return {"generado": generado, "hoy": str(hoy), "meta": {**META, "entregado": entregado, "falta": META["total"] - entregado,
             "componentes": comp}, "alerta": alerta, "areas": areas, "backlog": backlog, "asistencia": asist, "parte": ph,
             "simulacion": sim, "recomendaciones": recs,
             "vivo": {"ok": viv["ok"], "hora": viv["hora"], "error": viv["error"]}, "anomalias": viv["anomalias"],
             "seguimiento": seguimiento, "engaste_hora": _engaste_hora(viv, hoy), "ciclo": _ciclo(viv, g),
-            "metas_fuente": mt["fuente"], "avisos": viv.get("avisos", []), "como_vamos": _como_vamos(areas, viv, hoy),
-            "backlog_pedidos": _backlog_pedidos(viv, hoy, META.get("mexico"))}
+            "metas_fuente": mt["fuente"], "avisos": viv.get("avisos", []), "como_vamos": cv,
+            "backlog_pedidos": _backlog_pedidos(viv, hoy, META.get("mexico")),
+            "directorio": _directorio_seguro(areas, viv, hoy, comp)}
 
 
 def html(datos_: dict) -> str:

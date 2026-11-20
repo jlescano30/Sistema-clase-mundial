@@ -69,3 +69,68 @@ def metas(carpeta: Path | None = None) -> dict:
         fuente += f" · ojo: el Gran total del Excel ({leido['total']:,.0f}) no es la suma de sus filas ({total:,.0f})"
     return {"componentes": [{"id": k, "nombre": n, "meta": valores[k]} for k, _, n, _ in COMPONENTES],
             "total": total, "fuente": fuente, "engaste_peru": ENGASTE_PERU, "engaste_china": ENGASTE_CHINA}
+
+
+# ------------------------------------------------------------------ simulador de 01.Original (hoja Datos)
+# Fila 7 = proceso (ENGASTE, ENRROLLADO, …), fila 8 = columna («Meta … x Dia», «Meta … Acum.», «Personas … x Dia»),
+# desde la fila 9 un día por fila. Es el plan día a día de la Gerencia hasta la 1.ª entrega.
+PLAN_PROCESOS = [  # (id, rótulo en la fila 7, nombre en el Directorio)
+    ("engaste", "engaste", "Engaste"), ("acondicionado", "enrrollado", "Enrollado (acondicionado)"),
+    ("sobre_neumatico", "sobre neumatico", "Sobre neumático"), ("sobre_manual", "sobre manual", "Sobre manual"),
+    ("secado", "secado", "Secado"), ("esterilizado", "esterilizado", "Esterilizado"),
+    ("pt", "encajado", "Encajado (PT)"), ("impresion", "impresion", "Impresión"),
+]
+_PLAN: dict = {}
+
+
+def plan_diario(carpeta: Path | None) -> dict:
+    """{'procesos': [{id, nombre, meta, dias: {fecha: {dia, acum, personas}}}], 'fuente'} desde 01.Original › Datos.
+    Vacío si no está el Excel. Se relee solo si el archivo cambió."""
+    import datetime as dt
+    cand = sorted(Path(carpeta).glob("01*riginal*.xls[xm]")) if carpeta else []
+    if not cand:
+        return {"procesos": [], "fuente": "Sin 01.Original en la carpeta de Proceso productivo"}
+    ruta = cand[0]
+    clave = (str(ruta), ruta.stat().st_mtime)
+    if _PLAN.get("clave") == clave:
+        return _PLAN["res"]
+    try:
+        import openpyxl
+        ws = openpyxl.load_workbook(ruta, data_only=True, read_only=True)["Datos"]
+        filas = list(ws.iter_rows(min_row=1, max_row=min(ws.max_row or 120, 200), max_col=60, values_only=True))
+    except Exception as ex:
+        return {"procesos": [], "fuente": f"No se pudo leer 01.Original › Datos: {str(ex)[:120]}"}
+    f7 = next((i for i, r in enumerate(filas) if r and any(_txt(v) == "engaste" for v in r)), None)
+    if f7 is None:
+        return {"procesos": [], "fuente": "01.Original › Datos sin la fila de procesos"}
+    grupos, enc = filas[f7], filas[f7 + 1]
+    cab = {}  # metas de la fila 1 («Meta Engaste» 7 342 912 …)
+    for r in filas[:4]:
+        for j, v in enumerate(r or ()):
+            if isinstance(v, str) and _txt(v).startswith("meta") and j + 1 < len(r) and isinstance(r[j + 1], (int, float)):
+                cab.setdefault(_txt(v)[5:].replace("enrrollado", "enrollado"), float(r[j + 1]))
+    procesos = []
+    for pid, rot, nombre in PLAN_PROCESOS:
+        j0 = next((j for j, v in enumerate(grupos) if _txt(v) == rot), None)
+        if j0 is None:
+            continue
+        j1 = next((j for j in range(j0 + 1, len(grupos)) if grupos[j]), len(grupos))
+        cols = {_txt(enc[j]): j for j in range(j0, j1) if enc[j]}
+        c_dia = next((j for t, j in cols.items() if t.startswith("meta") and t.endswith("x dia")), None)
+        c_acu = next((j for t, j in cols.items() if t.startswith("meta") and "acum" in t), None)
+        c_per = next((j for t, j in cols.items() if t.startswith("personas")), None)
+        dias = {}
+        for r in filas[f7 + 2:]:
+            f = r[0] if r else None
+            if not isinstance(f, (dt.date, dt.datetime)):
+                continue
+            f = f.date() if isinstance(f, dt.datetime) else f
+            v = lambda j: float(r[j]) if j is not None and j < len(r) and isinstance(r[j], (int, float)) else None
+            if v(c_dia) is not None or v(c_acu) is not None:
+                dias[f] = {"dia": v(c_dia), "acum": v(c_acu), "personas": v(c_per)}
+        if dias:
+            meta = max((d["acum"] or 0) for d in dias.values())
+            procesos.append({"id": pid, "nombre": nombre, "meta": meta, "dias": dias})
+    res = {"procesos": procesos, "fuente": f"Excel 01.Original (SharePoint), hoja Datos · {dt.datetime.fromtimestamp(ruta.stat().st_mtime):%d/%m %H:%M}"}
+    _PLAN.update(clave=clave, res=res)
+    return res
