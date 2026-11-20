@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Directorio · Meta 05/01</title>
+<link rel="icon" type="image/png" href="/static/img/unilene-icono.png">
+<style>
+:root{color-scheme:light;
+  --page:#f3f7fc;--surface:#fff;--surface-2:#eaf2fb;--brand:#1c3f8f;--brand-dark:#0d2a63;
+  --ink:#0d1b33;--ink-2:#33425b;--muted:#55627a;--grid:#e3e9f2;--border:rgba(13,42,99,.12);
+  --s1:#1c5cab;--s2:#6da7ec;--plan:#8a96a8;--good:#0b7a3e;--good-bg:#e3f4ea;--warn:#a86a00;--warn-bg:#fff2d6;--bad:#b3261e;--bad-bg:#fbe6e4;--na-bg:#eef2f7;
+  --shadow:0 2px 10px rgba(13,42,99,.07);font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
+  --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;--plan:#7d8aa0;
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--shadow:0 2px 10px rgba(0,0,0,.3)}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
+  --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;--plan:#7d8aa0;
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--shadow:0 2px 10px rgba(0,0,0,.3)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-size:14px;line-height:1.45}
+main{max-width:1500px;margin:0 auto;padding:0 16px 40px}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 18px;margin:0 -16px 16px;background:var(--surface);border-bottom:3px solid var(--brand)}
+.top h1{margin:0;font-size:19px;color:var(--brand-dark)}.top p{margin:0;color:var(--muted);font-size:12.5px}.top .sp{flex:1}
+.top nav{display:flex;gap:6px;flex-wrap:wrap}.logo{height:38px}.logo.dk{display:none}
+:root[data-theme="dark"] .logo.lt{display:none}:root[data-theme="dark"] .logo.dk{display:block}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .logo.lt{display:none}:root:not([data-theme="light"]) .logo.dk{display:block}}
+.badge{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:6px}
+.badge.ok{background:var(--good-bg);color:var(--good)}.badge.no{background:var(--warn-bg);color:var(--warn)}
+button,.btn{font:inherit;font-size:13px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none}
+button.pri{background:var(--brand);color:#fff;border-color:var(--brand)}:root[data-theme="dark"] button.pri{color:#0e1626}button:disabled{opacity:.6;cursor:wait}
+section.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);margin-bottom:14px;min-width:0}
+h2{font-size:16px;margin:0 0 4px;color:var(--brand-dark)}h2 small{font-weight:500;color:var(--muted);font-size:12.5px}
+.lead{margin:0 0 12px;color:var(--muted);font-size:12.5px}
+.grid{display:grid;gap:12px}.g5{grid-template-columns:repeat(5,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:1100px){.g5{grid-template-columns:repeat(2,minmax(0,1fr))}.g3,.g2{grid-template-columns:1fr}}
+.kpi{background:var(--surface-2);border-radius:12px;padding:12px 14px}.kpi span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.kpi b{display:block;font-size:28px;font-weight:800;color:var(--brand-dark);font-variant-numeric:tabular-nums;line-height:1.15}.kpi small{display:block;font-size:12px;color:var(--muted)}
+.kpi.bad{background:var(--bad-bg)}.kpi.bad b{color:var(--bad)}.kpi.ok{background:var(--good-bg)}.kpi.ok b{color:var(--good)}.kpi.warn{background:var(--warn-bg)}.kpi.warn b{color:var(--warn)}
+.ver{display:flex;gap:14px;align-items:center;border-radius:12px;padding:12px 16px;margin-bottom:12px}
+.ver.bad{background:var(--bad-bg);border-left:8px solid var(--bad)}.ver.ok{background:var(--good-bg);border-left:8px solid var(--good)}
+.ver .ic{flex:0 0 46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#fff}
+.ver.bad .ic{background:var(--bad)}.ver.ok .ic{background:var(--good)}.ver b{font-size:19px;text-transform:uppercase}.ver.bad b{color:var(--bad)}.ver.ok b{color:var(--good)}
+.ver p{margin:2px 0 0;font-weight:600}
+.proy{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface)}
+.proy h3{margin:0;font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.proy .m{font-size:24px;font-weight:800;color:var(--brand-dark);font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:5px;background:var(--na-bg);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--s1);border-radius:5px}
+.proy .vf{display:flex;justify-content:space-between;font-size:12.5px}.proy .vf b{font-variant-numeric:tabular-nums}.good{color:var(--good)}.bad{color:var(--bad)}
+ol.acc{margin:0;padding-left:20px}ol.acc li{margin:7px 0}ol.acc em{font-style:normal;font-weight:700;color:var(--brand-dark)}
+.tw{overflow-x:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-weight:600;background:var(--surface-2);position:sticky;top:0;z-index:1}td:first-child,th:first-child{text-align:left}
+th.g{text-align:center;border-left:2px solid var(--surface)}td.sep,th.sep{border-left:2px solid var(--grid)}
+tr.we td{color:var(--muted)}tr.hoy td{font-style:italic;color:var(--muted)}tr.tot td{font-weight:700;background:var(--surface-2)}
+.st{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:700}
+.st.ok{background:var(--good-bg);color:var(--good)}.st.warn{background:var(--warn-bg);color:var(--warn)}.st.bad{background:var(--bad-bg);color:var(--bad)}.st.na{background:var(--na-bg);color:var(--muted)}
+/* pulso diario (mapa de calor) */
+.pulso{display:grid;gap:3px;align-items:stretch}.pulso .lab{font-size:12px;font-weight:600;display:flex;align-items:center;padding-right:6px;white-space:nowrap}
+.pulso .dh{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.1}
+.pulso .c{border-radius:6px;min-height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;cursor:default}
+.pulso .c small{font-size:9.5px;font-weight:500;opacity:.85}
+.c.ok{background:var(--good-bg);color:var(--good)}.c.warn{background:var(--warn-bg);color:var(--warn)}.c.bad{background:var(--bad-bg);color:var(--bad)}.c.na{background:var(--na-bg);color:var(--muted)}
+.c.cur{outline:2px dashed var(--border)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:8px}.leg span{display:inline-flex;align-items:center;gap:5px}
+.leg i{display:inline-block;width:14px;height:10px;border-radius:2px}
+.sm{border:1px solid var(--border);border-radius:12px;padding:10px 12px}.sm h3{margin:0 0 2px;font-size:13px}.sm .r{font-size:12px;color:var(--muted)}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--muted);font-size:10px}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.ctl select{font:inherit;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
+.note{font-size:12px;color:var(--muted);margin:8px 0 0}
+#tip{position:fixed;pointer-events:none;z-index:9;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);border-radius:8px;padding:6px 9px;font-size:12px;display:none;max-width:280px}
+details summary{cursor:pointer;color:var(--s1);font-size:12.5px;font-weight:600;margin-top:8px}
+.carga{padding:40px;text-align:center;color:var(--muted)}
+@media print{.top nav{display:none}section.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+  <img class="logo lt" src="/static/img/unilene-logo.png" alt="Unilene" onerror="this.remove()">
+  <img class="logo dk" src="/static/img/unilene-logo-blanco.png" alt="Unilene" onerror="this.remove()">
+  <div><h1>Directorio · Meta 05/01/2027</h1><p id="sub">Cargando datos de Satélite…</p></div>
+  <div class="sp"></div>
+  <nav><button class="pri" id="btn-act" onclick="cargar(true)">⟳ Actualizar</button><a class="btn" href="/tablero">Torre detalle</a>
+    <a class="btn" href="/directorio/plan">Plan anterior</a><button onclick="tema()" title="Tema claro / oscuro">◐</button></nav>
+</header>
+<div id="app"><div class="carga">Leyendo Satélite y el ERP en vivo (la primera vez tarda 1 a 2 minutos)…</div></div>
+</main>
+<div id="tip"></div>
+<script>
+let D=null,SIM=0;
+const $=s=>document.querySelector(s);
+const nz=v=>v!==null&&v!==undefined&&!Number.isNaN(+v);
+const fmt=n=>nz(n)?Math.round(+n).toLocaleString("es-PE"):"—";
+const pct=v=>nz(v)?Math.round(v*100)+" %":"—";
+const fmtM=v=>nz(v)?(Math.abs(v)>=1e6?(v/1e6).toLocaleString("es-PE",{maximumFractionDigits:2})+" M":Math.abs(v)>=1e4?Math.round(v/1e3).toLocaleString("es-PE")+" mil":fmt(v)):"—";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dm=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7):"—",DS=["lun","mar","mié","jue","vie","sáb","dom"];
+const cls=p=>!nz(p)?"na":p>=1?"ok":p>=.85?"warn":"bad";
+const lab=p=>!nz(p)?"Sin dato":p>=1?"Cumple":p>=.85?"Cerca":"Debajo";
+function tema(){const r=document.documentElement,o=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=o?"light":"dark";try{localStorage.setItem("dir_tema",r.dataset.theme)}catch(e){}}
+try{const t=localStorage.getItem("dir_tema");if(t)document.documentElement.dataset.theme=t}catch(e){}
+/* tooltip: cualquier elemento con data-tip */
+document.addEventListener("mousemove",e=>{const t=e.target.closest("[data-tip]"),tp=$("#tip");if(!t){tp.style.display="none";return}
+  tp.innerHTML=t.dataset.tip;tp.style.display="block";const w=tp.offsetWidth;tp.style.left=Math.min(innerWidth-w-8,e.clientX+12)+"px";tp.style.top=(e.clientY+14)+"px"});
+
+async function cargar(nuevo){const b=$("#btn-act");b.disabled=true;
+  try{const r=await fetch("/api/directorio"+(nuevo?"?nuevo=1":""));if(!r.ok)throw new Error(r.status);D=await r.json();pintar()}
+  catch(e){$("#app").innerHTML=`<div class="carga">No se pudo leer el tablero (${esc(e.message)}). Pruebe «Actualizar» en unos minutos.</div>`}
+  b.disabled=false}
+
+function pintar(){const M=D.meta||{},CV=D.como_vamos||{},V=CV.veredicto||{},R=D.directorio||{},vv=D.vivo||{};
+  $("#sub").innerHTML=`Datos al ${dm(D.hoy)} · Satélite en vivo ${esc(vv.hora||"")}<span class="badge ${vv.ok?"ok":"no"}">${vv.ok?"● Producción en vivo":"Sin conexión: datos del Hub"}</span>`;
+  const pt=(CV.proyeccion||[]).find(p=>p.id==="pt")||{},dias=Math.max(0,Math.round((new Date("2027-01-05")-new Date(D.hoy))/864e5));
+  const pEnt=M.total?M.entregado/M.total:null;
+  let h=`<section class="card"><h2>¿Llegamos al 05/01? <small>Producto terminado entregado a almacén (Kardex del ERP) contra la meta de 01.Original</small></h2>
+   <div class="ver ${V.cumple?"ok":"bad"}"><div class="ic">${V.cumple?"✓":"✕"}</div><div><b>${V.cumple?"Vamos a cumplir":"No vamos a cumplir con el ritmo actual"}</b><p>${esc(V.mensaje||"")}</p></div></div>
+   <div class="grid g5">
+    <div class="kpi"><span>Meta total al 05/01</span><b>${fmt(M.total)}</b><small>México + nacional + exportación + imprevistos</small></div>
+    <div class="kpi ok"><span>Entregado (PT)</span><b>${fmt(M.entregado)}</b><small>${pct(pEnt)} de la meta</small></div>
+    <div class="kpi bad"><span>Nos falta</span><b>${fmt(M.falta)}</b><small>${pct(pEnt!=null?1-pEnt:null)} de la meta por entregar</small></div>
+    <div class="kpi ${cls(pt.pct)}"><span>Llegaríamos al 05/01 (ritmo actual)</span><b>${pct(pt.pct)}</b><small>${fmt(pt.proyectado)} de PT</small></div>
+    <div class="kpi"><span>Días que quedan</span><b>${dias}</b><small>calendario hasta el 05/01</small></div>
+   </div></section>`;
+  // proyectos
+  h+=`<section class="card"><h2>Proyectos <small>vamos (PT entregado) y lo que falta de cada componente de la meta</small></h2><div class="grid g3">`
+   +(M.componentes||[]).map(c=>`<div class="proy"><h3>${esc(c.nombre)}</h3><div class="m">${fmt(c.meta)}</div>
+     <div class="bar" role="img" aria-label="${pct(c.pct)}"><i style="width:${Math.min(100,(c.pct||0)*100)}%"></i></div>
+     <div class="vf"><span>Vamos <b class="good">${fmt(c.vamos)}</b> · ${pct(c.pct)}</span><span>Falta <b class="bad">${fmt(c.falta)}</b></span></div></div>`).join("")+`</div></section>`;
+  // alerta + qué hacemos
+  const A=D.alerta||{},cap=CV.capacidad||{},tot=R.totales||[];
+  const peor=[...tot].filter(t=>nz(t.pct)).sort((a,b)=>a.pct-b.pct)[0];
+  h+=`<div class="grid g2"><section class="card"><h2>Alerta y cuello de botella</h2>
+     <div class="grid g2" style="margin-top:8px">
+      <div class="kpi ${A.semaforo==="VERDE"?"ok":A.semaforo==="AMARILLO"?"warn":"bad"}"><span>Engaste: ritmo vs lo necesario por día</span><b>${pct(A.ratio)}</b><small>${esc(A.frase||"")}</small></div>
+      <div class="kpi bad"><span>Área más atrasada vs el simulador</span><b>${peor?esc(peor.nombre):"—"}</b><small>${peor?`hecho ${fmt(peor.hecho)} de ${fmt(peor.plan)} planificado al ${dm(R.simulador&&R.simulador.al)} (${pct(peor.pct)})`:""}</small></div>
+      <div class="kpi"><span>Engastadores con producción por día</span><b>${fmt(cap.engastadores_hoy)} → ${fmt(cap.engastadores_necesarios)}</b><small>hoy → necesarios con el rendimiento real (${fmt(cap.und_engastador)} und/persona·turno)</small></div>
+      <div class="kpi"><span>Turnos de engaste necesarios</span><b>${fmt(cap.turnos_necesarios)}</b><small>${fmt(cap.maquinas_operativas)} máquinas · probado tope ${fmt(cap.cap_probado)}/día</small></div>
+     </div>${(D.anomalias||[]).length?`<p class="note bad">▲ ${esc(D.anomalias[0])}</p>`:""}</section>
+    <section class="card"><h2>¿Qué hacemos para cumplir?</h2><ol class="acc">${(V.acciones||[]).map(a=>`<li><em>${esc(a.quien)}:</em> ${esc(a.que)}</li>`).join("")||"<li>Sin acciones</li>"}</ol></section></div>`;
+  h+=pulso(R)+simulador(R)+avance(R)+engaste(R)+maquinas(R)+cuadre(R);
+  h+=`<p class="note">${esc(R.fuente||"")} ${R.error?`<b class="bad">Error del Directorio: ${esc(R.error)}</b>`:""}</p>`;
+  $("#app").innerHTML=h;
+  const s=$("#sim-sel");if(s){s.value=SIM;s.onchange=()=>{SIM=+s.value;$("#sim-det").innerHTML=simDetalle(R)}}
+}
+
+/* ---------- 1. pulso diario: % del plan por área y día ---------- */
+function pulso(R){const E=R.etapas||[],L=R.dias||[];if(!L.length)return"";
+  const cols=`170px repeat(${L.length},minmax(34px,1fr))`;
+  let g=`<div class="pulso" style="grid-template-columns:${cols}"><div></div>`+L.map(d=>`<div class="dh">${DS[d.dow]}<br><b>${dm(d.fecha)}</b></div>`).join("");
+  for(const [k,n] of E){g+=`<div class="lab">${esc(n)}</div>`;
+    for(const d of L){const e=d.etapas[k]||{},c=d.en_curso?"na cur":cls(e.pct);
+      const tip=`<b>${esc(n)} · ${DS[d.dow]} ${dm(d.fecha)}</b>${d.en_curso?" (en curso)":""}<br>Hecho Satélite: <b>${fmt(e.v)}</b><br>Plan simulador: ${fmt(e.plan)}<br>Personas (asistieron): ${fmt(e.personas)}${e.upp?` · ${fmt(e.upp)} und/persona`:""}${nz(e.xl)?`<br>Excel del líder: ${fmt(e.xl)}${nz(e.xl_personas)?` con ${fmt(e.xl_personas)} personas`:""}`:""}`;
+      g+=`<div class="c ${c}" data-tip="${esc(tip)}">${d.en_curso?"…":nz(e.pct)?Math.round(e.pct*100)+"%":"—"}<small>${nz(e.v)?fmtM(e.v):""}</small></div>`}}
+  g+="</div>";
+  // tendencias: acumulado real vs plan, una pequeña gráfica por área (un solo eje cada una)
+  const P=(R.simulador||{}).procesos||[],ids=E.map(e=>e[0]);
+  const sm=P.filter(p=>ids.includes(p.id)).map(p=>mini(p,R)).join("");
+  return `<section class="card"><h2>Pulso diario <small>% del plan del simulador que se hizo cada día, por área (pase el mouse para ver cantidades y personas)</small></h2>
+   <div class="tw">${g}</div><div class="leg"><span><i style="background:var(--good-bg);border:1px solid var(--good)"></i>Cumple (≥ 100 %)</span><span><i style="background:var(--warn-bg);border:1px solid var(--warn)"></i>Cerca (85–99 %)</span><span><i style="background:var(--bad-bg);border:1px solid var(--bad)"></i>Debajo (&lt; 85 %)</span><span><i style="background:var(--na-bg)"></i>Sin plan / en curso</span></div>
+   <h2 style="margin-top:16px">¿Alcanzamos al plan? <small>acumulado real (línea azul) contra el acumulado que pide el simulador (línea gris punteada) desde el 02/11</small></h2>
+   <div class="grid g5">${sm}</div></section>`}
+function mini(p,R){const L=p.dias.filter(d=>d.fecha<=R.simulador.al),W=260,H=120,pl=4,pr=4,pt=8,pb=16;if(!L.length)return"";
+  const mx=Math.max(...L.map(d=>Math.max(d.plan_acum||0,d.real_acum||0)))||1,x=i=>pl+(W-pl-pr)*i/Math.max(1,L.length-1),y=v=>pt+(H-pt-pb)*(1-v/mx);
+  const path=k=>L.map((d,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(d[k]||0).toFixed(1)).join("");
+  const u=L[L.length-1],r=u.plan_acum?u.real_acum/u.plan_acum:null;
+  const pts=L.map((d,i)=>`<rect x="${(x(i)-(W/L.length)/2).toFixed(1)}" y="0" width="${(W/L.length).toFixed(1)}" height="${H}" fill="transparent" data-tip="${esc(`<b>${esc(p.nombre)} · ${dm(d.fecha)}</b><br>Real acumulado: <b>${fmt(d.real_acum)}</b><br>Plan acumulado: ${fmt(d.plan_acum)}`)}"></rect>`).join("");
+  return `<div class="sm"><h3>${esc(p.nombre)}</h3><div class="r"><b class="${cls(r)==="ok"?"good":"bad"}">${pct(r)}</b> del plan · ${fmtM(u.real_acum)} de ${fmtM(u.plan_acum)}</div>
+   <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.nombre)}: real ${fmt(u.real_acum)}, plan ${fmt(u.plan_acum)}">
+    <line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" stroke="var(--grid)"/>
+    <path d="${path("plan_acum")}" fill="none" stroke="var(--plan)" stroke-width="2" stroke-dasharray="4 3"/>
+    <path d="${path("real_acum")}" fill="none" stroke="var(--s1)" stroke-width="2"/>
+    <circle cx="${x(L.length-1)}" cy="${y(u.real_acum||0)}" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+    <text x="${pl}" y="${H-3}">${dm(L[0].fecha)}</text><text x="${W-pr}" y="${H-3}" text-anchor="end">${dm(u.fecha)}</text>${pts}</svg>
+   <div class="r">${esc(p.fuente)}</div></div>`}
+
+/* ---------- 2. simulador (01.Original › Datos) ---------- */
+function simulador(R){const S=R.simulador||{},P=S.procesos||[];if(!P.length)return`<section class="card"><h2>Simulador</h2><p class="note">${esc(S.fuente||"Sin 01.Original")}</p></section>`;
+  const rows=P.map(p=>`<tr><td><b>${esc(p.nombre)}</b></td><td>${fmt(p.meta)}</td><td>${fmt(p.plan_acum)}</td><td>${p.con_dato?fmt(p.real_acum):"—"}</td>
+    <td class="${(p.dif||0)<0?"bad":"good"}">${p.con_dato&&nz(p.dif)?(p.dif>0?"+":"")+fmt(p.dif):"—"}</td><td><span class="st ${p.con_dato?cls(p.pct_plan):"na"}">${p.con_dato?pct(p.pct_plan):"sin dato"}</span></td>
+    <td>${p.con_dato?pct(p.pct_meta):"—"}</td><td style="text-align:left;white-space:normal" class="note">${esc(p.fuente)}</td></tr>`).join("");
+  return `<section class="card"><h2>Simulador de la producción hasta la 1.ª entrega <small>plan día a día de 01.Original (hoja Datos) contra lo real, acumulado al ${dm(S.al)}</small></h2>
+   <div class="tw"><table><thead><tr><th>Proceso</th><th>Meta total</th><th>Plan acumulado</th><th>Real acumulado</th><th>Diferencia</th><th>% del plan</th><th>% de la meta</th><th>De dónde sale lo real</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <details><summary>Ver el simulador día por día</summary><div class="ctl" style="margin-top:8px"><label>Proceso <select id="sim-sel">${P.map((p,i)=>`<option value="${i}">${esc(p.nombre)}</option>`).join("")}</select></label></div>
+   <div class="tw" style="max-height:460px" id="sim-det">${simDetalle(R)}</div></details>
+   <p class="note">${esc(S.fuente||"")}. El plan reparte la meta por el peso de cada día (lunes a viernes 1, sábado y domingo menos, feriados 0,2–0,5), igual que el Excel.</p></section>`}
+function simDetalle(R){const p=((R.simulador||{}).procesos||[])[SIM];if(!p)return"";const al=R.simulador.al;
+  return `<table><thead><tr><th>Fecha</th><th>Plan del día</th><th>Plan acumulado</th>${p.id==="engaste"?"<th>Personas plan</th>":""}<th>Real del día</th><th>Real acumulado</th><th>% del día</th><th>Diferencia acumulada</th></tr></thead><tbody>`
+   +p.dias.map(d=>{const dd=new Date(d.fecha+"T12:00").getDay(),fut=d.fecha>al,r=d.plan&&nz(d.real)?d.real/d.plan:null;
+     return `<tr class="${fut?"we":(dd===0||dd===6)?"we":""}"><td>${DS[(dd+6)%7]} ${dm(d.fecha)}</td><td>${fmt(d.plan)}</td><td>${fmt(d.plan_acum)}</td>${p.id==="engaste"?`<td>${fmt(d.personas_plan)}</td>`:""}
+      <td>${fut?"":fmt(d.real)}</td><td>${fut?"":fmt(d.real_acum)}</td><td>${fut?"":`<span class="st ${cls(r)}">${pct(r)}</span>`}</td>
+      <td class="${!fut&&d.real_acum-d.plan_acum<0?"bad":""}">${fut||!nz(d.real_acum)?"":fmt(d.real_acum-d.plan_acum)}</td></tr>`}).join("")+"</tbody></table>"}
+
+/* ---------- 3. avance día a día de todas las áreas ---------- */
+function avance(R){const E=R.etapas||[],L=R.dias||[];if(!L.length)return"";
+  const head=`<tr><th rowspan="2">Día</th>${E.map(([k,n])=>`<th class="g sep" colspan="3">${esc(n)}</th>`).join("")}</tr><tr>${E.map(()=>`<th class="sep">Hecho</th><th>Personas</th><th>% plan</th>`).join("")}</tr>`;
+  const body=L.map(d=>`<tr class="${d.en_curso?"hoy":d.dow>=5?"we":""}"><td>${DS[d.dow]} ${dm(d.fecha)}${d.en_curso?" (en curso)":""}</td>${E.map(([k])=>{const e=d.etapas[k]||{};
+     const tip=`Hecho ${fmt(e.v)} · plan ${fmt(e.plan)}${e.upp?`<br>${fmt(e.upp)} und por persona`:""}${nz(e.xl)?`<br>Excel del líder: ${fmt(e.xl)}${nz(e.xl_personas)?` · ${fmt(e.xl_personas)} personas`:""}`:""}${nz(e.xl_noche)?`<br>Noche (Excel): ${fmt(e.xl_noche)}${nz(e.xl_noche_personas)?` · ${fmt(e.xl_noche_personas)} personas`:""}`:""}`;
+     return `<td class="sep" data-tip="${esc(tip)}">${fmt(e.v)}</td><td title="programados ${fmt(e.programados)}">${fmt(e.personas)}</td><td>${d.en_curso||!nz(e.pct)?"":`<span class="st ${cls(e.pct)}">${pct(e.pct)}</span>`}</td>`}).join("")}</tr>`).join("");
+  const T=R.totales||[];
+  const foot=`<tr class="tot"><td>Total 02/11 a ayer</td>${E.map(([k])=>{const t=T.find(x=>x.id===k)||{};return `<td class="sep">${fmt(t.hecho)}</td><td title="promedio lun–vie">${fmt(t.personas_prom_lv)}</td><td><span class="st ${cls(t.pct)}">${pct(t.pct)}</span></td>`}).join("")}</tr>`;
+  return `<section class="card"><h2>¿Cómo avanzamos día a día? <small>cantidad hecha en cada área de fabricación y personas reales que asistieron (Satélite)</small></h2>
+   <div class="tw" style="max-height:560px"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
+   <p class="note">Hecho = Satélite (engaste, acondicionado, esterilizado, secado) y Kardex del ERP (producto terminado entregado a almacén). Personas = asignados ese día en Satélite que marcaron en el reloj (engaste sin probadores; esterilizado = Central de esterilización). % plan = hecho ÷ plan del día del simulador de 01.Original. Pase el mouse sobre la cantidad para ver lo que anotó el líder en su Excel.</p></section>`}
+
+/* ---------- 4. engaste por planta y turno ---------- */
+function engaste(R){const G=R.grupos||[],L=R.dias||[];if(!L.length)return"";
+  const head=`<tr><th rowspan="2">Día</th>${G.map(([g,n])=>`<th class="g sep" colspan="4">${esc(n)}</th>`).join("")}<th class="g sep" colspan="4">Total engaste</th></tr>
+   <tr>${G.map(()=>`<th class="sep">Hecho</th><th>Engastadores</th><th>Asistieron</th><th>Máquinas</th>`).join("")}<th class="sep">Hecho</th><th>Und / engastador</th><th>Probadores</th><th>% plan</th></tr>`;
+  const sum={};
+  const body=L.map(d=>{let tc=0,te=0;const cells=G.map(([g])=>{const e=d.engaste[g]||{};tc+=e.cantidad||0;te+=e.engastadores||0;
+      if(!d.en_curso){const s=sum[g]=sum[g]||{c:0,e:0,n:0,m:0,a:0};s.c+=e.cantidad||0;if(e.engastadores&&d.dow<5){s.e+=e.engastadores;s.m+=e.maquinas||0;s.a+=e.asistieron||0;s.n++}}
+      return `<td class="sep">${fmt(e.cantidad)}</td><td>${fmt(e.engastadores)}</td><td>${fmt(e.asistieron)}</td><td>${fmt(e.maquinas)}</td>`}).join("");
+    const et=d.etapas.engaste||{};
+    return `<tr class="${d.en_curso?"hoy":d.dow>=5?"we":""}"><td>${DS[d.dow]} ${dm(d.fecha)}</td>${cells}<td class="sep"><b>${fmt(tc||null)}</b></td><td>${te?fmt(tc/te):"—"}</td><td>${fmt(d.engaste.probadores)}</td><td>${d.en_curso||!nz(et.pct)?"":`<span class="st ${cls(et.pct)}">${pct(et.pct)}</span>`}</td></tr>`}).join("");
+  const foot=`<tr class="tot"><td>Total · promedio lun–vie</td>${G.map(([g])=>{const s=sum[g]||{};return `<td class="sep">${fmt(s.c)}</td><td>${s.n?fmt(s.e/s.n):"—"}</td><td>${s.n?fmt(s.a/s.n):"—"}</td><td>${s.n?fmt(s.m/s.n):"—"}</td>`}).join("")}<td class="sep">${fmt(G.reduce((a,[g])=>a+((sum[g]||{}).c||0),0))}</td><td></td><td></td><td></td></tr>`;
+  return `<section class="card"><h2>Engaste por planta y turno <small>P1 = Napo 450 · P2 = Napo 476 · turno 2 = noche</small></h2>
+   <div class="tw" style="max-height:560px"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
+   <p class="note">Hecho = digitador de engaste de Satélite con las mismas reglas del «Listado de engastes» (día de 07:00 a 06:59). La suma de los tres turnos es exactamente el engaste de la Torre. Planta y turno = área asignada al engastador ese día en «Asignación de personal». Engastadores = personas con producción registrada. Asistieron = asignados al área que marcaron en el reloj.</p></section>`}
+
+/* ---------- 5. máquinas ---------- */
+function maquinas(R){const Q=R.maquinas||{},L=(R.dias||[]).filter(d=>Object.keys(d.maquinas||{}).length);if(!L.length)return"";
+  const ult=L.filter(d=>d.maquinas.T1).slice(-1)[0]||L[L.length-1],m=ult.maquinas;
+  const k=(t,x,n)=>x?`<div class="kpi ${x.paradas>0?"warn":"ok"}"><span>${n}</span><b>${fmt(x.usadas)} de ${fmt(x.operativas)}</b><small>usadas · ${fmt(x.paradas)} paradas${x.por_planta?` · ${Object.entries(x.por_planta).map(([g,v])=>`${g.replace("_T1","")}: ${v}`).join(" · ")}`:""}</small></div>`:"";
+  const C=[["T1","Engaste turno 1"],["T2","Engaste turno 2"],["esterilizado","Esterilizadores"],["secado","Secadores"]];
+  const body=L.map(d=>`<tr class="${d.en_curso?"hoy":d.dow>=5?"we":""}"><td>${DS[d.dow]} ${dm(d.fecha)}</td>${C.map(([c])=>{const x=d.maquinas[c];return x?`<td class="sep">${fmt(x.usadas)}</td><td>${fmt(x.operativas)}</td><td class="${x.paradas?"bad":""}">${fmt(x.paradas)}</td>`:`<td class="sep">—</td><td></td><td></td>`}).join("")}</tr>`).join("");
+  return `<section class="card"><h2>Máquinas por turno y por día <small>último día con registro: ${DS[ult.dow]} ${dm(ult.fecha)}</small></h2>
+   <div class="grid g5" style="grid-template-columns:repeat(4,minmax(0,1fr))">${C.map(([c,n])=>k(c,m[c],n)).join("")}
+   </div><div class="kpi" style="margin-top:10px"><span>Inventario de engaste</span><b style="font-size:18px">${fmt(Q.engaste&&Q.engaste.p1_total)} Planta 1 + ${fmt(Q.engaste&&Q.engaste.p2_total)} Planta 2 · ${fmt(Q.engaste&&Q.engaste.inoperativas)} inoperativas</b></div>
+   <details><summary>Ver máquinas día por día</summary><div class="tw" style="max-height:460px"><table><thead><tr><th rowspan="2">Día</th>${C.map(([c,n])=>`<th class="g sep" colspan="3">${n}</th>`).join("")}</tr><tr>${C.map(()=>`<th class="sep">Usadas</th><th>Operativas</th><th>Paradas</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></details>
+   <p class="note">${esc(Q.nota||"")}</p></section>`}
+
+/* ---------- 6. cuadre ---------- */
+function cuadre(R){const C=R.cuadre||[];if(!C.length)return"";
+  return `<section class="card"><h2>¿Cuadra todo? <small>controles automáticos en cada actualización</small></h2><div class="tw"><table><thead><tr><th>Control</th><th>Satélite / Torre</th><th>Contra</th><th>Resultado</th><th>Detalle</th></tr></thead><tbody>`
+   +C.map(c=>`<tr><td style="white-space:normal">${esc(c.control)}</td><td>${fmt(c.satelite)}</td><td>${fmt(c.otro)}</td><td><span class="st ${c.ok?"ok":"warn"}">${c.ok?"✓ Cuadra":"▲ Revisar"}</span></td><td style="white-space:normal;text-align:left">${esc(c.detalle||"")}</td></tr>`).join("")
+   +`</tbody></table></div><p class="note">La cifra oficial es la de Satélite y el Kardex del ERP. Los Excel de los líderes se muestran para comparar: una diferencia mayor a ±2 % significa que el líder anotó otra cosa (otro corte de día, otro concepto) o que Satélite se digitó después.</p></section>`}
+
+cargar(false);
+</script>
+</body>
+</html>

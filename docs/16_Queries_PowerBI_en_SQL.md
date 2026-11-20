@@ -360,3 +360,31 @@ No hay consultas huérfanas: todas tienen un uso.
 Cuadre al 20/11: backlog 4,100,649 (México 2,583,000 · exportación 1,058,431 · nacional 449,570 · licitaciones 9,648). Los
 58 pedidos del Excel «Pedidos México al 16-11-2026» (65 líneas, 2,359,584) están todos en el ERP con la misma cantidad e ítem;
 el ERP tiene además 3 pedidos de México de noviembre que no están en el Excel (PE00152113, PE00152180, PE00152181 = 264,384).
+
+## 11. Directorio en vivo (20/11/2026)
+
+Página `/directorio` (dashboard/directorio_vivo.html), servida por `/api/directorio`, que es un subconjunto de `/api/tablero` y por eso muestra las mismas cifras. La página anterior sigue en `/directorio/plan`.
+
+### Consultas y fuentes nuevas
+
+- **`24_engaste_planta_turno.sql`**: engaste del digitador con las reglas del SP del «Listado de engastes», repartido en P1_T1 (Napo 450), P2_T1 (Napo 476) y T2 (noche).
+  - La planta sale del área asignada al engastador ese día. Especialidad, líder o sin asignación toman la planta de la máquina.
+  - La suma de los tres grupos es el Hicimos de la Torre. Cuadre del 02/11 al 19/11: diferencia 0 los 18 días (1,628,471).
+- **`08_asistencia_area.sql`**: se agregan los centros 22 (impresión) y 23 (central de esterilización).
+- **Simulador**: `scm.metas.plan_diario()` lee 01.Original › Datos (meta por día, acumulado y personas por proceso).
+- **Excel de los líderes**: `proceso_productivo.leer_archivo()` guarda todas las columnas numéricas de los días cerrados (personas de día y de noche, etc.).
+
+### Máquinas
+
+Satélite no tiene un maestro con el estado de cada máquina. Solo hay MaquinaMast (secado, 12 equipos) y TBDEngasteDigitadorParadas.
+
+- **Usadas** = máquinas con producción registrada en el día y turno.
+- **Operativas** = parámetros de «Engaste por hora» (25 + 19 por turno, menos inoperativas).
+- **Paradas** = operativas − usadas.
+
+### Controles automáticos («¿Cuadra todo?»)
+
+- Engaste por planta y turno = Satélite.
+- PT de los proyectos = Kardex.
+- Meta de engaste del simulador = meta de Perú.
+- Satélite contra el Excel de cada líder: al 19/11, engaste −10 %, acondicionado +2.5 %, esterilizado −4.5 %, secado +8.4 % y PT −7.4 %. Los líderes anotan otro corte de día u otro concepto.
