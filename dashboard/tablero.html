@@ -182,7 +182,7 @@ svg text{fill:var(--muted);font-size:11px}
   <div class="tw"><table id="eh-brecha"></table></div>
   <p class="small">Por máquinas paradas = máquinas que no trabajaron × und/h × horas del turno. Por rendimiento = el resto de la brecha (las máquinas que trabajaron produjeron menos que su estándar). Máquinas que trabajaron = máquinas con avance probado ese día (TBMEngaste.Maquina).</p>
   <div style="margin:8px 0 0">
-    <div><h3 id="eh-tit">Hora por hora (acumulado desde las 00:00)</h3><div class="tw" style="max-height:520px"><table id="eh-tab"></table></div></div>
+    <div><h3 id="eh-tit">Hora por hora (día de Satélite 07:00 a 06:59)</h3><div class="tw" style="max-height:520px"><table id="eh-tab"></table></div></div>
     <div style="margin-top:12px"><h3 id="eh-pt">Personal de engaste por planta y turno</h3><div class="tw"><table id="eh-pers"></table></div>
       <p class="small">Misma pantalla de Satélite «Asignación de personal» (asistieron / total por área).</p></div>
   </div>
@@ -448,6 +448,8 @@ const EHK="tablero_engaste_hora_v2";let EHP=null,EHD=null;
 const EHC=[["p1_total","T1 · máquinas Planta 1 (Napo 450)"],["p1_inoperativas","T1 · inoperativas P1"],["p2_total","T1 · máquinas Planta 2 (Napo 476)"],["p2_inoperativas","T1 · inoperativas P2"],["noche_p1","T2 · máquinas Planta 1 (Napo 450)"],["noche_p2","T2 · máquinas Planta 2 (Napo 476)"],["und_dia_redondo","Und/día dado redondo (P1)"],["und_dia_cuadrado","Und/día dado cuadrado (P2)"],["horas_efectivas","Horas efectivas"],["dia_ini","T1 desde (h)"],["dia_fin","T1 hasta (h)"],["almuerzo","Almuerzo T1 (h)"],["noche_ini","T2 desde (h)"],["noche_fin","T2 hasta (h)"],["refrigerio_noche","Refrigerio T2 (h)"],["sabado","Sábado con plan (1 = sí)"],["domingo","Domingo con plan (1 = sí)"]];
 function ehLab(f){const w=new Date(f+"T12:00:00").getDay();return w===0?!!EHP.domingo:w===6?!!EHP.sabado:true}
 function ehAyer(f){const d=new Date(f+"T12:00:00");d.setDate(d.getDate()-1);return d.toISOString().slice(0,10)}
+function ehSat(){const d=new Date(Date.now()-7*36e5),z=n=>String(n).padStart(2,"0");return {dia:`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`,hora:new Date().getHours()}}
+const EH_HS=[...Array(24)].map((_,i)=>(i+7)%24);   // día de Satélite: 07:00 → 06:59 del día siguiente (T1 07–18 · T2 19–06)
 function ehTurno(h,a,b,pausa){const en=a<=b?(h>=a&&h<b):(h>=a||h<b);return en&&h!==pausa}
 const fechaLarga=d=>`${["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][dow(d)]} ${dm(d)}/${String(d).slice(0,4)}`;
 function engasteHora(){const G=D.engaste_hora||{},dias=Object.keys(G.dias||{}).sort();
@@ -466,42 +468,49 @@ function ehPintar(){const G=D.engaste_hora||{},P=EHP,dd=(G.dias||{})[EHD]||{hora
   const r1=P.und_dia_redondo/P.horas_efectivas,r2=P.und_dia_cuadrado/P.horas_efectivas;
   const MQ={T1_NAPO_450:Math.max(0,P.p1_total-P.p1_inoperativas),T1_NAPO_476:Math.max(0,P.p2_total-P.p2_inoperativas),T2_NAPO_450:P.noche_p1||0,T2_NAPO_476:P.noche_p2||0};
   const RT={T1_NAPO_450:r1,T1_NAPO_476:r2,T2_NAPO_450:r1,T2_NAPO_476:r2};
-  const R={};dd.horas.forEach(h=>R[h.hora]=h);const hAct=EHD===D.hoy?new Date().getHours():(EHD>D.hoy?-1:24);
-  const labHoy=ehLab(EHD),labAyer=ehLab(ehAyer(EHD));   // T2 de 00 a noche_fin es el turno que empezó la noche anterior
-  let ap=0,ar=0;const F=[],hTrab={T1_NAPO_450:0,T1_NAPO_476:0,T2_NAPO_450:0,T2_NAPO_476:0},hHasta={...hTrab};
-  for(let h=0;h<24;h++){const t1=labHoy&&ehTurno(h,P.dia_ini,P.dia_fin,P.almuerzo),
-      t2=ehTurno(h,P.noche_ini,P.noche_fin,P.refrigerio_noche)&&(h>=P.noche_ini?labHoy:labAyer);
-    const pl={},x=(R[h]||{}).real||{};
-    EHG.forEach(([k])=>{const en=k.startsWith("T1")?t1:t2;pl[k]=en?MQ[k]*RT[k]:0;if(en){hTrab[k]++;if(h<=hAct)hHasta[k]++}});
-    const pt=EHG.reduce((s,[k])=>s+pl[k],0),rv=EHG.reduce((s,[k])=>s+(x[k]||0),0);ap+=pt;if(h<=hAct)ar+=rv;
-    F.push({h,pl,x,pt,rv,ap,ar:h<=hAct?ar:null,fut:h>hAct})}
+  const R={};dd.horas.forEach(h=>R[h.hora]=h);
+  const sat=ehSat(),pAct=EHD===sat.dia?EH_HS.indexOf(sat.hora):(EHD<sat.dia?23:-1);
+  const labHoy=ehLab(EHD);   // el T2 que empieza a las 19:00 de este día es de este mismo día (hasta las 06:59 del siguiente)
+  let ap=0,ar=0,tp=0,tr=0;const F=[],hTrab={T1_NAPO_450:0,T1_NAPO_476:0,T2_NAPO_450:0,T2_NAPO_476:0},hHasta={...hTrab};
+  EH_HS.forEach((h,i)=>{const turno=h>=7&&h<19?"T1":"T2";if(i===12){tp=0;tr=0}   // a las 19:00 empieza el acumulado del T2
+    const t1=labHoy&&turno==="T1"&&ehTurno(h,P.dia_ini,P.dia_fin,P.almuerzo),
+      t2=labHoy&&turno==="T2"&&ehTurno(h,P.noche_ini,P.noche_fin,P.refrigerio_noche);
+    const pl={},x=(R[h]||{}).real||{},fut=i>pAct;
+    EHG.forEach(([k])=>{const en=k.startsWith("T1")?t1:t2;pl[k]=en?MQ[k]*RT[k]:0;if(en){hTrab[k]++;if(!fut)hHasta[k]++}});
+    const pt=EHG.reduce((s,[k])=>s+pl[k],0),rv=EHG.reduce((s,[k])=>s+(x[k]||0),0);ap+=pt;tp+=pt;if(!fut){ar+=rv;tr+=rv}
+    F.push({h,i,turno,fecha:h<7?addD(EHD,1):EHD,pl,x,pt,rv,ap,ar:fut?null:ar,tp,tr:fut?null:tr,fut})});
   const hecho=F.filter(f=>!f.fut),planHasta=hecho.length?hecho[hecho.length-1].ap:0,cumpl=planHasta?ar/planHasta:null,cap=F[23].ap;
   const T=dd.dia||{},q=k=>(T[k]||{}).cantidad||0,mq=k=>(T[k]||{}).maquinas||0;
   // brecha del día por turno y planta: plan con todas las máquinas (hasta la hora actual si es hoy) vs real
   const B=EHG.map(([k,n])=>{const ph=hHasta[k]*MQ[k]*RT[k],real=q(k),mr=mq(k),falt=Math.max(0,MQ[k]-mr),
       porMaq=hHasta[k]*falt*RT[k],brecha=ph-real;return {k,n,mp:MQ[k],mr,falt,ph,real,brecha,porMaq,porRend:brecha-porMaq,pct:ph?real/ph:null}});
   const tot=B.reduce((a,b)=>({mp:a.mp+b.mp,mr:a.mr+b.mr,falt:a.falt+b.falt,ph:a.ph+b.ph,real:a.real+b.real,brecha:a.brecha+b.brecha,porMaq:a.porMaq+b.porMaq,porRend:a.porRend+b.porRend}),{mp:0,mr:0,falt:0,ph:0,real:0,brecha:0,porMaq:0,porRend:0});
-  $("#eh-tit").textContent=`Hora por hora · ${fechaLarga(EHD)} (acumulado desde las 00:00 de ese día)${labHoy?"":" · día sin plan (fin de semana): solo se muestra lo que se trabajó"}`;
+  $("#eh-tit").textContent=`Hora por hora · día de Satélite ${fechaLarga(EHD)}: turno 1 de 07:00 a 18:59 y turno 2 (noche) de 19:00 a 06:59 del ${dm(addD(EHD,1))}${labHoy?"":" · día sin plan (fin de semana): solo se muestra lo que se trabajó"}`;
   $("#eh-kpi").innerHTML=[["Plan del día (todas las máquinas)",fmt(cap),`T1: ${MQ.T1_NAPO_450} P1 + ${MQ.T1_NAPO_476} P2 · T2: ${MQ.T2_NAPO_450} P1 + ${MQ.T2_NAPO_476} P2`],
-    ["Plan a esta hora",fmt(planHasta),EHD===D.hoy?`${fechaLarga(EHD)} hasta las ${hAct}:59`:`${fechaLarga(EHD)} completo`],
+    ["Plan a esta hora",fmt(planHasta),EHD===sat.dia?`día de Satélite ${dm(EHD)} 07:00 hasta las ${String(sat.hora).padStart(2,"0")}:59`:`${fechaLarga(EHD)} completo (07:00 a 06:59 del ${dm(addD(EHD,1))})`],
     ["Real probado acumulado",fmt(ar),`T1 P1 ${fmt(q("T1_NAPO_450"))} · T1 P2 ${fmt(q("T1_NAPO_476"))} · T2 P1 ${fmt(q("T2_NAPO_450"))} · T2 P2 ${fmt(q("T2_NAPO_476"))}`],
     ["Brecha",fmt(planHasta-ar),cumpl!=null?`cumplimiento ${pct(cumpl)}${cumpl<P.alerta?` · ▲ debajo del ${pct(P.alerta)}`:""}`:"—"],
     ["Máquinas que trabajaron",`${fmt(tot.mr)} de ${fmt(tot.mp)}`,`faltaron ${fmt(tot.falt)} → ${fmt(tot.porMaq)} und de brecha por máquinas paradas`]]
     .map(([l,v,s],i)=>`<div class="kpi${i===3&&cumpl!=null?(cumpl>=P.alerta?" ok":" bad"):""}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join("");
-  $("#eh-brecha").innerHTML=`<thead><tr><th>Turno · planta</th><th>Máquinas plan</th><th>Máquinas que trabajaron</th><th>Faltaron</th><th>Plan${EHD===D.hoy?" a esta hora":""}</th><th>Real</th><th>Brecha</th><th>Por máquinas paradas</th><th>Por rendimiento</th><th>%</th></tr></thead><tbody>`
+  $("#eh-brecha").innerHTML=`<thead><tr><th>Turno · planta</th><th>Máquinas plan</th><th>Máquinas que trabajaron</th><th>Faltaron</th><th>Plan${EHD===sat.dia?" a esta hora":""}</th><th>Real</th><th>Brecha</th><th>Por máquinas paradas</th><th>Por rendimiento</th><th>%</th></tr></thead><tbody>`
     +B.map(b=>`<tr><td>${esc(b.n.replace("T1","T1 · mañana").replace("T2","T2 · noche").replace("P1","· Planta 1 Napo 450").replace("P2","· Planta 2 Napo 476"))}</td><td>${fmt(b.mp)}</td><td>${fmt(b.mr)}</td><td class="${b.falt?"neg":""}">${fmt(b.falt)}</td><td>${fmt(b.ph)}</td><td>${fmt(b.real)}</td><td class="${b.brecha>0?"neg":"pos"}">${fmt(b.brecha)}</td><td>${fmt(b.porMaq)}</td><td>${fmt(b.porRend)}</td><td>${b.pct!=null?`<span class="st ${b.pct>=P.alerta?"ok":"bad"}">${pct(b.pct)}</span>`:"—"}</td></tr>`).join("")
     +`<tr class="fin"><td><b>Total</b></td><td><b>${fmt(tot.mp)}</b></td><td><b>${fmt(tot.mr)}</b></td><td class="neg"><b>${fmt(tot.falt)}</b></td><td><b>${fmt(tot.ph)}</b></td><td><b>${fmt(tot.real)}</b></td><td class="${tot.brecha>0?"neg":"pos"}"><b>${fmt(tot.brecha)}</b></td><td><b>${fmt(tot.porMaq)}</b></td><td><b>${fmt(tot.porRend)}</b></td><td>${tot.ph?pct(tot.real/tot.ph):"—"}</td></tr></tbody>`;
-  $("#eh-tab").innerHTML=`<thead><tr><th>Fecha</th><th>Hora</th>${EHG.map(([k,n])=>`<th>Plan ${n}</th><th>Real ${n}</th>`).join("")}<th>Plan acum.</th><th>Real acum.</th><th>Brecha acum.</th><th>%</th></tr></thead><tbody>`
-    +F.map(f=>{const c=f.fut||!f.ap?null:f.ar/f.ap;return `<tr class="${f.fut?"fer":""}"><td>${dm(EHD)}</td><td>${String(f.h).padStart(2,"0")}:00</td>${EHG.map(([k])=>`<td>${fmt(f.pl[k])}</td><td>${f.fut?"—":fmt(f.x[k]||0)}</td>`).join("")}<td>${fmt(f.ap)}</td><td><b>${f.fut?"—":fmt(f.ar)}</b></td><td class="${!f.fut&&f.ap-f.ar>0?"neg":""}">${f.fut?"—":fmt(f.ap-f.ar)}</td><td>${c!=null?`<span class="st ${c>=P.alerta?"ok":"bad"}">${pct(c)}</span>`:"—"}</td></tr>`}).join("")
-    +`<tr class="fin"><td>${dm(EHD)}</td><td><b>Total</b></td>${EHG.map(([k])=>`<td>${fmt(F.reduce((s,f)=>s+f.pl[k],0))}</td><td>${fmt(q(k))}</td>`).join("")}<td>${fmt(cap)}</td><td><b>${fmt(EHG.reduce((s,[k])=>s+q(k),0))}</b></td><td class="neg"><b>${fmt(cap-EHG.reduce((s,[k])=>s+q(k),0))}</b></td><td></td></tr></tbody>`;
+  const fila=f=>{const c=f.fut||!f.tp?null:f.tr/f.tp;return `<tr class="${f.fut?"fer":""}"><td>${dm(f.fecha)}</td><td>${String(f.h).padStart(2,"0")}:00</td><td>${f.turno}</td>${EHG.map(([k])=>`<td>${fmt(f.pl[k])}</td><td>${f.fut?"—":fmt(f.x[k]||0)}</td>`).join("")}<td>${fmt(f.tp)}</td><td><b>${f.fut?"—":fmt(f.tr)}</b></td><td class="${!f.fut&&f.tp-f.tr>0?"neg":""}">${f.fut?"—":fmt(f.tp-f.tr)}</td><td>${c!=null?`<span class="st ${c>=P.alerta?"ok":"bad"}">${pct(c)}</span>`:"—"}</td><td>${fmt(f.ap)}</td><td>${f.fut?"—":fmt(f.ar)}</td></tr>`};
+  const sub=(t,n)=>{const X=F.filter(f=>f.turno===t),u=X[X.length-1],hz=X.filter(f=>!f.fut),r=hz.length?hz[hz.length-1].tr:0,pp=hz.length?hz[hz.length-1].tp:0;
+    return `<tr class="fin"><td colspan="3"><b>${n}</b></td>${EHG.map(([k])=>`<td>${fmt(X.reduce((s,f)=>s+f.pl[k],0))}</td><td>${fmt(hz.reduce((s,f)=>s+(f.x[k]||0),0))}</td>`).join("")}<td><b>${fmt(u.tp)}</b></td><td><b>${fmt(r)}</b></td><td class="${pp-r>0?"neg":""}">${fmt(pp-r)}</td><td>${pp?`<span class="st ${r/pp>=P.alerta?"ok":"bad"}">${pct(r/pp)}</span>`:"—"}</td><td></td><td></td></tr>`};
+  $("#eh-tab").innerHTML=`<thead><tr><th>Fecha</th><th>Hora</th><th>Turno</th>${EHG.map(([k,n])=>`<th>Plan ${n}</th><th>Real ${n}</th>`).join("")}<th>Plan acum. turno</th><th>Real acum. turno</th><th>Brecha turno</th><th>% turno</th><th>Plan acum. día</th><th>Real acum. día</th></tr></thead><tbody>`
+    +F.slice(0,12).map(fila).join("")+sub("T1",`Turno 1 · ${dm(EHD)} 07:00–18:59`)
+    +F.slice(12).map(fila).join("")+sub("T2",`Turno 2 noche · ${dm(EHD)} 19:00 – ${dm(addD(EHD,1))} 06:59`)
+    +`<tr class="fin"><td colspan="3"><b>Día de Satélite ${dm(EHD)} (07:00–06:59)</b></td>${EHG.map(([k])=>`<td>${fmt(F.reduce((s,f)=>s+f.pl[k],0))}</td><td>${fmt(q(k))}</td>`).join("")}<td colspan="4"></td><td><b>${fmt(cap)}</b></td><td><b>${fmt(EHG.reduce((s,[k])=>s+q(k),0))}</b></td></tr></tbody>`;
   const W=1100,H=220,pl=60,pb=22,mx=Math.max(cap,ar,1)*1.05,xw=(W-pl-10)/24,y=v=>H-pb-(v/mx)*(H-pb-10);
-  const lp=F.map((f,i)=>`${pl+(i+1)*xw},${y(f.ap)}`).join(" "),lr=F.filter(f=>!f.fut).map(f=>`${pl+(f.h+1)*xw},${y(f.ar)}`).join(" ");
-  const bars=F.map(f=>f.rv?`<rect x="${pl+f.h*xw+3}" y="${y(f.rv)}" width="${xw-6}" height="${H-pb-y(f.rv)}" fill="var(--s2)"><title>${f.h}:00 real ${fmt(f.rv)}</title></rect>`:"").join("");
+  const lp=F.map((f,i)=>`${pl+(i+1)*xw},${y(f.ap)}`).join(" "),lr=F.filter(f=>!f.fut).map(f=>`${pl+(f.i+1)*xw},${y(f.ar)}`).join(" ");
+  const bars=F.map(f=>f.rv&&!f.fut?`<rect x="${pl+f.i*xw+3}" y="${y(f.rv)}" width="${xw-6}" height="${H-pb-y(f.rv)}" fill="var(--s2)"><title>${f.h}:00 real ${fmt(f.rv)}</title></rect>`:"").join("");
   $("#eh-chart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Plan y real acumulado por hora del ${fechaLarga(EHD)}">
     ${[0,.25,.5,.75,1].map(t=>`<line x1="${pl}" x2="${W-10}" y1="${y(mx*t/1.05)}" y2="${y(mx*t/1.05)}" stroke="var(--grid)"/><text x="${pl-6}" y="${y(mx*t/1.05)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(mx*t/1.05)}</text>`).join("")}
     ${bars}<polyline points="${lp}" fill="none" stroke="var(--muted)" stroke-dasharray="5 4" stroke-width="2"/><polyline points="${lr}" fill="none" stroke="var(--s1)" stroke-width="3"/>
-    ${F.map(f=>f.h%2===0?`<text x="${pl+f.h*xw+xw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${f.h}h</text>`:"").join("")}</svg>
-    <p class="small">${esc(fechaLarga(EHD))} · línea punteada = plan acumulado con todas las máquinas · línea azul = real probado acumulado · barras = real de cada hora · la distancia entre las dos líneas es la brecha.</p>`}
+    <line x1="${pl+12*xw}" x2="${pl+12*xw}" y1="8" y2="${H-pb}" stroke="var(--muted)" stroke-dasharray="2 3"/><text x="${pl+12*xw+4}" y="18" font-size="11" fill="var(--muted)">T2 noche desde 19:00</text><text x="${pl+4}" y="18" font-size="11" fill="var(--muted)">T1 desde 07:00</text>
+    ${F.map(f=>f.i%2===0?`<text x="${pl+f.i*xw+xw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${f.h}h</text>`:"").join("")}</svg>
+    <p class="small">Día de Satélite ${esc(fechaLarga(EHD))} (07:00 a 06:59 del ${dm(addD(EHD,1))}) · línea punteada = plan acumulado del día con todas las máquinas · línea azul = real probado acumulado · barras = real de cada hora · la distancia entre las dos líneas es la brecha.</p>`}
 function personasEngaste(){const RA=(D.engaste_hora||{}).personas||[],dp=[...new Set(RA.map(r=>r.fecha))].sort(),fd=dp.includes(EHD)?EHD:dp[dp.length-1],R=RA.filter(r=>r.fecha===fd),T=(((D.engaste_hora||{}).dias||{})[EHD]||{}).dia||{};
   if(!R.length){$("#eh-pers").innerHTML="<tr><td>Sin asignación de personal (sin conexión a producción)</td></tr>";return}
   $("#eh-pt").textContent=`Personal de engaste por planta y turno · ${fechaLarga(R[0].fecha)}`;
