@@ -23,7 +23,7 @@ RUN printf 'openssl_conf = openssl_init\n[openssl_init]\nssl_conf = ssl_sect\n[s
 ENV OPENSSL_CONF=/etc/ssl/openssl_sqlserver2012.cnf
 WORKDIR /app
 COPY pyproject.toml ./
-RUN pip install --no-cache-dir "pandas>=2.1" "openpyxl>=3.1" "fastapi>=0.110" "uvicorn[standard]>=0.29" "sqlalchemy>=2" "pyodbc>=5" "msal>=1.28" "requests>=2.31" "anthropic>=1.8" "mcp>=1.2"
+RUN pip install --no-cache-dir "pandas>=2.1" "openpyxl>=3.1" "fastapi>=0.110" "uvicorn[standard]>=0.29" "sqlalchemy>=2" "pyodbc>=5" "msal>=1.28" "requests>=2.31" "anthropic>=1.8" "mcp>=1.2" "PyJWT[crypto]>=2.8"
 COPY src/ src/
 COPY dashboard/ dashboard/
 COPY scripts/ scripts/

@@ -134,3 +134,31 @@ def plan_diario(carpeta: Path | None) -> dict:
     res = {"procesos": procesos, "fuente": f"Excel 01.Original (SharePoint), hoja Datos · {dt.datetime.fromtimestamp(ruta.stat().st_mtime):%d/%m %H:%M}"}
     _PLAN.update(clave=clave, res=res)
     return res
+
+
+def responsables(carpeta: Path | None) -> list[dict]:
+    """[{codigo, proceso, responsable, meta}] de 01.Original › Procesos (columnas Nombre de Proceso / Responsable / Meta).
+    Lo usa Wilson para «¿quién es el líder de engaste?». Los nombres se responden localmente: nunca se envían al modelo de IA."""
+    cand = sorted(Path(carpeta).glob("01*riginal*.xls[xm]")) if carpeta else []
+    if not cand:
+        return []
+    try:
+        import openpyxl
+        ws = openpyxl.load_workbook(cand[0], data_only=True, read_only=True)["Procesos"]
+        filas = list(ws.iter_rows(min_row=1, max_row=40, max_col=6, values_only=True))
+    except Exception:
+        return []
+    fh = next((i for i, r in enumerate(filas) if r and any(_txt(v) == "responsable" for v in r)), None)
+    if fh is None:
+        return []
+    cr = next(j for j, v in enumerate(filas[fh]) if _txt(v) == "responsable")
+    out = []
+    for r in filas[fh + 1:]:
+        if not r or r[0] is None or r[cr - 1] is None:
+            if out:
+                break
+            continue
+        resp = str(r[cr] or "").strip(" -")
+        out.append({"codigo": str(r[0]).strip(), "proceso": str(r[cr - 1]).strip(), "responsable": resp or None,
+                    "meta": r[cr + 1] if len(r) > cr + 1 and isinstance(r[cr + 1], (int, float)) else None})
+    return out

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 from scm import mapping
 from scm.api_pcp import router as router_pcp
+from scm.api_wilson import router as router_wilson
 from scm.seguridad import usuario  # dependencia de usuario (compartida con los routers)
 from scm.store import CaptureStore, GoldStore, asistencia_ajuste, registro_turno, registros
 
@@ -30,6 +31,7 @@ app = FastAPI(title="Sistema de Producción Clase Mundial", version="0.2.0")
 gold = GoldStore()
 _captura: CaptureStore | None = None
 app.include_router(router_pcp)  # PCP en base de datos: /api/pcp/*
+app.include_router(router_wilson)  # Wilson: WhatsApp, Teams y prueba web (/api/wilson*)
 
 
 def captura() -> CaptureStore:
