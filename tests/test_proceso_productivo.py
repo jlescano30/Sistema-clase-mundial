@@ -238,3 +238,22 @@ def test_pt_proyecto_regla_satelite():
     assert list(tablero._segmento_pt(en, {})) == ["LICITACION_MX", "EXPORTACION", "NACIONAL", "NACIONAL"]
     viejo = en.drop(columns="proyecto")   # SQL antiguo: vuelve a la regla PCP + cliente
     assert list(tablero._segmento_pt(viejo, {})) == ["SIN_OF_EN_PCP"] * 4
+
+
+def test_flujo_por_proyecto_matriz():
+    """Matriz del Directorio: flujo (25) + Kardex (11) por proyecto; TOT trae personas distintas, no la suma."""
+    import datetime as dt
+    pd_ = tablero.pd
+    hoy = dt.date(2026, 11, 23)
+    fl = pd_.DataFrame({"fecha": ["2026-11-22"] * 4 + ["2026-11-23"], "etapa": ["ENGASTE"] * 5,
+                        "proyecto": ["MEX", "EXP", "NAC", "TOT", "TOT"], "cantidad": [60, 30, 10, 100, 7], "personas": [5, 3, 1, 8, 2]})
+    kx = pd_.DataFrame({"fecha": ["2026-11-22"] * 3, "movimiento": ["ENTREGADA_ALMACEN"] * 2 + ["PRODUCIDA_CC"],
+                        "proyecto": ["MEX", "EXP", "MEX"], "cantidad": [40, 20, 9]})
+    seg = {"meta": 500, "hoy_debe": 10, "dias": [{"fecha": "2026-11-22", "debimos": 50}, {"fecha": "2026-11-24", "debimos": 50}]}
+    areas = [{"id": "engaste", "segmentos": {"total": seg, "mexico": seg}, "dias": [{"fecha": "2026-11-23", "personas": 40}],
+              "personas_necesarias": 90}]
+    f = tablero._flujo(areas, {"flujo": fl, "kardex": kx}, hoy)
+    e = {x["id"]: x["proyectos"] for x in f["etapas"]}
+    assert e["ENGASTE"]["TOT"]["real_acum"] == 107 and e["ENGASTE"]["TOT"]["personas_ayer"] == 8
+    assert e["ENGASTE"]["MEX"]["meta_acum"] == 50 and e["ENGASTE"]["TOT"]["asistencia_hoy"] == 40
+    assert e["PT"]["TOT"]["real_acum"] == 60 and e["PT"]["MEX"]["real_acum"] == 40 and e["CC"]["MEX"]["real_ayer"] == 9

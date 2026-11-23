@@ -150,7 +150,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
     real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · sub {etapa: {columna: {fecha: valor}}} · colas {etapa: foto}
     pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
     out = {"real": {}, "pres": {}, "sub": {}, "colas": {}, "anomalias": [], "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(),
-           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "engaste_listado": pd.DataFrame(), "backlog_ped": pd.DataFrame(), "pt_lote": pd.DataFrame(), "engaste_pt": pd.DataFrame(), "esteril": pd.DataFrame(), "secado_df": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
+           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "flujo": pd.DataFrame(), "kardex": pd.DataFrame(), "engaste_listado": pd.DataFrame(), "backlog_ped": pd.DataFrame(), "pt_lote": pd.DataFrame(), "engaste_pt": pd.DataFrame(), "esteril": pd.DataFrame(), "secado_df": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
            "hora": _ahora().strftime("%d/%m %H:%M")}
     if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
         out["error"] = _SIN_RED["error"]
@@ -181,7 +181,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             cs = ops.consultar("cola_secado", hasta, hasta, cn, usar_cache=False)
             for clave, nombre, d1, cache in (("engaste_hora", "engaste_hora", hasta - dt.timedelta(days=6), False),
                                              ("ciclo", "ciclo_vida_of", parte.INICIO, True),
-                                             ("avance_of", "avance_of_dia", parte.INICIO, True),
+                                             ("flujo", "flujo_proyecto", FLUJO_DESDE, True),
                                              ("engaste_listado", "engaste_listado_satelite", desde, True),
                                              ("backlog_ped", "backlog_pedidos", parte.INICIO, True),
                                              ("engaste_pt", "engaste_planta_turno", parte.INICIO, True)):
@@ -192,7 +192,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
         finally:
             cn.close()
         real, pres, efic, sub = out["real"], out["pres"], out["efic"], out["sub"]
-        out["esteril"], out["secado_df"] = es, se
+        out["esteril"], out["secado_df"], out["kardex"] = es, se, kx
 
         def _sub(etapa, nombre, df, col, fecha="fecha"):
             if len(df):
@@ -295,6 +295,7 @@ def _segmento_of(g: dict) -> dict:
 
 
 PROYECTO_SEG = {"MEX": "LICITACION_MX", "EXP": "EXPORTACION", "NAC": "NACIONAL"}
+FLUJO_DESDE = dt.date(2026, 11, 1)   # el flujo por proyecto arranca como los reportes de Satélite (01/11)
 
 
 def _segmento_pt(en: pd.DataFrame, g: dict) -> pd.Series:
@@ -443,6 +444,14 @@ def _resumen_plan(nombre: str, meta: float, pl: dict, real: dict, hoy: dt.date) 
 def _real_por_segmento(viv: dict, g: dict) -> dict:
     """etapa -> segmento -> {fecha: cant}: avance por OF (21_avance_of_dia.sql) cruzado con el UNIFICADO PCP; PT del Kardex."""
     out = {"ENCAJADO": {k: dict(v) for k, v in viv.get("pt_seg", {}).items()}}
+    fl = viv.get("flujo", pd.DataFrame())
+    if len(fl) and "proyecto" in fl:  # 25_flujo_proyecto.sql: proyecto con la regla de Satélite (lista 86 / OF PE)
+        x = fl[fl.proyecto.astype(str).str.strip().isin(list(PROYECTO_SEG))].copy()
+        x["seg"] = x.proyecto.astype(str).str.strip().map(PROYECTO_SEG)
+        x["f"] = pd.to_datetime(x.fecha).dt.date
+        for (e, s_, f), v in x.groupby(["etapa", "seg", "f"]).cantidad.sum().items():
+            out.setdefault(e, {}).setdefault(s_, {})[f] = float(v)
+        return out
     av = viv.get("avance_of", pd.DataFrame())
     if not len(av):
         return out
@@ -1106,6 +1115,88 @@ def _directorio_seguro(*args) -> dict:
         return {"error": str(ex)[:300], "dias": [], "totales": [], "simulador": {"procesos": []}, "cuadre": []}
 
 
+# ------------------------------------------------------------------ flujo por proyecto (Directorio)
+FLUJO_ETAPAS = [  # (id, nombre, fuente, área del tablero con la meta)
+    ("PROGRAMADO", "Programado", "Satélite · División de programación (fecha de inicio, estado A)", None),
+    ("ENGASTE", "Engaste", "Satélite · Engaste digitador, día 07:00–06:59 (= Reporte Engaste Digitador)", "engaste"),
+    ("ACONDICIONADO", "Acondicionado", "Satélite · Acondicionado digitador, producción (= Reporte Acondicionado Digitador)",
+     "acondicionado"),
+    ("ENSACHETADO", "· de ello ensachetado", "Satélite · Acondicionado digitador, mesas 101 / 102 / 103 (ya está dentro de acondicionado)", None),
+    ("ESTERILIZADO", "Esterilizado", "Satélite · Carga de los ciclos de esterilización", "esterilizado"),
+    ("SECADO", "Secado", "Satélite · Programación de secado", "secado"),
+    ("CC", "Control de calidad (ingreso)", "Kardex · NI / PRI hacia CONTRCALID", None),
+    ("PT", "Almacén PT (entregado)", "Kardex · NI / CCI hacia almacenes de PT", "pt"),
+]
+PROYECTOS_FLUJO = [("TOT", "Total"), ("MEX", "México"), ("EXP", "Exportación"), ("NAC", "Nacional")]
+SEG_FLUJO = {"TOT": ["total"], "MEX": ["mexico"], "EXP": ["nov_exp", "dic_exp"], "NAC": ["nov_nac", "dic_nac"]}
+
+
+def _flujo(areas: list, viv: dict, hoy: dt.date) -> dict:
+    """Matriz proyecto × etapa (Total / México / Exportación / Nacional) desde el 01/11: meta, meta a la fecha, meta de hoy,
+    real acumulado, hoy y ayer, personas y eficiencia. Proyecto con la regla de Satélite (lista 86 / OF PE / resto)."""
+    ayer = hoy - dt.timedelta(days=1)
+    ser: dict = {}   # (etapa, proyecto) -> {fecha: [cantidad, personas]}
+    fl = viv.get("flujo", pd.DataFrame())
+    if len(fl):
+        for r in fl.itertuples():
+            ser.setdefault((r.etapa, str(r.proyecto).strip()), {})[pd.to_datetime(r.fecha).date()] = [float(r.cantidad or 0), int(r.personas or 0)]
+    kx = viv.get("kardex", pd.DataFrame())
+    if len(kx) and "proyecto" in kx:
+        k = kx.assign(f=pd.to_datetime(kx.fecha).dt.date, et=kx.movimiento.map({"PRODUCIDA_CC": "CC", "ENTREGADA_ALMACEN": "PT"}))
+        for (et, p, f), v in k.groupby(["et", "proyecto", "f"]).cantidad.sum().items():
+            ser.setdefault((et, str(p).strip()), {})[f] = [float(v), 0]
+            tot = ser.setdefault((et, "TOT"), {}).setdefault(f, [0.0, 0])
+            tot[0] += float(v)
+    area = {a["id"]: a for a in areas}
+    etapas = []
+    for eid, nombre, fuente, aid in FLUJO_ETAPAS:
+        a = area.get(aid) if aid else None
+        filas = {}
+        for pid, _ in PROYECTOS_FLUJO:
+            s = ser.get((eid, pid), {})
+            fila = {"real_acum": round(sum(v[0] for d, v in s.items() if d <= hoy)),
+                    "real_hoy": round(s[hoy][0]) if hoy in s else None,
+                    "real_ayer": round(s[ayer][0]) if ayer in s else None,
+                    "personas_hoy": (s[hoy][1] or None) if hoy in s else None,
+                    "personas_ayer": (s[ayer][1] or None) if ayer in s else None}
+            segs = [(a or {}).get("segmentos", {}).get(k) for k in SEG_FLUJO[pid]]
+            segs = [x for x in segs if x]
+            if segs:   # meta del área (01.Original) repartida por día con el mismo plan del tablero
+                fila["meta"] = round(sum(x["meta"] for x in segs))
+                fila["meta_acum"] = round(sum(f["debimos"] for x in segs for f in x["dias"]
+                                              if dt.date.fromisoformat(f["fecha"]) <= hoy))
+                hd = [x["hoy_debe"] for x in segs if x.get("hoy_debe") is not None]
+                fila["meta_hoy"] = round(sum(hd)) if hd else None
+                fila["avance"] = (fila["real_acum"] / fila["meta"]) if fila["meta"] else None
+                fila["vs_meta_fecha"] = (fila["real_acum"] / fila["meta_acum"]) if fila["meta_acum"] else None
+            if pid == "TOT" and a:
+                fila["meta_personas"] = a.get("personas_necesarias")
+                fila["eficiencia"] = a.get("eficiencia_acum")
+                fila["eficiencia_meta"] = a.get("eficiencia_meta") if a.get("eficiencia_acum") is not None else None
+                asis = {f["fecha"]: f.get("personas") for f in a.get("dias", [])}
+                fila["asistencia_hoy"], fila["asistencia_ayer"] = asis.get(str(hoy)), asis.get(str(ayer))
+            filas[pid] = fila
+        etapas.append({"id": eid, "nombre": nombre, "fuente": fuente, "proyectos": filas})
+    return {"desde": str(FLUJO_DESDE), "hoy": str(hoy), "ayer": str(ayer), "etapas": etapas,
+            "proyectos": [{"id": p, "nombre": n} for p, n in PROYECTOS_FLUJO],
+            "regla": "Proyecto como en los reportes de Satélite: México = pedido en TBDConfiguracion 86; Exportación = OF que "
+                     "empieza con PE; Nacional = el resto. Meta por proyecto del Excel 01.Original (Resumen); en engaste se "
+                     "descuenta lo que llega engastado de China. Pedido, loteo, dispensado e impresión aún no tienen fuente "
+                     "por proyecto en Satélite (ver Faltantes).",
+            "faltantes": ["Pedido y loteo por proyecto: el ERP tiene los pedidos (backlog) pero el loteo no tiene fecha de evento.",
+                          "Dispensado: la tabla de historial de dispensación no está disponible para el usuario de lectura.",
+                          "Impresión: solo existe en el Excel 04.Impresión (sin OF ni proyecto).",
+                          "Meta de personas y de eficiencia por proyecto: el Excel 01.Original las tiene solo en total."]}
+
+
+def _flujo_seguro(*args) -> dict:
+    try:
+        return _flujo(*args)
+    except Exception as ex:  # el flujo nunca tumba el tablero
+        print(f"[tablero] flujo: {ex}")
+        return {"error": str(ex)[:300], "etapas": [], "proyectos": []}
+
+
 def datos(g: dict, generado: str = "") -> dict:
     est = g.get("dim_estado_general", pd.DataFrame())
     hoy = pd.to_datetime(est.fecha.iloc[0]).date() if len(est) else _ahora().date()
@@ -1334,7 +1425,7 @@ def datos(g: dict, generado: str = "") -> dict:
             "seguimiento": seguimiento, "engaste_hora": _engaste_hora(viv, hoy), "ciclo": _ciclo(viv, g),
             "metas_fuente": mt["fuente"], "avisos": viv.get("avisos", []), "como_vamos": cv,
             "backlog_pedidos": _backlog_pedidos(viv, hoy, META.get("mexico")),
-            "directorio": _directorio_seguro(areas, viv, hoy, comp)}
+            "directorio": {**_directorio_seguro(areas, viv, hoy, comp), "flujo": _flujo_seguro(areas, viv, hoy)}}
 
 
 def html(datos_: dict) -> str:

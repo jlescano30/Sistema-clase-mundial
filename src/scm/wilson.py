@@ -40,13 +40,24 @@ AREAS = {  # id del tablero -> (nombre, palabras clave)
     "secado": ("Secado", ("secad",)),
     "pt": ("Producto terminado", ("terminad", "encajad", "almacen", " pt", "entregad")),
 }
+SOLO_FLUJO = {"ensachetado": ("Ensachetado (mesas 101–103)", ("ensachet", "sachet", "sobre neum", "sobre manual")),
+              "programado": ("Programado", ("programad", "programacion")),
+              "cc": ("Control de calidad (ingreso)", ("control de calidad", "cuarentena"))}
 COMPONENTES = {"mexico": ("mexic", "licitac", "birmex", "impoexpo"), "nov_nac": ("nacional",), "nov_exp": ("export",),
                "dic_nac": ("diciembre",), "imprevistos": ("imprevist", "oportunidad")}
 GRUPOS = {"P1_T1": "Planta 1 · turno 1", "P2_T1": "Planta 2 · turno 1", "T2": "Turno 2 (noche)"}
 MENU = ("Soy *Wilson*, de la Torre de Control. Pregúntame, por ejemplo:\n"
         "• ¿Cómo vamos con la meta?\n• ¿Cuántos engastes vamos? / ¿cuánto se engastó ayer?\n"
         "• ¿Cuánto acondicionado (enrollado) hicimos?\n• ¿Cuánto PT llevamos de México?\n"
-        "• ¿Quién es el líder de engaste noche?\n• ¿Cuántas personas hay hoy en engaste?\n• ¿Qué hacemos para cumplir?")
+        "• ¿Cuánto engaste de México / exportación / nacional?\n• ¿Cuánto ensachetado hicimos?\n"
+        "• Resumen del flujo (todas las etapas por proyecto)\n"
+        "• ¿Quién es el líder de engaste noche?\n• ¿Cuántas personas hay hoy en engaste y en acondicionado?\n"
+        "• ¿Qué hacemos para cumplir? / dame sugerencias")
+# etapa del flujo por proyecto (Directorio › «Flujo de producción por proyecto»)
+FLUJO = {"engaste": "ENGASTE", "acondicionado": "ACONDICIONADO", "esterilizado": "ESTERILIZADO", "secado": "SECADO", "pt": "PT",
+         "ensachetado": "ENSACHETADO", "programado": "PROGRAMADO", "cc": "CC"}
+PROYECTO = {"MEX": ("mexic", "licitac", "impoexpo", "birmex"), "EXP": ("export", " expo "), "NAC": ("nacional", " nac ")}
+NOM_PROY = {"TOT": "Total", "MEX": "México", "EXP": "Exportación", "NAC": "Nacional"}
 
 
 # ------------------------------------------------------------------ utilidades
@@ -179,9 +190,71 @@ def _resp_area(d: dict, area: str, q: str) -> str:
     if pr:
         out.append(f"• Ritmo {_n(pr.get('ritmo'))}/día lun–vie · se necesita {_n(pr.get('necesario'))}/día · "
                    f"llegaríamos al {_p(pr.get('pct'))} de la meta")
+    et = _etapa_flujo(d, FLUJO.get(area))
+    if et:
+        pp_ = et.get("proyectos") or {}
+        out.append("• Por proyecto desde el 01/11: " + " · ".join(
+            f"{NOM_PROY[p]} {_n((pp_.get(p) or {}).get('real_acum'))}" for p in ("MEX", "EXP", "NAC")))
     if area == "engaste":
         out.append("Fuente: digitador de engaste de Satélite, día de 07:00 a 06:59 (mismo SP del Listado de engastes).")
     return "\n".join(out)
+
+
+def _flujo(d: dict) -> dict:
+    return (d.get("directorio") or {}).get("flujo") or {}
+
+
+def _etapa_flujo(d: dict, eid: str | None) -> dict | None:
+    return next((e for e in _flujo(d).get("etapas", []) if e.get("id") == eid), None) if eid else None
+
+
+def _resp_area_proyecto(d: dict, etapa: str, proy: str) -> str:
+    e = _etapa_flujo(d, FLUJO.get(etapa))
+    if not e:
+        return "No tengo el flujo por proyecto en este momento (sin conexión a Satélite)."
+    f = (e.get("proyectos") or {}).get(proy) or {}
+    out = [f"*{e['nombre']} · {NOM_PROY[proy]}* · del {_dm(_flujo(d).get('desde'))} al {_dm(d.get('hoy'))}",
+           f"• Acumulado: *{_n(f.get('real_acum'))}*" + (f" de {_n(f['meta'])} ({_p(f.get('avance'))})" if f.get("meta") else "")]
+    if f.get("meta_acum"):
+        out.append(f"• A la fecha debíamos llevar {_n(f['meta_acum'])} → vamos al *{_p(f.get('vs_meta_fecha'))}*")
+    out.append(f"• Ayer: {_n(f.get('real_ayer'))} · hoy hasta ahora: {_n(f.get('real_hoy'))}"
+               + (f" · meta de hoy {_n(f['meta_hoy'])}" if f.get("meta_hoy") else ""))
+    if f.get("personas_ayer") or f.get("personas_hoy"):
+        out.append(f"• Personas que registraron: ayer {f.get('personas_ayer') or 0} · hoy {f.get('personas_hoy') or 0}")
+    if proy != "TOT":
+        otros = " · ".join(f"{NOM_PROY[p]} {_n(((e.get('proyectos') or {}).get(p) or {}).get('real_acum'))}"
+                           for p in ("MEX", "EXP", "NAC") if p != proy)
+        out.append(f"• Los otros proyectos: {otros}")
+    out.append(f"Fuente: {e.get('fuente')}. Proyecto con la regla de Satélite (lista 86 / OF PE / resto).")
+    return "\n".join(out)
+
+
+def _resp_flujo(d: dict) -> str:
+    F = _flujo(d)
+    if not F.get("etapas"):
+        return "No tengo el flujo por proyecto en este momento (sin conexión a Satélite)."
+    lin = [f"*Flujo de producción* · del {_dm(F.get('desde'))} al {_dm(d.get('hoy'))} (acumulado total · México / Exportación / Nacional)"]
+    for e in F["etapas"]:
+        p = e.get("proyectos") or {}
+        t = p.get("TOT") or {}
+        av = f" ({_p(t.get('vs_meta_fecha'))} de lo que tocaba a la fecha)" if t.get("vs_meta_fecha") is not None else ""
+        lin.append(f"• {e['nombre']}: *{_n(t.get('real_acum'))}*{av} · "
+                   + " / ".join(_n((p.get(k) or {}).get("real_acum")) for k in ("MEX", "EXP", "NAC")))
+    return "\n".join(lin)
+
+
+def _resp_sugerencias(d: dict) -> str:
+    from scm import agente
+    base = agente.texto_como_vamos(d) or ""
+    recs = [r for r in (d.get("recomendaciones") or []) if r][:4]
+    atras = sorted([(e["proyectos"]["TOT"]["vs_meta_fecha"], e["nombre"]) for e in _flujo(d).get("etapas", [])
+                    if ((e.get("proyectos") or {}).get("TOT") or {}).get("vs_meta_fecha") is not None])
+    lin = [base] if base else []
+    if atras:
+        lin.append("Etapas más atrasadas contra lo que tocaba a la fecha: " + " · ".join(f"{n} {_p(v)}" for v, n in atras[:3]))
+    if recs:
+        lin.append("Sugerencias de la Torre:\n" + "\n".join(f"• {r}" for r in recs))
+    return "\n".join(lin) or "No tengo sugerencias en este momento (sin conexión a Satélite)."
 
 
 def _resp_componentes(d: dict, q: str) -> str:
@@ -204,7 +277,13 @@ def _resp_personas(d: dict) -> str:
            for k, e in f["etapas"].items() if e.get("personas")]
     g = f.get("engaste") or {}
     det = " · ".join(f"{GRUPOS[k]} {(g.get(k) or {}).get('asistieron') or 0}" for k in GRUPOS)
-    return f"Personas que marcaron en el reloj · {_dm(f['fecha'])}:\n" + "\n".join(lin) + (f"\nEngaste por turno: {det}" if det else "")
+    reg = []
+    for e in _flujo(d).get("etapas", []):
+        t = (e.get("proyectos") or {}).get("TOT") or {}
+        if e["id"] in ("ENGASTE", "ACONDICIONADO") and (t.get("personas_hoy") or t.get("personas_ayer")):
+            reg.append(f"• {e['nombre']}: hoy {t.get('personas_hoy') or 0} · ayer {t.get('personas_ayer') or 0}")
+    return (f"Personas que marcaron en el reloj · {_dm(f['fecha'])}:\n" + "\n".join(lin) + (f"\nEngaste por turno: {det}" if det else "")
+            + ("\nPersonas que registraron producción en Satélite (digitador):\n" + "\n".join(reg) if reg else ""))
 
 
 def _resp_maquinas(d: dict) -> str:
@@ -233,6 +312,14 @@ def intencion(pregunta: str) -> tuple[str, str | None]:
     if any(k in q for k in ("persona", "asistenc", "operari", "trabajador", "cuantos hay", "gente")) and \
             not any(k in q for k in ("necesit", "falta", "requier")):
         return "personas", None
+    if any(k in q for k in ("flujo", "resumen", "todas las etapas", "todo el proceso", "panorama")):
+        return "flujo", None
+    if any(k in q for k in ("sugerenc", "recomend", "consejo", "que hacemos", "que hago", "que debemos", "como mejorar")):
+        return "sugerencias", None
+    etapa = next((a for a, (_, cl) in {**SOLO_FLUJO, **AREAS}.items() if any(k in q for k in cl)), None)
+    proy = next((p for p, cl in PROYECTO.items() if any(k in q for k in cl)), None)
+    if etapa and (proy or etapa in SOLO_FLUJO) and not (etapa == "pt" and proy):
+        return "area_proyecto", f"{etapa}|{proy or 'TOT'}"
     for c, cl in COMPONENTES.items():
         if any(k in q for k in cl):
             return "componentes", c
@@ -260,6 +347,12 @@ def responder(pregunta: str, d: dict | None, g: dict | None = None) -> tuple[str
         return _resp_componentes(d, q), it, "reglas"
     if it == "personas":
         return _resp_personas(d), it, "reglas"
+    if it == "area_proyecto":
+        return _resp_area_proyecto(d, *arg.split("|")), it, "reglas"
+    if it == "flujo":
+        return _resp_flujo(d), it, "reglas"
+    if it == "sugerencias":
+        return _resp_sugerencias(d), it, "reglas"
     if it == "maquinas":
         return _resp_maquinas(d), it, "reglas"
     from scm import agente

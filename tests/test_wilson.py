@@ -98,3 +98,22 @@ def test_webhooks(monkeypatch):
 
 def test_formato_teams():
     assert wilson.para_teams("*Engaste*\nlinea") == "**Engaste**\n\nlinea"
+
+
+def test_flujo_por_proyecto():
+    d = dict(D)
+    d["directorio"] = dict(D["directorio"], flujo={"desde": "2026-11-01", "etapas": [
+        {"id": "ENGASTE", "nombre": "Engaste", "fuente": "Satélite", "proyectos": {
+            "TOT": {"real_acum": 1000, "meta": 4000, "meta_acum": 2000, "vs_meta_fecha": 0.5, "real_ayer": 90, "personas_ayer": 50},
+            "MEX": {"real_acum": 600, "meta": 2000, "avance": 0.3, "real_ayer": 60, "personas_ayer": 30},
+            "EXP": {"real_acum": 300}, "NAC": {"real_acum": 100}}},
+        {"id": "ENSACHETADO", "nombre": "· de ello ensachetado", "fuente": "mesas 101-103", "proyectos": {"TOT": {"real_acum": 77}}}]})
+    it = wilson.intencion
+    assert it("cuanto engaste de mexico") == ("area_proyecto", "engaste|MEX")
+    assert it("¿Cuánto ensachetado hicimos?") == ("area_proyecto", "ensachetado|TOT")
+    assert it("resumen del flujo")[0] == "flujo" and it("dame sugerencias")[0] == "sugerencias"
+    assert it("¿Cuánto PT llevamos de México?") == ("componentes", "mexico")
+    t, _, _ = wilson.responder("cuanto engaste de mexico", d)
+    assert "*600* de 2,000" in t and "30" in t and "Exportación 300" in t
+    t, _, _ = wilson.responder("resumen del flujo", d)
+    assert "*1,000*" in t and "600 / 300 / 100" in t
