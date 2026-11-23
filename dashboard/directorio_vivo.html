@@ -73,6 +73,15 @@ svg{display:block;width:100%;height:auto}svg text{fill:var(--muted);font-size:10
 #tip{position:fixed;pointer-events:none;z-index:9;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);border-radius:8px;padding:6px 9px;font-size:12px;display:none;max-width:280px}
 details summary{cursor:pointer;color:var(--s1);font-size:12.5px;font-weight:600;margin-top:8px}
 .carga{padding:40px;text-align:center;color:var(--muted)}
+/* flujo por proyecto */
+.flow{display:flex;gap:6px;align-items:stretch;overflow-x:auto;padding-bottom:4px}
+.flow .st2{flex:1 0 118px;border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--surface-2);min-width:118px}
+.flow .st2 h4{margin:0;font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
+.flow .st2 b{display:block;font-size:18px;font-variant-numeric:tabular-nums;color:var(--brand-dark)}
+.flow .st2 small{display:block;font-size:11px;color:var(--muted)}.flow .ar{align-self:center;color:var(--muted);font-size:18px}
+.flow .st2.bad{background:var(--bad-bg)}.flow .st2.ok{background:var(--good-bg)}.flow .st2.blue{background:var(--blue-bg)}
+table.fm th.pj{writing-mode:horizontal-tb;text-align:left;background:var(--surface);color:var(--brand-dark);font-size:13px}
+table.fm td.lb{color:var(--ink-2);font-weight:600}table.fm tr.pjsep td{border-top:2px solid var(--brand)}
 @media print{.top nav{display:none}section.card{break-inside:avoid}}
 </style>
 </head>
@@ -129,6 +138,7 @@ function pintar(){const M=D.meta||{},CV=D.como_vamos||{},V=CV.veredicto||{},R=D.
    +(M.componentes||[]).map(c=>`<div class="proy"><h3>${esc(c.nombre)}</h3><div class="m">${fmt(c.meta)}</div>
      <div class="bar" role="img" aria-label="${pct(c.pct)}"><i style="width:${Math.min(100,(c.pct||0)*100)}%"></i></div>
      <div class="vf"><span>Vamos <b class="good">${fmt(c.vamos)}</b> · ${pct(c.pct)}</span><span>Falta <b class="bad">${fmt(c.falta)}</b></span></div></div>`).join("")+`</div></section>`;
+  h+=flujo(R.flujo||{});
   // alerta + qué hacemos
   const A=D.alerta||{},cap=CV.capacidad||{},tot=R.totales||[];
   const peor=[...tot].filter(t=>nz(t.pct)).sort((a,b)=>a.pct-b.pct)[0];
@@ -145,6 +155,29 @@ function pintar(){const M=D.meta||{},CV=D.como_vamos||{},V=CV.veredicto||{},R=D.
   $("#app").innerHTML=h;
   const s=$("#sim-sel");if(s){s.value=SIM;s.onchange=()=>{SIM=+s.value;$("#sim-det").innerHTML=simDetalle(R)}}
 }
+
+/* ---------- flujo por proyecto (Total / México / Exportación / Nacional × etapa) ---------- */
+function flujo(F){const E=F.etapas||[],P=F.proyectos||[];if(!E.length)return F.error?`<section class="card"><h2>Flujo por proyecto</h2><p class="note bad">${esc(F.error)}</p></section>`:"";
+  const v=(e,p,k)=>((e.proyectos||{})[p]||{})[k];
+  const strip=E.map((e,i)=>{const t=e.proyectos.TOT||{},r=t.vs_meta_fecha;
+    return (i?`<span class="ar">→</span>`:"")+`<div class="st2 ${nz(r)?cls(r):""}" data-tip="${esc(e.fuente)}<br>México ${fmt(v(e,"MEX","real_acum"))} · Exportación ${fmt(v(e,"EXP","real_acum"))} · Nacional ${fmt(v(e,"NAC","real_acum"))}">
+      <h4>${esc(e.nombre)}</h4><b>${fmtM(t.real_acum)}</b><small>${nz(t.meta)?`${pct(t.avance)} de ${fmtM(t.meta)}`:"sin meta en 01.Original"}</small>
+      <small>ayer ${fmt(t.real_ayer)} · hoy ${fmt(t.real_hoy)}</small></div>`}).join("");
+  const filas=[["Meta","meta"],["Meta acum. a la fecha","meta_acum"],["Meta hoy","meta_hoy"],["Real acum. a la fecha","real_acum"],
+    ["Real hoy","real_hoy"],["Real ayer","real_ayer"],["Avance vs meta a la fecha","vs_meta_fecha","pct"],["Meta personas (por día)","meta_personas"],
+    ["Personas que registraron hoy","personas_hoy"],["Personas que registraron ayer","personas_ayer"],["Asistencia hoy (Satélite)","asistencia_hoy"],
+    ["Meta eficiencia","eficiencia_meta","pct"],["Real eficiencia (acum.)","eficiencia","pct0"]];
+  let t=`<div class="tw" style="max-height:640px"><table class="fm"><thead><tr><th>Proyecto</th><th>Concepto</th>${E.map(e=>`<th data-tip="${esc(e.fuente)}">${esc(e.nombre)}</th>`).join("")}</tr></thead><tbody>`;
+  P.forEach(p=>{const fs=filas.filter(f=>E.some(e=>nz(v(e,p.id,f[1]))));
+    fs.forEach((f,i)=>{t+=`<tr class="${i===0?"pjsep":""}">${i===0?`<th class="pj" rowspan="${fs.length}">${esc(p.nombre)}</th>`:""}<td class="lb">${f[0]}</td>`
+      +E.map(e=>{const x=v(e,p.id,f[1]);if(!nz(x))return"<td>—</td>";
+        if(f[2]==="pct")return`<td><span class="st ${cls(x)}">${pct(x)}</span></td>`;
+        if(f[2]==="pct0")return`<td>${pct(x)}</td>`;return`<td>${fmt(x)}</td>`}).join("")+`</tr>`})});
+  t+=`</tbody></table></div>`;
+  return `<section class="card"><h2>Flujo de producción por proyecto <small>del ${dm(F.desde)} al ${dm(F.hoy)} · cada etapa en vivo de Satélite / Kardex · pase el mouse para ver la fuente</small></h2>
+   <div class="flow" style="margin:8px 0 12px">${strip}</div>${t}
+   <p class="note">${esc(F.regla||"")}</p>
+   ${(F.faltantes||[]).length?`<details><summary>Qué falta en la base de datos para completar el flujo</summary><ul class="note">${F.faltantes.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`:""}</section>`}
 
 /* ---------- 1. pulso diario: % del plan por área y día ---------- */
 function pulso(R){const E=R.etapas||[],L=R.dias||[];if(!L.length)return"";
