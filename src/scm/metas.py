@@ -37,20 +37,22 @@ def leer_original(ruta: Path) -> dict | None:
     except Exception:
         return None
     filas = list(ws.iter_rows(min_row=1, max_row=min(ws.max_row or 200, 250), max_col=4, values_only=True))
-    # el bloque «Resumen»: la ÚLTIMA aparición de cada etiqueta con un número en la columna B
+    etiquetas = [_txt(f[0]) if f else "" for f in filas]
+    # SOLO el bloque «Resumen»: desde la celda «Resumen» hasta «Gran total». Debajo hay otros cuadros
+    # («Objetivo» Noviembre / Diciembre, porcentajes) que también tienen filas «Mexico» y no son la meta (23/11).
+    ini = next((i for i, e in enumerate(etiquetas) if e == "resumen"), 0)
+    fin = next((i for i in range(ini, len(filas)) if etiquetas[i] == "gran total"), len(filas) - 1)
     out = {}
-    for fila in filas:
-        if not fila or len(fila) < 2:
+    for fila, etiqueta in zip(filas[ini:fin + 1], etiquetas[ini:fin + 1]):
+        if not fila or len(fila) < 2 or isinstance(fila[1], bool) or not isinstance(fila[1], (int, float)):
             continue
-        etiqueta, valor = _txt(fila[0]), fila[1]
-        if not isinstance(valor, (int, float)):
-            continue
+        valor = float(fila[1])
         for k, et, _, _ in COMPONENTES:
-            if etiqueta == et or (k == "imprevistos" and etiqueta.startswith("imprevistos")):
-                out[k] = float(valor)
+            if k not in out and (etiqueta == et or (k == "imprevistos" and etiqueta.startswith("imprevistos"))):
+                out[k] = valor
         if etiqueta == "gran total":
-            out["total"] = float(valor)
-    if not all(k in out for k in DEFECTO):
+            out["total"] = valor
+    if not all(k in out for k in DEFECTO) or any(0 < out[k] < 1 for k in DEFECTO):  # un % no es una meta en und
         return None
     return out
 
