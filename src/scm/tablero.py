@@ -256,9 +256,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             for f, v in en.groupby("f").cantidad.sum().items():
                 if v:
                     real.setdefault("ENCAJADO", {})[f] = float(v)
-            seg = _segmento_of(g)
-            en["seg"] = en.lote.astype(str).str.strip().map(seg).fillna("SIN_OF_EN_PCP")
-            en["seg"] = _mexico_por_cliente(en, "seg")
+            en["seg"] = _segmento_pt(en, g)
             out["pt_lote"] = en
             for (f, s), v in en.groupby(["f", "seg"]).cantidad.sum().items():
                 out["pt_seg"].setdefault(s, {})[f] = float(v)
@@ -294,6 +292,21 @@ def _segmento_of(g: dict) -> dict:
         else:
             out[of_] = "EXPORTACION" if metas._txt(canal.get(of_, "")).startswith("export") else "NACIONAL"
     return out
+
+
+PROYECTO_SEG = {"MEX": "LICITACION_MX", "EXP": "EXPORTACION", "NAC": "NACIONAL"}
+
+
+def _segmento_pt(en: pd.DataFrame, g: dict) -> pd.Series:
+    """Segmento del PT por lote. Regla oficial de Satélite (columna proyecto de 14_entregado_almacen_lote.sql):
+    México = pedido en TBDConfiguracion 86 'PEDIDO', exportación = lote PE…, nacional = el resto.
+    Sin esa columna (SQL antiguo) vuelve a la regla anterior: PCP + código de cliente."""
+    if "proyecto" in en:
+        p = en.proyecto.astype(str).str.strip().str.upper().map(PROYECTO_SEG)
+        if p.notna().any():
+            return p.fillna("NACIONAL")
+    seg = en.lote.astype(str).str.strip().map(_segmento_of(g)).fillna("SIN_OF_EN_PCP")
+    return _mexico_por_cliente(en.assign(seg=seg), "seg")
 
 
 def _mexico_por_cliente(df: pd.DataFrame, col: str) -> pd.Series:
@@ -1158,11 +1171,12 @@ def datos(g: dict, generado: str = "") -> dict:
         nac = ["NACIONAL", "SIN_OF_EN_PCP"]
         vam = {"mexico": suma(["LICITACION_MX"], parte.INICIO, parte.FIN_PT), "nov_nac": suma(nac, *nov),
                "nov_exp": suma(["EXPORTACION"], *nov), "dic_nac": suma(nac, *dic), "dic_exp": suma(["EXPORTACION"], *dic)}
-        k = "Kardex en vivo: entregado a almacén por lote (= OF), segmento y canal del UNIFICADO PCP"
+        k = "Kardex en vivo: entregado a almacén por lote (= OF); proyecto según Satélite (TBDConfiguracion 86)"
         sin_of = sum(ps.get("SIN_OF_EN_PCP", {}).values())
-        notas = {"mexico": f"PT de OF México desde el 02/11 · {k}; en proceso = engastado de México",
-                 "nov_nac": f"PT de OF no México con canal distinto de Exportación (incluye {sin_of:,.0f} und de lotes sin OF en el PCP) · {k}",
-                 "nov_exp": f"PT de OF con canal Exportación en noviembre · {k}",
+        notas = {"mexico": f"PT de pedidos México (lista Satélite TBDConfiguracion 86 'PEDIDO') desde el 02/11 · {k}; en proceso = engastado de México",
+                 "nov_nac": "PT nacional: lotes que no son México ni PE…"
+                            + (f" (incluye {sin_of:,.0f} und de lotes sin OF en el PCP)" if sin_of else "") + f" · {k}",
+                 "nov_exp": f"PT exportación: lotes PE… que no son pedidos México, noviembre · {k}",
                  "dic_nac": f"Desde el 01/12 · {k}", "dic_exp": f"Desde el 01/12 · {k}"}
     exceso = sum(max(0.0, vam[c["id"]] - c["meta"]) for c in mt["componentes"] if c["id"] in vam and c["id"] != "mexico")
     vam["imprevistos"] = exceso

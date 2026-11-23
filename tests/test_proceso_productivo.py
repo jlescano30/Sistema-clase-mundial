@@ -229,3 +229,12 @@ def test_como_vamos_semana_proyeccion_y_capacidad():
     assert k["und_engastador"] == 2_000 and k["engastadores_hoy"] == 50
     assert k["engastadores_necesarios"] == 100 and k["faltan_engastadores"] == 50 and k["turnos_necesarios"] == 3
     assert not c["veredicto"]["cumple"] and c["dias"][-1]["en_curso"]
+
+
+def test_pt_proyecto_regla_satelite():
+    """PT por lote: manda la columna proyecto (México = pedido en TBDConfiguracion 86, EXP = lote PE…), no el PCP."""
+    en = tablero.pd.DataFrame({"lote": ["PE1", "PE2", "NA1", "X"], "cliente_id": [24326, 24326, 7, 7],
+                               "proyecto": ["MEX", "EXP", "NAC", None]})
+    assert list(tablero._segmento_pt(en, {})) == ["LICITACION_MX", "EXPORTACION", "NACIONAL", "NACIONAL"]
+    viejo = en.drop(columns="proyecto")   # SQL antiguo: vuelve a la regla PCP + cliente
+    assert list(tablero._segmento_pt(viejo, {})) == ["SIN_OF_EN_PCP"] * 4
