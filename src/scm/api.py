@@ -222,15 +222,86 @@ def pagina_tablero():
 
 
 _TABLERO: dict = {}  # último cálculo del tablero (lo reutilizan el asistente y las alertas sin volver a consultar)
+# El cálculo se guarda también en disco (data/ es un volumen compartido): lo ven los 2 workers de uvicorn y el job, y
+# sobrevive a un reinicio del contenedor. Las páginas abren al instante con el último cálculo y, si tiene más de
+# FRESCO_MIN minutos, se recalcula en segundo plano (un solo cálculo a la vez gracias al candado en disco).
+CACHE_TABLERO = ROOT / "data" / "gold" / "tablero_vivo.json"
+CANDADO_TABLERO = ROOT / "data" / ".tablero.lock"
+FRESCO_MIN = int(os.environ.get("SCM_TABLERO_FRESCO_MIN", "5"))
+
+
+def _tablero_disco() -> None:
+    """Carga en memoria el cálculo guardado en disco si es más nuevo que el que tiene este worker."""
+    import json
+    try:
+        m = CACHE_TABLERO.stat().st_mtime
+        if m > _TABLERO.get("t", 0):
+            _TABLERO.update(datos=json.loads(CACHE_TABLERO.read_text(encoding="utf-8")), t=m)
+    except (OSError, ValueError):
+        pass
+
+
+def _candado() -> bool:
+    import time
+    CANDADO_TABLERO.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if CANDADO_TABLERO.exists() and time.time() - CANDADO_TABLERO.stat().st_mtime > 15 * 60:
+            CANDADO_TABLERO.unlink()  # de un cálculo que murió
+        os.close(os.open(CANDADO_TABLERO, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        return True
+    except OSError:
+        return False
+
+
+def calcular_tablero() -> dict:
+    """Recalcula el tablero (lectura en vivo), lo deja en memoria y en disco. Lo usan la API y el job."""
+    from scm import tablero
+    return guardar_tablero(tablero.datos(gold.tablas(), gold.generado()))
+
+
+def guardar_tablero(datos: dict) -> dict:
+    """Deja un cálculo del tablero en memoria y en disco (también lo llama el job al final de cada corrida)."""
+    import json
+    import time
+    from fastapi.encoders import jsonable_encoder
+    d = jsonable_encoder(datos)
+    _TABLERO.update(datos=d, t=time.time())
+    try:
+        CACHE_TABLERO.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CACHE_TABLERO.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, CACHE_TABLERO)
+    except OSError:
+        pass
+    return d
+
+
+def _recalcular_en_fondo() -> None:
+    import threading
+    if not _candado():
+        return  # otro worker / el job ya está calculando
+
+    def run():
+        try:
+            calcular_tablero()
+        except Exception:
+            pass
+        finally:
+            CANDADO_TABLERO.unlink(missing_ok=True)
+    threading.Thread(target=run, daemon=True).start()
 
 
 def tablero_actual(max_min: int = 15) -> dict | None:
-    """Último /api/tablero si tiene menos de `max_min` minutos; si no, lo recalcula (lectura en vivo, ~1-2 min)."""
+    """Último cálculo del tablero, al instante. Si tiene más de FRESCO_MIN minutos se recalcula en segundo plano;
+    solo si no hay ninguno (primera vez) se espera el cálculo. `max_min` se conserva por compatibilidad."""
     import time
-    if _TABLERO.get("datos") and time.time() - _TABLERO.get("t", 0) < max_min * 60:
+    _tablero_disco()
+    if _TABLERO.get("datos"):
+        if time.time() - _TABLERO.get("t", 0) > min(max_min, FRESCO_MIN) * 60:
+            _recalcular_en_fondo()
         return _TABLERO["datos"]
     try:
-        return api_tablero()
+        return api_tablero(nuevo=True)
     except Exception:  # sin producción en vivo: el asistente sigue con el Gold
         return _TABLERO.get("datos")
 
@@ -243,19 +314,33 @@ def api_alerta():
 
 
 @app.get("/api/tablero")
-def api_tablero():
-    """Meta 05/01: vamos / falta, alerta, flujo, debimos vs hicimos por área, backlog, personas, parte y simulación."""
+def api_tablero(nuevo: bool = False):
+    """Meta 05/01: vamos / falta, alerta, flujo, debimos vs hicimos por área, backlog, personas, parte y simulación.
+
+    Sin `nuevo`: el último cálculo al instante (y se refresca en segundo plano si está viejo).
+    nuevo=1 (botón «Actualizar»): recalcula ahora con producción en vivo (~30 s) y espera el resultado."""
     import time
-    from scm import tablero
-    d = tablero.datos(gold.tablas(), gold.generado())
-    _TABLERO.update(datos=d, t=time.time())
-    return d
+    if not nuevo:
+        return tablero_actual()
+    pedido, espera = time.time(), time.time() + 180
+    tengo = _candado()
+    while not tengo and time.time() < espera:  # ya hay un cálculo en curso: se espera ese mismo en vez de lanzar otro
+        time.sleep(1)
+        _tablero_disco()
+        if _TABLERO.get("t", 0) >= pedido - 60:  # terminó un cálculo que empezó hace poco: sirve
+            return _TABLERO["datos"]
+        tengo = _candado()
+    try:
+        return calcular_tablero()
+    finally:
+        if tengo:
+            CANDADO_TABLERO.unlink(missing_ok=True)
 
 
 @app.get("/api/directorio")
 def api_directorio(nuevo: bool = False):
     """Lo que ve el Directorio (subconjunto de /api/tablero; reutiliza el último cálculo de menos de 15 min)."""
-    d = api_tablero() if nuevo else tablero_actual(15)
+    d = api_tablero(nuevo=True) if nuevo else tablero_actual(15)
     if not d:
         raise HTTPException(503, "Tablero no disponible")
     cv = d.get("como_vamos") or {}
@@ -274,7 +359,7 @@ def pagina_ciclo():
 @app.get("/api/ciclo")
 def api_ciclo(nuevo: bool = False):
     """Ciclo de vida E2E (mismo cálculo que el Directorio; reutiliza el último tablero de menos de 15 min)."""
-    d = api_tablero() if nuevo else tablero_actual(15)
+    d = api_tablero(nuevo=True) if nuevo else tablero_actual(15)
     if not d:
         raise HTTPException(503, "Tablero no disponible")
     return {"hoy": d.get("hoy"), "vivo": d.get("vivo"), **((d.get("directorio") or {}).get("ciclo_e2e") or {})}

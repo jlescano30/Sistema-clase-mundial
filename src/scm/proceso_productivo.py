@@ -178,12 +178,54 @@ def leer_archivo(ruta: Path, hoy: dt.date) -> dict:
     return out
 
 
+# Abrir cada Excel con openpyxl (dos veces: fórmulas y valores) tarda de 10 a 40 s por archivo y son 15: el tablero
+# tardaba minutos solo en esto. Se guarda lo leído por (archivo, fecha de modificación, tamaño, hoy): solo se vuelve a
+# leer el Excel que cambió. La caché vive en data/ (volumen compartido por la API, sus workers y el job).
+CACHE_LECTURA = ROOT / "data" / ".cache_proceso_productivo.pkl"
+_VERSION_CACHE = 1  # subir si cambia leer_archivo()
+
+
+def _cargar_cache() -> dict:
+    import pickle
+    try:
+        c = pickle.loads(CACHE_LECTURA.read_bytes())
+        return c if isinstance(c, dict) and c.get("_v") == _VERSION_CACHE else {"_v": _VERSION_CACHE}
+    except Exception:  # no existe / corrupta / de otra versión: se vuelve a leer
+        return {"_v": _VERSION_CACHE}
+
+
+def _guardar_cache(c: dict) -> None:
+    import pickle
+    try:
+        CACHE_LECTURA.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CACHE_LECTURA.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_bytes(pickle.dumps(c))
+        os.replace(tmp, CACHE_LECTURA)
+    except OSError:  # sin permiso de escritura: funciona igual, solo más lento
+        pass
+
+
 def leer(dir_: Path | None = None, hoy: dt.date | None = None) -> list[dict]:
     d = dir_ or carpeta()
     hoy = hoy or dt.date.today()
     if not d.exists():
         return []
-    return [leer_archivo(p, hoy) for p in sorted(d.glob("*.xls[xm]")) if not p.name.startswith(("~$", "."))]
+    cache, out, cambio = _cargar_cache(), [], False
+    for p in sorted(d.glob("*.xls[xm]")):
+        if p.name.startswith(("~$", ".")):
+            continue
+        st = p.stat()
+        clave = (str(p.resolve()), st.st_mtime, st.st_size, hoy.isoformat())
+        r = cache.get(p.name)
+        if not (r and r[0] == clave):
+            r = (clave, leer_archivo(p, hoy))
+            if not str(r[1].get("aviso") or "").startswith("No se pudo abrir"):
+                cache[p.name] = r  # un archivo a medio bajar no se guarda: se reintenta en la próxima lectura
+                cambio = True
+        out.append(r[1])
+    if cambio:
+        _guardar_cache(cache)
+    return out
 
 
 # ------------------------------------------------------------------ SharePoint (Graph)
@@ -221,7 +263,7 @@ def sincronizar(dir_: Path | None = None) -> dict:
         return {"ok": False, "descargados": 0, "error": str(ex)[:200]}
 
 
-def obtener(hoy: dt.date | None = None, cada_s: int = 120) -> dict:
+def obtener(hoy: dt.date | None = None, cada_s: int = 300) -> dict:
     """Sincroniza (como mucho cada 2 min) y lee. {archivos, sync, carpeta}. Lo usa el tablero en cada «Actualizar»."""
     if _ESTADO["resultado"] is not None and _ESTADO["hasta"] > time.time():
         return _ESTADO["resultado"]
