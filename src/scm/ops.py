@@ -60,6 +60,7 @@ CONSULTAS = {
     "ciclo_pedido_of": "26_ciclo_pedido_of.sql",
     "mexico_claves": "27_mexico_claves.sql",
     "mexico_faltantes": "28_mexico_faltantes.sql",
+    "mp_torre": "29_mp_torre.sql",
 }
 PARAMETROS = "DECLARE @desde date = ?, @hasta date = ?;"
 RX_PARAM = re.compile(r"--\s*<parametros>.*?--\s*</parametros>", re.S | re.I)

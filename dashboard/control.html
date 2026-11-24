@@ -347,7 +347,7 @@ function vLoteo(q){const ce=CE(),lo=(ce.loteo||[]).find(x=>x.id===P)||{},sl=(ce.
   <div class="grid g6">${kpi("Pedido",n0(lo.pedida),`${n0(lo.lineas)} líneas`)}${kpi("Loteado (OF)",n0(lo.loteado),pc(div(lo.loteado,lo.pedida)),"good")}
    ${kpi("Sin lote",n0(lo.sin_lote),`${n0(lo.lineas_sin_lote)} líneas`,"bad")}${kpi("Listas para lotear",n0(lo.uds_completa),`${n0(lo.lineas_completa)} líneas con toda la MP`)}
    ${kpi("Falta materia prima",n0(lo.uds_falta),`${n0(lo.lineas_falta)} líneas`,lo.lineas_falta?"bad":"")}${kpi("Sin análisis de MP",n0(lo.uds_sin_analisis),`${n0(lo.lineas_sin_analisis)} líneas`)}</div>
-  <p class="note">Por qué no se lotea: México = tablas RptMex_* (job del ERP, carga ${esc((mx||{}).carga_rptmex||"—")}); todos los proyectos = resultados de la query V2 de MP ${v2.ok?`(carga ${esc(v2.carga||"")})`:"<span class='al'>(aún no cargados: copiar los Excel V2 a SharePoint «0.Datos/MP» o programar el job RptTorre_MP)</span>"}.</p>
+  <p class="note">Por qué no se lotea: México = tablas RptMex_* (job del ERP, carga ${esc((mx||{}).carga_rptmex||"—")}); todos los proyectos = resultados de la query V2 de MP ${v2.ok?`(${v2.fuente==="sql"?"job RptTorre_MP":"Excel de SharePoint 0.Datos/MP"}, carga ${esc(v2.carga||"")})`:"<span class='al'>(aún no cargados: copiar los Excel V2 a SharePoint «0.Datos/MP» o programar el job RptTorre_MP)</span>"}.</p>
   <h3>Líneas de pedido sin lote</h3>
   ${tabla("t-sl",[["Proyecto",r=>tag(r.proyecto)],["Pedido",r=>esc(r.pedido)],["Lín.",r=>n0(r.linea),"n"],["Ítem",r=>esc(r.item)],["Cod. sutura",r=>esc(r.codsut||"")],
     ["Pedido (uds)",r=>n0(r.pedida),"n",r=>r.pedida],["Requerida",r=>r.vencida?`<span class="al">${dm(r.fecha_requerida)}</span>`:dm(r.fecha_requerida),"",r=>r.fecha_requerida||""],

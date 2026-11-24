@@ -425,7 +425,7 @@ def construir(ciclo: pd.DataFrame, claves: pd.DataFrame | None = None, faltantes
             "proyectos": proyectos, "mexico": mx, "faltantes": falt, "sin_lote": sin_lote,
             "loteo": _loteo(sin_lote, ciclo), "pedidos": _pedidos(ciclo, ofs, hoy), "ofs": _of_lista(ofs, hoy),
             "oc": {"archivo": oc.get("archivo"), "modificado": oc.get("modificado"), "resumen": oc.get("resumen", [])},
-            "mp_v2": {"ok": bool(mp and mp.get("ok")), "carga": (mp or {}).get("carga"),
+            "mp_v2": {"ok": bool(mp and mp.get("ok")), "carga": (mp or {}).get("carga"), "fuente": torre.get("mp_fuente"),
                       "archivos": (mp or {}).get("archivos", [])},
             "reglas": ["Proyecto con la regla de Satélite: lista 86 = México, OF PE = Exportación, resto Nacional "
                        "(línea sin OF: TipoVenta EXP = Exportación).",
