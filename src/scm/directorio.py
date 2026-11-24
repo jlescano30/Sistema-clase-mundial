@@ -46,7 +46,7 @@ def cuadro(path: Path) -> dict:
         return {}
     v = pd.read_excel(path, sheet_name="Diseño vista general", header=None)
     out = {"archivo": path.name, "modificado": dt.datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d %H:%M")}
-    col0 = v[0].astype(str).str.upper()
+    col0 = v[0].fillna("").astype(str).str.upper()  # pandas 3: astype(str) deja los vacíos como NaN
     for clave, patron in (("total", "DISTRIBUCIÓN TOTAL"), ("primera", "1° ENTREGA")):
         ini = next((i for i, s in col0.items() if patron in s), None)
         if ini is None:

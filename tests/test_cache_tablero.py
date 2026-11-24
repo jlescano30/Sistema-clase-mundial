@@ -65,3 +65,16 @@ def test_lectura_excel_cacheada_por_archivo(tmp_path, monkeypatch):
     assert leidos[-1] == "07.Enrollado.xlsx" and len(leidos) == 3   # solo el que cambió
     pp.leer(d, hoy + dt.timedelta(days=1))
     assert len(leidos) == 5                     # otro día: la regla «tecleado hasta ayer» cambia, se relee
+
+
+def test_sin_nan_para_json(tmp_path, monkeypatch):
+    import json
+    import math
+    import numpy as np
+    import pandas as pd
+    d = {"a": float("nan"), "b": [1.0, np.float64("nan"), math.inf], "c": {"d": pd.NaT, "e": "x", "f": 2}}
+    assert tablero.sin_nan(d) == {"a": None, "b": [1.0, None, None], "c": {"d": None, "e": "x", "f": 2}}
+    monkeypatch.setattr(api, "CACHE_TABLERO", tmp_path / "t.json")
+    monkeypatch.setattr(api, "_TABLERO", {})
+    json.dumps(api.guardar_tablero(d), allow_nan=False)          # lo que exige la respuesta de FastAPI
+    assert "NaN" not in tablero.html({"x": float("nan")}).split("/*__DATA__*/")[-1][:50]

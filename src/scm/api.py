@@ -264,7 +264,8 @@ def guardar_tablero(datos: dict) -> dict:
     import json
     import time
     from fastapi.encoders import jsonable_encoder
-    d = jsonable_encoder(datos)
+    from scm.tablero import sin_nan
+    d = sin_nan(jsonable_encoder(sin_nan(datos)))  # la respuesta JSON de FastAPI rechaza NaN (error 500)
     _TABLERO.update(datos=d, t=time.time())
     try:
         CACHE_TABLERO.parent.mkdir(parents=True, exist_ok=True)
