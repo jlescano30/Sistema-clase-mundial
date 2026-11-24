@@ -659,11 +659,10 @@ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{document.que
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.id==="t-"+b.dataset.t))});
 
 $("#refrescar").onclick=async()=>{const b=$("#refrescar");if(location.protocol==="file:"){alert("Para actualizar abra la app (http://servidor:8080/tablero) o ejecute scripts\\actualizar_torre.ps1");return}
-  b.disabled=true;let r=await fetch("/api/actualizar",{method:"POST",headers:KEY()?{"X-Api-Key":KEY()}:{}});
-  if(r.status===401){const k=prompt("Clave de la API (SCM_API_KEY):");if(!k){b.disabled=false;return}try{sessionStorage.setItem("scm_key",k)}catch(e){}r=await fetch("/api/actualizar",{method:"POST",headers:{"X-Api-Key":k}})}
-  const t0=Date.now(),paso=async()=>{const e=await fetch("/api/actualizar").then(x=>x.json()).catch(()=>({corriendo:true}));
-    if(e.corriendo){b.textContent=`⟳ Actualizando… ${Math.round((Date.now()-t0)/1000)} s`;return setTimeout(paso,3000)}
-    b.disabled=false;b.textContent=e.ok?"⟳ Actualizar":"⟳ Error (ver /api/actualizar)";if(e.ok)await cargar()};setTimeout(paso,1500)};
+  // Recalcula solo lo que sale de producción en vivo (~30 s). El Gold, el PCP y los Excel los refresca el job cada 30 min.
+  b.disabled=true;const t0=Date.now(),reloj=setInterval(()=>b.textContent=`⟳ Actualizando… ${Math.round((Date.now()-t0)/1000)} s`,1000);
+  try{const r=await fetch("/api/tablero?nuevo=1");if(!r.ok)throw new Error(r.status);D=await r.json();pintar();b.textContent="⟳ Actualizar"}
+  catch(e){b.textContent="⟳ Error, reintente"}finally{clearInterval(reloj);b.disabled=false}};
 
 function pintar(){const V=D.vivo||{};$("#sub").innerHTML=`Datos al ${dm(D.hoy)} · `+(V.ok
     ?`producción en vivo ${esc(V.hora||"")}<span class="fuente vivo">● Producción</span>`

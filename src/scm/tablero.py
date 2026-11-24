@@ -1444,8 +1444,15 @@ def main():
     a = ap.parse_args()
     s = GoldStore()
     out = Path(a.salida)
-    out.write_text(html(datos(s.tablas(), s.generado())), encoding="utf-8")
+    d = datos(s.tablas(), s.generado())
+    out.write_text(html(d), encoding="utf-8")
     print(f"OK {out}")
+    try:  # el mismo cálculo queda como caché de /api/tablero: la página abre al instante con datos frescos
+        from scm import api
+        api.guardar_tablero(d)
+        print(f"OK {api.CACHE_TABLERO}")
+    except Exception as ex:
+        print(f"Aviso: no se guardó la caché del tablero: {ex}")
 
 
 if __name__ == "__main__":
