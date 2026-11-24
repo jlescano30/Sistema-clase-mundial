@@ -265,6 +265,31 @@ def api_directorio(nuevo: bool = False):
             "directorio": d.get("directorio") or {}}
 
 
+@app.get("/ciclo")
+def pagina_ciclo():
+    """Ciclo de vida E2E: pedido → loteo → PCP → dispensado → engaste → … → PT, por proyecto y por clave de México."""
+    return FileResponse(WEB / "ciclo_e2e.html")
+
+
+@app.get("/api/ciclo")
+def api_ciclo(nuevo: bool = False):
+    """Ciclo de vida E2E (mismo cálculo que el Directorio; reutiliza el último tablero de menos de 15 min)."""
+    d = api_tablero() if nuevo else tablero_actual(15)
+    if not d:
+        raise HTTPException(503, "Tablero no disponible")
+    return {"hoy": d.get("hoy"), "vivo": d.get("vivo"), **((d.get("directorio") or {}).get("ciclo_e2e") or {})}
+
+
+@app.get("/api/ciclo/excel")
+def api_ciclo_excel():
+    from fastapi.responses import Response
+    from scm import ciclo_e2e
+    c = api_ciclo()
+    nombre = f"Ciclo_E2E_Pedido_PT_{c.get('hoy') or dt.date.today()}.xlsx"
+    return Response(ciclo_e2e.excel(c), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
+
+
 @app.get("/monitor")
 def pagina_monitor():
     return FileResponse(WEB / "monitor.html")

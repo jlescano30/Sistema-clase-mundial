@@ -52,7 +52,11 @@ MENU = ("Soy *Wilson*, de la Torre de Control. Pregúntame, por ejemplo:\n"
         "• ¿Cuánto engaste de México / exportación / nacional?\n• ¿Cuánto ensachetado hicimos?\n"
         "• Resumen del flujo (todas las etapas por proyecto)\n"
         "• ¿Quién es el líder de engaste noche?\n• ¿Cuántas personas hay hoy en engaste y en acondicionado?\n"
-        "• ¿Qué hacemos para cumplir? / dame sugerencias")
+        "• ¿Qué hacemos para cumplir? / dame sugerencias\n"
+        "• Ciclo de México (pedido → lote → PCP → dispensado → … → PT)\n"
+        "• ¿Cuánto falta lotear de México y por qué? / ¿qué materia prima falta?\n"
+        "• Clave 060.841.0882 (todo el ciclo de una clave)")
+RX_CLAVE = re.compile(r"\b(\d{3}\.\d{3}\.\d{4})\b|\bclave\s+([0-9.]{3,12})")
 # etapa del flujo por proyecto (Directorio › «Flujo de producción por proyecto»)
 FLUJO = {"engaste": "ENGASTE", "acondicionado": "ACONDICIONADO", "esterilizado": "ESTERILIZADO", "secado": "SECADO", "pt": "PT",
          "ensachetado": "ENSACHETADO", "programado": "PROGRAMADO", "cc": "CC"}
@@ -243,6 +247,84 @@ def _resp_flujo(d: dict) -> str:
     return "\n".join(lin)
 
 
+def _ciclo(d: dict) -> dict:
+    return (d.get("directorio") or {}).get("ciclo_e2e") or {}
+
+
+SIN_CICLO = "No tengo el ciclo de pedidos en este momento (sin conexión al ERP / Satélite). Intenta en unos minutos."
+
+
+def _resp_ciclo(d: dict, proy: str) -> str:
+    C = _ciclo(d)
+    pr = next((p for p in C.get("proyectos", []) if p["id"] == proy), None)
+    if not C.get("ok") or not pr:
+        return SIN_CICLO
+    lin = [f"*Ciclo de vida · {pr['nombre']}* (pedido → PT, acumulado de los pedidos en curso al {_dm(C.get('hoy'))})"]
+    for e in pr["etapas"]:
+        extra = "" if e.get("falta") is None else (f" ({_p(e['pct'])}" + (f", falta {_n(e['falta'])})" if e["falta"] else ")"))
+        lin.append(f"• {e['nombre']}: *{_n(e['uds'])}*{extra}" + (f" · {e['ofs']} OF" if e.get("ofs") else ""))
+    dn = sorted([x for x in pr["donde"] if x["ofs"] and x["id"] != "PT"], key=lambda x: -x["ofs"])[:3]
+    if dn:
+        lin.append("OF en proceso hoy (etapa más avanzada): " + " · ".join(f"{x['nombre']} {x['ofs']}" for x in dn))
+    lin.append("Detalle por clave y por qué no se lotea: /ciclo de la Torre.")
+    return "\n".join(lin)
+
+
+def _resp_loteo(d: dict, proy: str) -> str:
+    C = _ciclo(d)
+    if not C.get("ok"):
+        return SIN_CICLO
+    M = C.get("mexico")
+    if proy == "MEX" and M:
+        e = M["estados"]
+        lin = [f"*México · loteo de la 1.ª entrega* ({M['claves']} claves, requerido {_n(M['requerido'])})",
+               f"• Loteado: *{_n(M['loteado'])}* · pendiente de lotear *{_n(M['pendiente_lotear'])}*",
+               f"• Claves: {e['Lote total']} con lote total · {e['Lote parcial']} parcial · {e['Sin lote']} sin lote",
+               f"• Por qué: falta cargar como pedido {_n(M['sin_pedido'])} (simulación del {M.get('carga_simulacion') or '—'}: "
+               f"{_n(M['sim_loteable'])} se podrían lotear con el stock, {_n(M['sim_pendiente'])} sin materia prima) "
+               f"y {_n(M['pedido_sin_lote'])} ya pedidos sin lote ({M['lineas_falta_mp']} líneas a las que les falta MP)."]
+        top, vistos = [], set()
+        for f in sorted([f for f in C.get("faltantes", []) if f["origen"] == "PEDIDO"], key=lambda f: -f["deficit"]):
+            if f["componente"] not in vistos:
+                vistos.add(f["componente"])
+                top.append(f"• {f['componente_desc'] or f['componente']}: faltan {_n(f['deficit'])} → {f['situacion']}")
+            if len(top) == 4:
+                break
+        if top:
+            lin.append("Materia prima que más falta:\n" + "\n".join(top))
+        lin.append(f"Análisis de MP del ERP (RptMex) del {M.get('carga_rptmex') or '—'}. Detalle por clave: /ciclo.")
+        return "\n".join(lin)
+    pr = next((p for p in C.get("proyectos", []) if p["id"] == proy), None)
+    if not pr:
+        return SIN_CICLO
+    lo = next((e for e in pr["etapas"] if e["id"] == "LOTEADO"), {})
+    sl = [x for x in C.get("sin_lote", []) if x["proyecto"] == proy][:3]
+    lin = [f"*{pr['nombre']} · loteo*: loteado {_n(lo.get('uds'))} de {_n(lo.get('base'))} pedidos ({_p(lo.get('pct'))}); "
+           f"sin lote {_n(lo.get('falta'))} en {lo.get('lineas_sin_lote', 0)} líneas."]
+    lin += [f"• {x['pedido']} L{x['linea']} {x.get('codsut') or x['item']}: {_n(x['pedida'])} (requerido {x.get('fecha_requerida') or '—'})"
+            for x in sl]
+    lin.append("El análisis de materia prima por línea solo está disponible para México.")
+    return "\n".join(lin)
+
+
+def _resp_clave(d: dict, clave: str) -> str:
+    C = _ciclo(d)
+    lista = (C.get("mexico") or {}).get("lista", [])
+    if not lista:
+        return SIN_CICLO
+    c = next((x for x in lista if x["clave"] == clave), None) or next((x for x in lista if x["clave"].endswith(clave)), None)
+    if not c:
+        return f"No encuentro la clave {clave} en la 1.ª entrega de México (RptMex_ClaveFinal)."
+    return "\n".join([
+        f"*Clave {c['clave']}* · {c.get('codsut') or c['item']} · {c['estado']}",
+        f"• Requerido {_n(c['requerido'])} · pedido {_n(c['pedido'])} · loteado {_n(c['loteado'])} ({c['lotes']} lotes)",
+        f"• Programado {_n(c['programado'])} · dispensado {_n(c['dispensado'])} · engastado {_n(c['engaste'])}",
+        f"• Acondicionado {_n(c['acondicionado'])}" + (f" (ensachetado {_n(c['ensachetado'])})" if c.get("ensachetado") else "")
+        + f" · esterilizado {_n(c['esterilizado'])} · control de calidad {_n(c['cc'])}",
+        f"• Entregado a PT *{_n(c['pt'])}* · falta {_n(c['falta_pt'])} para la 1.ª entrega",
+        f"• {c['causa']}"])
+
+
 def _resp_sugerencias(d: dict) -> str:
     from scm import agente
     base = agente.texto_como_vamos(d) or ""
@@ -312,6 +394,14 @@ def intencion(pregunta: str) -> tuple[str, str | None]:
     if any(k in q for k in ("persona", "asistenc", "operari", "trabajador", "cuantos hay", "gente")) and \
             not any(k in q for k in ("necesit", "falta", "requier")):
         return "personas", None
+    m = RX_CLAVE.search(q)
+    if m:
+        return "clave", (m.group(1) or m.group(2)).strip(".")
+    proy0 = next((p for p, cl in PROYECTO.items() if any(k in q for k in cl)), None)
+    if any(k in q for k in ("lotea", "lotiz", "loteo", "lotear", "sin lote", "materia prima", " mp ", "faltante", "falta mp")):
+        return "loteo", proy0 or "MEX"
+    if any(k in q for k in ("ciclo", "embudo", " e2e", "end to end", "pedido", "dispens", "trazab")):
+        return "ciclo", proy0 or "TOT"
     if any(k in q for k in ("flujo", "resumen", "todas las etapas", "todo el proceso", "panorama")):
         return "flujo", None
     if any(k in q for k in ("sugerenc", "recomend", "consejo", "que hacemos", "que hago", "que debemos", "como mejorar")):
@@ -351,6 +441,12 @@ def responder(pregunta: str, d: dict | None, g: dict | None = None) -> tuple[str
         return _resp_area_proyecto(d, *arg.split("|")), it, "reglas"
     if it == "flujo":
         return _resp_flujo(d), it, "reglas"
+    if it == "ciclo":
+        return _resp_ciclo(d, arg), it, "reglas"
+    if it == "loteo":
+        return _resp_loteo(d, arg), it, "reglas"
+    if it == "clave":
+        return _resp_clave(d, arg), it, "reglas"
     if it == "sugerencias":
         return _resp_sugerencias(d), it, "reglas"
     if it == "maquinas":

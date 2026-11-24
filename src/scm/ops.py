@@ -57,6 +57,9 @@ CONSULTAS = {
     "backlog_pedidos": "23_backlog_pedidos.sql",
     "engaste_planta_turno": "24_engaste_planta_turno.sql",
     "flujo_proyecto": "25_flujo_proyecto.sql",
+    "ciclo_pedido_of": "26_ciclo_pedido_of.sql",
+    "mexico_claves": "27_mexico_claves.sql",
+    "mexico_faltantes": "28_mexico_faltantes.sql",
 }
 PARAMETROS = "DECLARE @desde date = ?, @hasta date = ?;"
 RX_PARAM = re.compile(r"--\s*<parametros>.*?--\s*</parametros>", re.S | re.I)

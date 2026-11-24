@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ciclo E2E · Pedido a PT</title>
+<link rel="icon" type="image/png" href="/static/img/unilene-icono.png">
+<style>
+
+:root{color-scheme:light;
+  --page:#f3f7fc;--surface:#fff;--surface-2:#eaf2fb;--brand:#1c3f8f;--brand-dark:#0d2a63;
+  --ink:#0d1b33;--ink-2:#33425b;--muted:#55627a;--grid:#e3e9f2;--border:rgba(13,42,99,.12);
+  --s1:#1c5cab;--s2:#6da7ec;--plan:#8a96a8;--good:#0b7a3e;--good-bg:#e3f4ea;--warn:#a86a00;--warn-bg:#fff2d6;--bad:#b3261e;--bad-bg:#fbe6e4;--na-bg:#eef2f7;--blue:#1a56c4;--blue-bg:#e2ecfd;
+  --shadow:0 2px 10px rgba(13,42,99,.07);font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
+  --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;--plan:#7d8aa0;
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--blue:#8fb8ff;--blue-bg:#1d2f55;--shadow:0 2px 10px rgba(0,0,0,.3)}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --page:#0e1626;--surface:#16213a;--surface-2:#1e2c4a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
+  --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#3f6fb6;--plan:#7d8aa0;
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--na-bg:#22304a;--blue:#8fb8ff;--blue-bg:#1d2f55;--shadow:0 2px 10px rgba(0,0,0,.3)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-size:14px;line-height:1.45}
+main{max-width:1500px;margin:0 auto;padding:0 16px 40px}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 18px;margin:0 -16px 16px;background:var(--surface);border-bottom:3px solid var(--brand)}
+.top h1{margin:0;font-size:19px;color:var(--brand-dark)}.top p{margin:0;color:var(--muted);font-size:12.5px}.top .sp{flex:1}
+.top nav{display:flex;gap:6px;flex-wrap:wrap}.logo{height:38px}.logo.dk{display:none}
+:root[data-theme="dark"] .logo.lt{display:none}:root[data-theme="dark"] .logo.dk{display:block}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .logo.lt{display:none}:root:not([data-theme="light"]) .logo.dk{display:block}}
+.badge{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:6px}
+.badge.ok{background:var(--good-bg);color:var(--good)}.badge.no{background:var(--warn-bg);color:var(--warn)}
+button,.btn{font:inherit;font-size:13px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none}
+button.pri{background:var(--brand);color:#fff;border-color:var(--brand)}:root[data-theme="dark"] button.pri{color:#0e1626}button:disabled{opacity:.6;cursor:wait}
+section.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);margin-bottom:14px;min-width:0}
+h2{font-size:16px;margin:0 0 4px;color:var(--brand-dark)}h2 small{font-weight:500;color:var(--muted);font-size:12.5px}
+.lead{margin:0 0 12px;color:var(--muted);font-size:12.5px}
+.grid{display:grid;gap:12px}.g5{grid-template-columns:repeat(5,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:1100px){.g5{grid-template-columns:repeat(2,minmax(0,1fr))}.g3,.g2{grid-template-columns:1fr}}
+.kpi{background:var(--surface-2);border-radius:12px;padding:12px 14px}.kpi span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.kpi b{display:block;font-size:28px;font-weight:800;color:var(--brand-dark);font-variant-numeric:tabular-nums;line-height:1.15}.kpi small{display:block;font-size:12px;color:var(--muted)}
+.kpi.bad{background:var(--bad-bg)}.kpi.bad b{color:var(--bad)}.kpi.ok{background:var(--good-bg)}.kpi.ok b{color:var(--good)}.kpi.warn{background:var(--warn-bg)}.kpi.warn b{color:var(--warn)}.kpi.blue{background:var(--blue-bg)}.kpi.blue b{color:var(--blue)}
+.ver{display:flex;gap:14px;align-items:center;border-radius:12px;padding:12px 16px;margin-bottom:12px}
+.ver.bad{background:var(--bad-bg);border-left:8px solid var(--bad)}.ver.ok{background:var(--good-bg);border-left:8px solid var(--good)}
+.ver .ic{flex:0 0 46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#fff}
+.ver.bad .ic{background:var(--bad)}.ver.ok .ic{background:var(--good)}.ver b{font-size:19px;text-transform:uppercase}.ver.bad b{color:var(--bad)}.ver.ok b{color:var(--good)}
+.ver p{margin:2px 0 0;font-weight:600}
+.proy{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface)}
+.proy h3{margin:0;font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.proy .m{font-size:24px;font-weight:800;color:var(--brand-dark);font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:5px;background:var(--na-bg);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--s1);border-radius:5px}
+.proy .vf{display:flex;justify-content:space-between;font-size:12.5px}.proy .vf b{font-variant-numeric:tabular-nums}.good{color:var(--good)}.bad{color:var(--bad)}
+ol.acc{margin:0;padding-left:20px}ol.acc li{margin:7px 0}ol.acc em{font-style:normal;font-weight:700;color:var(--brand-dark)}
+.tw{overflow-x:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-weight:600;background:var(--surface-2);position:sticky;top:0;z-index:1}td:first-child,th:first-child{text-align:left}
+th.g{text-align:center;border-left:2px solid var(--surface)}td.sep,th.sep{border-left:2px solid var(--grid)}
+tr.we td{color:var(--muted)}tr.hoy td{font-style:italic;color:var(--muted)}tr.tot td{font-weight:700;background:var(--surface-2)}
+.st{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:700}
+.st.ok{background:var(--good-bg);color:var(--good)}.st.warn{background:var(--warn-bg);color:var(--warn)}.st.bad{background:var(--bad-bg);color:var(--bad)}.st.na{background:var(--na-bg);color:var(--muted)}.st.blue{background:var(--blue-bg);color:var(--blue)}
+/* pulso diario (mapa de calor) */
+.pulso{display:grid;gap:3px;align-items:stretch}.pulso .lab{font-size:12px;font-weight:600;display:flex;align-items:center;padding-right:6px;white-space:nowrap}
+.pulso .dh{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.1}
+.pulso .c{border-radius:6px;min-height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;cursor:default}
+.pulso .c small{font-size:9.5px;font-weight:500;opacity:.85}
+.c.ok{background:var(--good-bg);color:var(--good)}.c.warn{background:var(--warn-bg);color:var(--warn)}.c.bad{background:var(--bad-bg);color:var(--bad)}.c.na{background:var(--na-bg);color:var(--muted)}.c.blue{background:var(--blue-bg);color:var(--blue)}
+.c.cur{outline:2px dashed var(--border)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:8px}.leg span{display:inline-flex;align-items:center;gap:5px}
+.leg i{display:inline-block;width:14px;height:10px;border-radius:2px}
+.sm{border:1px solid var(--border);border-radius:12px;padding:10px 12px}.sm h3{margin:0 0 2px;font-size:13px}.sm .r{font-size:12px;color:var(--muted)}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--muted);font-size:10px}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.ctl select{font:inherit;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
+.note{font-size:12px;color:var(--muted);margin:8px 0 0}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.tabs button[aria-pressed="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+:root[data-theme="dark"] .tabs button[aria-pressed="true"]{color:#0e1626}
+.flow{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-items:stretch;padding-bottom:6px}.flow .ar{display:none}
+.flow .st2{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--surface-2);min-width:126px}
+.flow .st2 h4{margin:0;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;min-height:28px}
+.flow .st2 b{display:block;font-size:19px;font-variant-numeric:tabular-nums;color:var(--brand-dark)}
+.flow .st2 small{display:block;font-size:11px;color:var(--muted)}.flow .ar{align-self:center;color:var(--muted);font-size:18px}
+.flow .st2.bad{background:var(--bad-bg)}.flow .st2.ok{background:var(--good-bg)}.flow .st2.warn{background:var(--warn-bg)}.flow .st2.opt{background:var(--surface);border-style:dashed}
+.flow .st2 .bar{height:6px;margin:5px 0 3px}
+.hb{display:grid;grid-template-columns:170px 1fr 190px;gap:6px 10px;align-items:center;font-size:12.5px}
+.hb .t{height:16px;background:var(--na-bg);border-radius:4px;overflow:hidden}.hb .t i{display:block;height:100%;background:var(--s1)}
+.hb .v{text-align:right;font-variant-numeric:tabular-nums}
+td.causa{white-space:normal;text-align:left;min-width:460px;max-width:620px;font-size:12px;color:var(--ink-2)}
+td.l,th.l{text-align:left}
+input[type=search]{font:inherit;padding:5px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);min-width:220px}
+.tw.alto{max-height:560px;overflow:auto}
+@media (max-width:700px){.hb{grid-template-columns:105px 1fr 120px}td.causa{min-width:300px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+  <img class="logo lt" src="/static/img/unilene-logo.png" alt="Unilene" onerror="this.remove()">
+  <img class="logo dk" src="/static/img/unilene-logo-blanco.png" alt="Unilene" onerror="this.remove()">
+  <div><h1>Ciclo de vida E2E · del pedido al almacén de PT</h1><p id="sub">Cargando…</p></div>
+  <div class="sp"></div>
+  <nav><button class="pri" id="btn-act" onclick="cargar(true)">⟳ Actualizar</button><a class="btn" href="/api/ciclo/excel">⬇ Excel</a>
+    <a class="btn" href="/directorio">Directorio</a><a class="btn" href="/tablero">Torre detalle</a><button onclick="tema()" title="Tema claro / oscuro">◐</button></nav>
+</header>
+<div id="app"><div class="carga">Leyendo pedidos, OF, Satélite y Kardex en vivo (la primera vez tarda 1 a 2 minutos)…</div></div>
+</main>
+<script>
+let C=null,P="MEX";
+const $=s=>document.querySelector(s);
+const nz=v=>v!==null&&v!==undefined&&!Number.isNaN(+v);
+const fmt=n=>nz(n)?Math.round(+n).toLocaleString("es-PE"):"—";
+const pct=v=>nz(v)?Math.round(v*100)+" %":"—";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dm=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7):"—";
+const cl=p=>!nz(p)?"":p<0.5?"bad":p<0.9?"warn":"ok";
+function tema(){const r=document.documentElement,o=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=o?"light":"dark";try{localStorage.setItem("dir_tema",r.dataset.theme)}catch(e){}}
+try{const t=localStorage.getItem("dir_tema");if(t)document.documentElement.dataset.theme=t;const p=localStorage.getItem("ciclo_proy");if(p)P=p}catch(e){}
+
+async function cargar(nuevo){const b=$("#btn-act");b.disabled=true;
+  try{const r=await fetch("/api/ciclo"+(nuevo?"?nuevo=1":""));if(!r.ok)throw new Error(r.status);C=await r.json();pintar()}
+  catch(e){$("#app").innerHTML=`<div class="carga">No se pudo leer el ciclo (${esc(e.message)}). Pruebe «Actualizar» en unos minutos.</div>`}
+  b.disabled=false}
+function proy(id){P=id;try{localStorage.setItem("ciclo_proy",id)}catch(e){}pintar()}
+
+function pintar(){
+  const vv=C.vivo||{};
+  $("#sub").innerHTML=`Datos al ${dm(C.hoy)} · ${esc(vv.hora||"")}<span class="badge ${vv.ok?"ok":"no"}">${vv.ok?"● En vivo (Satélite + ERP)":"Sin conexión"}</span>`;
+  if(!C.ok){$("#app").innerHTML=`<div class="carga">${esc(C.error||"Sin datos del ciclo")}</div>`;return}
+  const ps=C.proyectos||[],pr=ps.find(p=>p.id===P)||ps[0];P=pr.id;
+  let h=`<section class="card"><h2>Embudo del pedido al PT <small>${esc(pr.nombre)} · acumulado de los pedidos en curso</small></h2>
+   <p class="lead">Cada caja: unidades que ya pasaron la etapa y cuánto falta. Programado y dispensado cuentan lo loteado de las OF que ya pasaron por ahí. Engaste a PT son unidades reales (Satélite / Kardex).</p>
+   <div class="tabs">${ps.map(p=>`<button aria-pressed="${p.id===P}" onclick="proy('${p.id}')">${esc(p.nombre)}</button>`).join("")}</div>
+   <div class="flow">`+pr.etapas.map((e,i)=>{const opt=e.falta===null;
+     return (i?'<div class="ar">›</div>':"")+`<div class="st2 ${opt?"opt":cl(e.pct)}"><h4>${esc(e.nombre)}</h4><b>${fmt(e.uds)}</b>
+      ${opt?`<small>${fmt(e.ofs)} OF · parte del anterior</small>`:`<div class="bar"><i style="width:${Math.min(100,(e.pct||0)*100)}%"></i></div>
+      <small>${pct(e.pct)}${e.ofs!=null?` · ${fmt(e.ofs)} OF`:""}${e.pedidos!=null?` · ${fmt(e.pedidos)} pedidos`:""}</small>
+      <small>${e.falta>0?`falta <b style="display:inline;font-size:11px;color:var(--bad)">${fmt(e.falta)}</b>`:"completo"}</small>`}</div>`}).join("")+`</div>`;
+  const mx=Math.max(1,...pr.donde.map(d=>d.ofs));
+  h+=`<h2 style="margin-top:14px">¿Dónde están hoy las OF? <small>etapa más avanzada que registró cada OF de ${esc(pr.nombre)}</small></h2><div class="hb">`
+   +pr.donde.map(d=>`<span>${esc(d.nombre)}</span><div class="t"><i style="width:${d.ofs/mx*100}%"></i></div><span class="v"><b>${fmt(d.ofs)}</b> OF · ${fmt(d.uds)}</span>`).join("")+`</div></section>`;
+  // matriz de todos los proyectos
+  const ids=C.etapas.map(e=>e.id).filter(id=>ps.some(p=>p.etapas.some(e=>e.id===id)));
+  h+=`<section class="card"><h2>Matriz etapa × proyecto <small>unidades · % · falta</small></h2><div class="tw"><table><thead><tr><th>Etapa</th>`
+   +ps.map(p=>`<th class="g sep" colspan="3">${esc(p.nombre)}</th>`).join("")+`</tr><tr><th></th>`+ps.map(()=>`<th class="sep">Unidades</th><th>%</th><th>Falta</th>`).join("")+`</tr></thead><tbody>`
+   +ids.map(id=>`<tr><td>${esc((C.etapas.find(e=>e.id===id)||{}).nombre)}</td>`+ps.map(p=>{const e=p.etapas.find(x=>x.id===id);
+     return e?`<td class="sep">${fmt(e.uds)}</td><td>${e.pct==null?"":`<span class="st ${cl(e.pct)||"na"}">${pct(e.pct)}</span>`}</td><td>${e.falta?fmt(e.falta):""}</td>`:`<td class="sep"></td><td></td><td></td>`}).join("")+`</tr>`).join("")
+   +`</tbody></table></div></section>`;
+  h+=mexico(C.mexico);
+  h+=faltantes(C.faltantes||[]);
+  h+=sinLote(C.sin_lote||[]);
+  h+=`<section class="card"><h2>Cómo se calcula</h2><ul class="note">${(C.reglas||[]).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
+   <details><summary>Fuente de cada etapa</summary><ul class="note">${C.etapas.map(e=>`<li><b>${esc(e.nombre)}</b>: ${esc(e.fuente)}</li>`).join("")}</ul></details></section>`;
+  $("#app").innerHTML=h;filtrar();
+}
+
+function mexico(M){if(!M)return"";
+  const e=M.estados||{};
+  return `<section class="card"><h2>Proyecto México · 1.ª entrega por clave <small>${fmt(M.claves)} claves · análisis de MP (RptMex) del ${esc(M.carga_rptmex||"—")} · simulación del ${esc(M.carga_simulacion||"—")}</small></h2>
+   <div class="grid g5">
+    <div class="kpi"><span>Requerido 1.ª entrega</span><b>${fmt(M.requerido)}</b><small>${fmt(M.claves)} claves del hospital</small></div>
+    <div class="kpi warn"><span>Falta cargar como pedido</span><b>${fmt(M.sin_pedido)}</b><small>pedido cargado ${fmt(M.pedido)} · simulación: ${fmt(M.sim_loteable)} loteables con stock, ${fmt(M.sim_pendiente)} sin MP</small></div>
+    <div class="kpi bad"><span>Pendiente de lotear</span><b>${fmt(M.pendiente_lotear)}</b><small>loteado ${fmt(M.loteado)} · pedido sin lote ${fmt(M.pedido_sin_lote)} (${fmt(M.lineas_falta_mp)} líneas sin MP)</small></div>
+    <div class="kpi"><span>Engastado</span><b>${fmt(M.engaste)}</b><small>falta engastar ${fmt(M.falta_engastar)} del requerido</small></div>
+    <div class="kpi ok"><span>Entregado a PT</span><b>${fmt(M.pt)}</b><small>falta ${fmt(M.falta_pt)} del requerido</small></div>
+   </div>
+   <p class="note">Estado de lote: <span class="st ok">Lote total ${fmt(e["Lote total"])}</span> <span class="st warn">Lote parcial ${fmt(e["Lote parcial"])}</span> <span class="st bad">Sin lote ${fmt(e["Sin lote"])}</span> · ${fmt(M.componentes_faltan)} componentes de MP faltan en los pedidos sin lote.</p>
+   <div class="ctl" style="margin-top:10px"><input type="search" id="q" placeholder="Buscar clave, CodSut, ítem o causa…" oninput="filtrar()">
+    <select id="fe" onchange="filtrar()"><option value="">Todos los estados</option><option>Sin lote</option><option>Lote parcial</option><option>Lote total</option></select><span class="note" id="nf"></span></div>
+   <div class="tw alto"><table id="tcl"><thead><tr><th>Clave</th><th class="l">CodSut</th><th>Requerido</th><th>Pedido</th><th>Loteado</th><th>Programado</th><th>Dispensado</th><th>Engastado</th><th>Acondic.</th><th>Ensachet.</th><th>Esteriliz.</th><th>Control C.</th><th>PT</th><th>Falta PT</th><th>Estado</th><th class="l">Por qué / qué falta</th></tr></thead><tbody>`
+   +M.lista.map(c=>`<tr data-e="${esc(c.estado)}" data-q="${esc((c.clave+" "+c.codsut+" "+c.item+" "+c.causa).toLowerCase())}"><td>${esc(c.clave)}</td><td class="l">${esc(c.codsut)}</td>
+     <td>${fmt(c.requerido)}</td><td>${fmt(c.pedido)}</td><td>${fmt(c.loteado)}</td><td>${fmt(c.programado)}</td><td>${fmt(c.dispensado)}</td><td>${fmt(c.engaste)}</td>
+     <td>${fmt(c.acondicionado)}</td><td>${c.ensachetado?fmt(c.ensachetado):""}</td><td>${fmt(c.esterilizado)}</td><td>${fmt(c.cc)}</td><td><b>${fmt(c.pt)}</b></td><td>${fmt(c.falta_pt)}</td>
+     <td><span class="st ${c.estado==="Lote total"?"ok":c.estado==="Sin lote"?"bad":"warn"}">${esc(c.estado)}</span></td><td class="causa">${esc(c.causa)}</td></tr>`).join("")
+   +`</tbody></table></div></section>`}
+
+function filtrar(){const t=$("#tcl");if(!t)return;const q=($("#q").value||"").toLowerCase().trim(),fe=$("#fe").value;let n=0;
+  t.querySelectorAll("tbody tr").forEach(r=>{const ok=(!q||r.dataset.q.includes(q))&&(!fe||r.dataset.e===fe);r.style.display=ok?"":"none";n+=ok});
+  $("#nf").textContent=`${n} claves`}
+
+function faltantes(F){const p=F.filter(f=>f.origen==="PEDIDO"),s=F.filter(f=>f.origen==="SIMULACION");if(!F.length)return"";
+  const row=f=>`<tr><td>${esc(f.clave||"")}</td><td class="l">${esc(f.referencia)}${f.origen==="PEDIDO"?" · L"+esc(f.linea):""}</td><td class="l">${esc(f.componente)}</td><td class="l">${esc(f.componente_desc||"")}</td>
+    <td>${fmt(f.necesario)}</td><td>${fmt(f.stock)}</td><td><b>${fmt(f.deficit)}</b></td><td>${f.stock_alterno?fmt(f.stock_alterno)+" ("+esc(f.alterno||"")+")":""}</td>
+    <td>${f.oc_pendiente?fmt(f.oc_pendiente):""}</td><td>${esc(f.oc_llegada||"")}</td><td class="causa" style="min-width:220px">${esc(f.situacion)}</td></tr>`;
+  const tab=rows=>`<div class="tw alto"><table><thead><tr><th>Clave</th><th class="l">Pedido / clave</th><th class="l">Componente</th><th class="l">Descripción</th><th>Necesario</th><th>Stock</th><th>Déficit</th><th>Alterno en stock</th><th>OC pendiente</th><th>Llega</th><th class="l">Qué hacer</th></tr></thead><tbody>${rows.map(row).join("")}</tbody></table></div>`;
+  return `<section class="card"><h2>¿Por qué no se lotea? <small>materia prima que falta (México)</small></h2>
+   <p class="lead">Pedidos de la lista 86 sin lote: componentes que faltan según la validación de stock del ERP (resultado 4 de la query de MP), con alterno autorizado en stock y la próxima OC.</p>${tab(p)}
+   <details><summary>Lo que aún no tiene pedido: faltantes de la simulación (${s.length} componentes)</summary>${tab(s)}</details></section>`}
+
+function sinLote(L){if(!L.length)return"";
+  return `<section class="card"><h2>Pedidos sin lote <small>las ${L.length} líneas de más unidades, todos los proyectos</small></h2><div class="tw alto"><table><thead><tr><th class="l">Proyecto</th><th class="l">Pedido</th><th>Línea</th><th class="l">CodSut</th><th>Unidades</th><th>Pedido el</th><th>Requerido</th><th class="l">Causa</th></tr></thead><tbody>`
+   +L.map(r=>`<tr><td class="l">${esc(r.proyecto)}</td><td class="l">${esc(r.pedido)}</td><td>${fmt(r.linea)}</td><td class="l">${esc(r.codsut||r.item)}</td><td>${fmt(r.pedida)}</td><td>${esc(r.fecha_pedido||"")}</td>
+     <td>${r.vencida?`<span class="st bad">${esc(r.fecha_requerida)}</span>`:esc(r.fecha_requerida||"")}</td><td class="causa">${esc(r.causa)}</td></tr>`).join("")+`</tbody></table></div></section>`}
+cargar(false);
+</script>
+</body>
+</html>
