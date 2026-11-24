@@ -78,10 +78,13 @@ def _ofs(ciclo: pd.DataFrame) -> pd.DataFrame:
     if not len(c):
         return pd.DataFrame(columns=["of_", "proyecto", "pedida", "etapa_actual"])
     agg = {"proyecto": "first", "item": "first", "pedido": "first", "pedida": "sum"}
+    if "codsut" in c.columns:
+        agg["codsut"] = "first"
     for col in ["loteado", "programado", "disp_filas", "engaste", "acondicionado", "ensachetado", "esterilizado",
-                "secado", "cc", "pt", "fecha_loteo", "fecha_pt", "fecha_requerida"]:
+                "secado", "cc", "pt", "fecha_loteo", "fecha_pt", "fecha_requerida", "fecha_programado", "fecha_dispensado",
+                "fecha_engaste", "fecha_acondicionado", "fecha_esterilizado", "fecha_cc", "ultima_pt"]:
         if col in c.columns:
-            agg[col] = "first" if col.startswith("fecha") else "max"
+            agg[col] = "min" if col.startswith("fecha") else "max"
     o = c.groupby("of_", as_index=False).agg(agg)
     for col in COL.values():
         o[col] = pd.to_numeric(o.get(col), errors="coerce").fillna(0.0)
@@ -176,7 +179,8 @@ def _faltantes(falt: pd.DataFrame) -> list[dict]:
     return out
 
 
-def _claves(claves: pd.DataFrame, lin_mx: pd.DataFrame, ofs_mx: pd.DataFrame, falt: list[dict]) -> list[dict]:
+def _claves(claves: pd.DataFrame, lin_mx: pd.DataFrame, ofs_mx: pd.DataFrame, falt: list[dict],
+            oc_clave: dict | None = None, hoy: dt.date | None = None) -> list[dict]:
     if claves is None or not len(claves):
         return []
     por_item = {}
@@ -222,6 +226,12 @@ def _claves(claves: pd.DataFrame, lin_mx: pd.DataFrame, ofs_mx: pd.DataFrame, fa
             causas.append(f"{_i(r['lineas_falta_mp'])} línea(s) de pedido sin lote por falta de MP: " + "; ".join(det))
         if _n(r.get("lineas_mp_completa")) > 0:
             causas.append(f"{_i(r['lineas_mp_completa'])} línea(s) con toda la MP: lista(s) para lotear")
+        ocs = sorted((oc_clave or {}).get(r["clave"], []), key=lambda o: o["eta"] or "9999")
+        prox = [o for o in ocs if o["eta"] and (hoy is None or o["eta"] >= hoy.isoformat())]
+        if prox and estado != "Lote total":
+            o = prox[0]
+            causas.append(f"MP en camino: OC {o['oc']} ({o['proveedor'][:28]}) llega {dt.date.fromisoformat(o['eta']):%d/%m}"
+                          + (f", habilita {_i(o['habilita']):,} u" if o["habilita"] else ""))
         if not causas:
             causas.append("Loteado completo" if estado == "Lote total" else "Pedido loteado; falta producir")
         alerta = ("CRITICO" if estado == "Sin lote" else "ALTO" if lot < 0.5 * req else "MEDIO" if lot < req else "OK")
@@ -234,13 +244,42 @@ def _claves(claves: pd.DataFrame, lin_mx: pd.DataFrame, ofs_mx: pd.DataFrame, fa
                     "secado": st.get("secado", 0.0), "cc": st.get("cc", 0.0), "pt": st.get("pt", 0.0),
                     "falta_engastar": max(req - st.get("engaste", 0.0), 0.0), "falta_pt": max(req - st.get("pt", 0.0), 0.0),
                     "donde": st.get("donde", {}), "causa": " · ".join(causas),
-                    "sim_loteable": _n(r.get("sim_loteable")), "sim_pendiente": _n(r.get("sim_pendiente"))})
+                    "sim_loteable": _n(r.get("sim_loteable")), "sim_pendiente": _n(r.get("sim_pendiente")),
+                    "oc": ocs[:8], "habilita_oc": sum(o["habilita"] for o in ocs),
+                    "proxima_oc": prox[0]["eta"] if prox else None})
     orden = {"CRITICO": 0, "ALTO": 1, "MEDIO": 2, "OK": 3}
     return sorted(out, key=lambda x: (orden[x["alerta"]], -x["pendiente_lotear"]))
 
 
-def _sin_lote(lin: pd.DataFrame, falt: list[dict], hoy: dt.date) -> list[dict]:
-    """Líneas de pedido sin OF (las 40 de más unidades) con su causa cuando se conoce (México: RptMex)."""
+def _causa_v2(pedido: str, linea: int, mp: dict | None, hoy: dt.date) -> tuple[str | None, str | None, list]:
+    """(estado MP, texto, componentes) de una línea sin lote según los resultados de la query V2 (todos los proyectos)."""
+    if not mp or not mp.get("ok"):
+        return None, None, []
+    from scm.datos_torre import situacion_mp
+    v = mp["lineas"].get((str(pedido).strip(), int(linea)))
+    if v is None:
+        return None, None, []
+    if v["falta"] == 0:
+        return "completa", "Tiene toda la MP: se puede lotear ya (PCP)", []
+    comps, vistos = [], set()
+    for d in sorted((d for d in mp["detalle"] if d["pedido"] == str(pedido).strip() and d["linea"] == int(linea)),
+                    key=lambda d: -(d["necesario"] - d["stock"])):
+        if d["componente"] in vistos:
+            continue
+        vistos.add(d["componente"])
+        deficit = max(d["necesario"] - d["stock"], 0.0)
+        comps.append({"componente": d["componente"], "desc": d["componente_desc"], "familia": d["familia"],
+                      "necesario": d["necesario"], "stock": d["stock"], "deficit": deficit,
+                      "situacion": situacion_mp(d["componente"], deficit, mp, hoy)})
+    if comps:
+        txt = "Falta MP: " + "; ".join(f"{c['desc'] or c['componente']} → {c['situacion']}" for c in comps[:2])
+    else:
+        txt = "Falta MP (sin detalle del componente)"
+    return "falta", txt, comps
+
+
+def _sin_lote(lin: pd.DataFrame, falt: list[dict], hoy: dt.date, mp: dict | None = None) -> list[dict]:
+    """Líneas de pedido sin OF con su causa: RptMex (México) y resultados V2 de MP (todos los proyectos)."""
     x = lin[lin.of_.isna()].copy()
     if not len(x):
         return []
@@ -248,29 +287,98 @@ def _sin_lote(lin: pd.DataFrame, falt: list[dict], hoy: dt.date) -> list[dict]:
     for f in falt:
         if f["origen"] == "PEDIDO":
             causa.setdefault((str(f["referencia"]).strip(), str(f["item"]).strip()), []).append(f)
-    x = x.sort_values("pedida", ascending=False).head(40)
+    x = x.sort_values("pedida", ascending=False)
     out = []
     for r in x.to_dict("records"):
         fs = sorted(causa.get((str(r["pedido"]).strip(), str(r["item"]).strip()), []), key=lambda f: -f["deficit"])
         vistos = set()
         fs = [f for f in fs if not (f["componente"] in vistos or vistos.add(f["componente"]))]
+        est_mp, c2, comps = _causa_v2(r["pedido"], _i(r["linea"]), mp, hoy)
         if fs:
-            c = "Falta MP: " + "; ".join(f"{f['componente_desc'] or f['componente']} → {f['situacion']}" for f in fs[:2])
+            c, est_mp = "Falta MP: " + "; ".join(f"{f['componente_desc'] or f['componente']} → {f['situacion']}" for f in fs[:2]), "falta"
+            comps = comps or [{"componente": f["componente"], "desc": f["componente_desc"], "familia": f["familia"],
+                               "necesario": f["necesario"], "stock": f["stock"], "deficit": f["deficit"],
+                               "situacion": f["situacion"]} for f in fs]
+        elif c2:
+            c = c2
         elif r["proyecto"] == "MEX":
             c = "No figura con faltantes en el análisis de MP (RptMex): revisar con PCP por qué no se loteó"
         else:
-            c = "Pendiente de lotear (análisis de MP disponible solo para México)"
+            c = "Sin análisis de MP para esta línea (la query V2 cubre los pedidos del mes)"
         fr = r.get("fecha_requerida")
         out.append({"proyecto": r["proyecto"], "pedido": r["pedido"], "linea": _i(r["linea"]), "item": r["item"],
                     "codsut": r.get("codsut"), "pedida": _n(r["pedida"]), "fecha_pedido": _dm(r.get("fecha_pedido")),
                     "fecha_requerida": _dm(fr), "vencida": bool(fr is not None and not pd.isna(fr) and pd.Timestamp(fr).date() < hoy),
-                    "causa": c})
+                    "causa": c, "mp": est_mp or "sin_analisis", "componentes": comps[:6]})
+    return out
+
+
+def _loteo(sin_lote: list[dict], lin: pd.DataFrame) -> list[dict]:
+    """Por proyecto: líneas y unidades sin lote, cuántas tienen toda la MP (listas para lotear) y cuántas no."""
+    out = []
+    for pid, nom in PROYECTOS:
+        xs = sin_lote if pid == "TOT" else [x for x in sin_lote if x["proyecto"] == pid]
+        ll = lin if pid == "TOT" else lin[lin.proyecto == pid]
+        if not len(ll):
+            continue
+        fila = {"id": pid, "nombre": nom, "lineas": int(len(ll)), "pedida": _n(ll.pedida.sum()),
+                "loteado": _n(ll.loc[ll.of_.notna(), "pedida"].sum()), "lineas_sin_lote": len(xs),
+                "sin_lote": sum(x["pedida"] for x in xs)}
+        for k in ("completa", "falta", "sin_analisis"):
+            ys = [x for x in xs if x["mp"] == k]
+            fila[f"lineas_{k}"], fila[f"uds_{k}"] = len(ys), sum(x["pedida"] for x in ys)
+        out.append(fila)
+    return out
+
+
+def _pedidos(ciclo: pd.DataFrame, ofs: pd.DataFrame, hoy: dt.date) -> list[dict]:
+    """Una fila por pedido: líneas, pedido, loteado, engastado y en PT."""
+    pt_of = dict(zip(ofs.of_, ofs[["pt", "pedida"]].min(axis=1))) if len(ofs) else {}
+    eng_of = dict(zip(ofs.of_, ofs[["engaste", "pedida"]].min(axis=1))) if len(ofs) else {}
+    out = []
+    for (pid, ped), g in ciclo.groupby(["proyecto", "pedido"]):
+        con = g[g.of_.notna()]
+        ofs_g = con.of_.unique().tolist()
+        fr = pd.to_datetime(g.fecha_requerida, errors="coerce").min() if "fecha_requerida" in g else pd.NaT
+        fp = pd.to_datetime(g.fecha_pedido, errors="coerce").min() if "fecha_pedido" in g else pd.NaT
+        pedida = _n(g.pedida.sum())
+        pt = sum(pt_of.get(o, 0.0) for o in ofs_g)
+        out.append({"proyecto": pid, "pedido": ped, "lineas": int(len(g)), "pedida": pedida,
+                    "loteado": _n(con.pedida.sum()), "lineas_sin_lote": int(g.of_.isna().sum()), "ofs": len(ofs_g),
+                    "engaste": sum(eng_of.get(o, 0.0) for o in ofs_g), "pt": pt,
+                    "fecha_pedido": _dm(fp) if not pd.isna(fp) else None,
+                    "fecha_requerida": _dm(fr) if not pd.isna(fr) else None,
+                    "atrasado": bool(not pd.isna(fr) and fr.date() < hoy and pt < 0.98 * pedida)})
+    return sorted(out, key=lambda x: (x["proyecto"], x["pedido"]))
+
+
+def _of_lista(ofs: pd.DataFrame, hoy: dt.date) -> list[dict]:
+    """Cada OF con su etapa actual, unidades por etapa, fechas y días que lleva en la etapa (para «¿por qué falta?»)."""
+    if not len(ofs):
+        return []
+    fecha_etapa = {"LOTEADO": "fecha_loteo", "PROGRAMADO": "fecha_programado", "DISPENSADO": "fecha_dispensado",
+                   "ENGASTE": "fecha_engaste", "ACONDICIONADO": "fecha_acondicionado", "ESTERILIZADO": "fecha_esterilizado",
+                   "CC": "fecha_cc", "PT": "ultima_pt"}
+    out = []
+    for r in ofs.to_dict("records"):
+        et = r["etapa_actual"]
+        f = pd.to_datetime(r.get(fecha_etapa[et]), errors="coerce")
+        fr = pd.to_datetime(r.get("fecha_requerida"), errors="coerce")
+        out.append({"of": r["of_"], "p": r["proyecto"], "item": r["item"], "codsut": r.get("codsut"), "pedido": r["pedido"],
+                    "ped": _n(r["pedida"]), "et": et,
+                    "v": {k.lower(): _n(r[COL[k]]) for k in SECUENCIA[1:] if k != "DISPENSADO"},
+                    "disp": bool(r["llego_DISPENSADO"]), "prog": bool(r["llego_PROGRAMADO"]),
+                    "ens": _n(r.get("ensachetado")), "sec": _n(r.get("secado")),
+                    "desde": _dm(f) if not pd.isna(f) else None,
+                    "dias": int((pd.Timestamp(hoy) - f).days) if not pd.isna(f) else None,
+                    "req": _dm(fr) if not pd.isna(fr) else None,
+                    "atraso": bool(not pd.isna(fr) and fr.date() < hoy and et != "PT")})
     return out
 
 
 # ---------------------------------------------------------------- todo junto
 def construir(ciclo: pd.DataFrame, claves: pd.DataFrame | None = None, faltantes: pd.DataFrame | None = None,
-              hoy: dt.date | None = None, desde: dt.date | None = None) -> dict:
+              hoy: dt.date | None = None, desde: dt.date | None = None, torre: dict | None = None) -> dict:
     hoy = hoy or dt.date.today()
     if ciclo is None or not len(ciclo):
         return {"ok": False, "error": "Sin datos del ciclo de pedidos (consulta 26).", "proyectos": []}
@@ -289,7 +397,10 @@ def construir(ciclo: pd.DataFrame, claves: pd.DataFrame | None = None, faltantes
         proyectos.append({"id": pid, "nombre": nom, "etapas": _embudo(lin, o, req_mx if pid == "MEX" else None),
                           "donde": _donde(o)})
     lin_mx, ofs_mx = ciclo[ciclo.proyecto == "MEX"], ofs[ofs.proyecto == "MEX"]
-    cl = _claves(claves, lin_mx, ofs_mx, falt)
+    torre = torre or {}
+    mp, oc = torre.get("mp"), torre.get("oc") or {}
+    cl = _claves(claves, lin_mx, ofs_mx, falt, oc.get("por_clave"), hoy)
+    sin_lote = _sin_lote(ciclo, falt, hoy, mp)
     mx = None
     if cl:
         sim_l = sum(c["sim_loteable"] for c in cl)
@@ -311,7 +422,11 @@ def construir(ciclo: pd.DataFrame, claves: pd.DataFrame | None = None, faltantes
               "lista": cl}
     return {"ok": True, "hoy": str(hoy), "desde": str(desde) if desde else None,
             "etapas": [{"id": e, "nombre": n, "fuente": f} for e, n, f in ETAPAS],
-            "proyectos": proyectos, "mexico": mx, "faltantes": falt, "sin_lote": _sin_lote(ciclo, falt, hoy),
+            "proyectos": proyectos, "mexico": mx, "faltantes": falt, "sin_lote": sin_lote,
+            "loteo": _loteo(sin_lote, ciclo), "pedidos": _pedidos(ciclo, ofs, hoy), "ofs": _of_lista(ofs, hoy),
+            "oc": {"archivo": oc.get("archivo"), "modificado": oc.get("modificado"), "resumen": oc.get("resumen", [])},
+            "mp_v2": {"ok": bool(mp and mp.get("ok")), "carga": (mp or {}).get("carga"),
+                      "archivos": (mp or {}).get("archivos", [])},
             "reglas": ["Proyecto con la regla de Satélite: lista 86 = México, OF PE = Exportación, resto Nacional "
                        "(línea sin OF: TipoVenta EXP = Exportación).",
                        f"Pedidos de suturas preparados desde el {_dm(desde) or '01/10/2026'} más todos los de la lista México.",

@@ -1212,6 +1212,10 @@ def datos(g: dict, generado: str = "") -> dict:
     # día laborable de Satélite (07:00–06:59, SP de engaste): antes de las 07:00 sigue en curso el día anterior (turno noche)
     hoy_sat = (_ahora() - dt.timedelta(hours=7)).date()
     viv = _vivo(dt.date(2026, 11, 1), max(hoy, hoy_sat), g)
+    if not viv["ok"] and viv.get("error") and "credenciales" not in viv["error"] and "conectar" not in viv["error"]:
+        # una consulta que se pasó del tiempo (p. ej. mientras el job también lee el ERP) no debe dejar todo «sin conexión»
+        time.sleep(5)
+        viv = _vivo(dt.date(2026, 11, 1), max(hoy, hoy_sat), g)
     if viv["ok"]:
         # Producción manda: reemplaza cada etapa completa y las personas (el Hub / Gold llegan con atraso)
         hoy = max(hoy, hoy_sat)
@@ -1430,7 +1434,18 @@ def datos(g: dict, generado: str = "") -> dict:
             "backlog_pedidos": _backlog_pedidos(viv, hoy, META.get("mexico")),
             "directorio": {**_directorio_seguro(areas, viv, hoy, comp), "flujo": _flujo_seguro(areas, viv, hoy),
                            "ciclo_e2e": ciclo_e2e.construir_seguro(viv.get("ciclo_e2e"), viv.get("mx_claves"),
-                                                                   viv.get("mx_faltantes"), hoy, CICLO_DESDE)}}
+                                                                   viv.get("mx_faltantes"), hoy, CICLO_DESDE,
+                                                                   torre=_datos_torre())}}
+
+
+def _datos_torre() -> dict:
+    """OC de Supply y MP V2 de SharePoint «Torre de control / 0.Datos» (scm.datos_torre); vacío si no hay archivos."""
+    try:
+        from scm import datos_torre
+        return datos_torre.obtener()
+    except Exception as ex:  # nunca tumba el tablero
+        print(f"[tablero] 0.Datos no disponible: {ex}")
+        return {}
 
 
 def sin_nan(o):

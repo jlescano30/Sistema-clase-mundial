@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torre de Control · Unilene</title>
+<link rel="icon" type="image/png" href="/static/img/unilene-icono.png">
+<style>
+:root{color-scheme:light;
+  --page:#f3f7fc;--surface:#fff;--surface-2:#eef4fb;--surface-3:#e2ecf8;--brand:#1c3f8f;--brand-dark:#0d2a63;
+  --ink:#0d1b33;--ink-2:#33425b;--muted:#5a6780;--grid:#e3e9f2;--border:rgba(13,42,99,.12);
+  --s1:#1c5cab;--s2:#8db8ee;--plan:#9aa6b8;--good:#0b7a3e;--good-bg:#e3f4ea;--warn:#a86a00;--warn-bg:#fff2d6;
+  --bad:#b3261e;--bad-bg:#fbe6e4;--blue:#1a56c4;--blue-bg:#e2ecfd;--shadow:0 1px 3px rgba(13,42,99,.06),0 4px 14px rgba(13,42,99,.06);
+  font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --page:#0e1626;--surface:#16213a;--surface-2:#1c2a46;--surface-3:#24365a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
+  --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#33558a;--plan:#7d8aa0;
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--blue:#8fb8ff;--blue-bg:#1d2f55;--shadow:0 2px 10px rgba(0,0,0,.3)}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --page:#0e1626;--surface:#16213a;--surface-2:#1c2a46;--surface-3:#24365a;--brand:#9cc0f5;--brand-dark:#c9dcfa;--ink:#e5ecf6;--ink-2:#c3cfe0;--muted:#97a6bd;
+  --grid:#26354f;--border:rgba(160,190,240,.16);--s1:#6fa3ec;--s2:#33558a;--plan:#7d8aa0;
+  --good:#5fd08f;--good-bg:#173a29;--warn:#f2b84b;--warn-bg:#3a2e14;--bad:#ff8a80;--bad-bg:#3d1d1d;--blue:#8fb8ff;--blue-bg:#1d2f55;--shadow:0 2px 10px rgba(0,0,0,.3)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-size:14px;line-height:1.45}
+a{color:var(--blue)}
+.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:3px solid var(--brand);box-shadow:var(--shadow)}
+.top .in{max-width:1480px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top h1{margin:0;font-size:18px;color:var(--brand-dark);letter-spacing:-.2px}.top p{margin:0;color:var(--muted);font-size:12px}
+.top .sp{flex:1}.logo{height:36px}.logo.dk{display:none}
+:root[data-theme="dark"] .logo.lt{display:none}:root[data-theme="dark"] .logo.dk{display:block}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .logo.lt{display:none}:root:not([data-theme="light"]) .logo.dk{display:block}}
+.sub{max-width:1480px;margin:0 auto;padding:0 16px 10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.crumb{font-size:13px;color:var(--muted)}.crumb a{color:var(--muted);text-decoration:none}.crumb a:hover{color:var(--blue)}.crumb b{color:var(--ink)}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:6px 12px;border-radius:7px;font-size:13px;color:var(--ink-2)}
+.seg button[aria-pressed="true"]{background:var(--brand);color:#fff;font-weight:600}
+:root[data-theme="dark"] .seg button[aria-pressed="true"]{color:#0e1626}
+button,.btn{font:inherit;font-size:13px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+button.pri{background:var(--brand);color:#fff;border-color:var(--brand)}:root[data-theme="dark"] button.pri{color:#0e1626}
+button:disabled{opacity:.6;cursor:wait}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px}
+.pill.ok{background:var(--good-bg);color:var(--good)}.pill.wa{background:var(--warn-bg);color:var(--warn)}.pill.no{background:var(--bad-bg);color:var(--bad)}.pill.bl{background:var(--blue-bg);color:var(--blue)}
+main{max-width:1480px;margin:0 auto;padding:14px 16px 48px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);margin-bottom:14px;min-width:0}
+h2{font-size:15.5px;margin:0 0 2px;color:var(--brand-dark)}h2 small{font-weight:500;color:var(--muted);font-size:12.5px}
+h3{font-size:14px;margin:14px 0 6px;color:var(--brand-dark)}
+.lead{margin:0 0 12px;color:var(--muted);font-size:12.5px}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g6{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:1100px){.g4,.g6{grid-template-columns:repeat(2,minmax(0,1fr))}.g3,.g2{grid-template-columns:1fr}}
+.kpi{background:var(--surface-2);border-radius:12px;padding:11px 14px;min-width:0}
+.kpi span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.kpi b{display:block;font-size:24px;font-weight:800;color:var(--brand-dark);font-variant-numeric:tabular-nums;line-height:1.2}
+.kpi small{display:block;font-size:12px;color:var(--muted)}
+.kpi.bad b{color:var(--bad)}.kpi.good b{color:var(--good)}
+/* meta */
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.85fr);gap:18px}
+@media (max-width:1100px){.hero{grid-template-columns:1fr}}
+.big{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-end;margin:6px 0 10px}
+.big div span{display:block;font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.big div b{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--brand-dark);line-height:1.1}
+.big div.f b{color:var(--bad)}
+.bar{height:10px;background:var(--surface-3);border-radius:99px;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;background:var(--s1);border-radius:99px}
+.bar em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink-2)}
+.semaforo{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13px}
+.semaforo.ROJO{background:var(--bad-bg);color:var(--bad)}.semaforo.AMARILLO{background:var(--warn-bg);color:var(--warn)}.semaforo.VERDE{background:var(--good-bg);color:var(--good)}
+.comp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:700px){.comp{grid-template-columns:1fr}}
+.tile{background:var(--surface-2);border:1px solid transparent;border-radius:12px;padding:11px 13px;cursor:pointer;text-align:left;width:100%}
+.tile:hover{border-color:var(--s1)}.tile h4{margin:0 0 4px;font-size:12.5px;color:var(--ink-2)}
+.tile b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--brand-dark)}.tile small{color:var(--muted);font-size:12px}
+.tile .bar{height:6px;margin:6px 0 4px}
+/* flujo */
+.flow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;align-items:stretch}
+@media (max-width:1250px){.flow{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.flow .arr{display:none}}
+@media (max-width:700px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step{position:relative;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 12px 10px;cursor:pointer;margin-right:16px;min-width:0;transition:border-color .15s,transform .15s}
+.step:hover{border-color:var(--s1);transform:translateY(-1px)}
+.step:not(:last-child)::after{content:"›";position:absolute;right:-14px;top:50%;transform:translateY(-50%);font-size:22px;color:var(--plan)}
+@media (max-width:1250px){.step{margin-right:0}.step::after{display:none}}
+.step .n{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.step b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--brand-dark);margin:3px 0 1px}
+.step small{display:block;font-size:11.5px;color:var(--muted)}
+.step .bar{height:5px;margin:7px 0 6px}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--bad-bg);color:var(--bad);border:0;cursor:pointer}
+.chip.ok{background:var(--good-bg);color:var(--good)}.chip.na{background:var(--surface-3);color:var(--muted)}
+.prodmini{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.prodmini span{font-size:10.5px;background:var(--surface);border-radius:6px;padding:1px 6px;color:var(--ink-2)}
+/* producción hoy */
+.area{background:var(--surface-2);border-radius:12px;padding:12px 13px;cursor:pointer;border:1px solid transparent}
+.area:hover{border-color:var(--s1)}.area h4{margin:0;font-size:13px;color:var(--brand-dark)}
+.area .v{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.area .r{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+/* tablas */
+.tw{overflow:auto;max-height:560px;border:1px solid var(--grid);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:6px 9px;border-bottom:1px solid var(--grid);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--surface-2);font-weight:700;color:var(--ink-2);z-index:1;cursor:pointer}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}td.w{white-space:normal;min-width:260px}td.w2{white-space:normal;min-width:170px;max-width:240px}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--surface-2)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.tools input,.tools select{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
+.tools input{min-width:240px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px}
+.tag.MEX{background:#e7efff;color:#1c3f8f}.tag.EXP{background:#e5f6ee;color:#0b6b37}.tag.NAC{background:#fff1dc;color:#8a5600}
+:root[data-theme="dark"] .tag.MEX{background:#1d2f55;color:#9cc0f5}:root[data-theme="dark"] .tag.EXP{background:#173a29;color:#5fd08f}:root[data-theme="dark"] .tag.NAC{background:#3a2e14;color:#f2b84b}
+.al{color:var(--bad);font-weight:700}.ok{color:var(--good)}.mut{color:var(--muted)}
+details{margin-top:10px}summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:13px}
+.hb{display:grid;grid-template-columns:170px minmax(0,1fr) 150px;gap:8px;align-items:center;font-size:12.5px;margin:5px 0}
+.hb .bar{height:14px}.hb span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+svg.ch{width:100%;height:220px;display:block}svg.ch text{font-size:10px;fill:var(--muted)}
+.leg{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:4px 0}.leg i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+.empty{padding:22px;text-align:center;color:var(--muted)}
+.nav2{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.nav2 a{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--ink-2);text-decoration:none}
+.nav2 a.on{background:var(--brand);color:#fff;border-color:var(--brand)}:root[data-theme="dark"] .nav2 a.on{color:#0e1626}
+/* asistente */
+.chat{position:fixed;right:18px;bottom:18px;z-index:30}
+.chat>button{border-radius:999px;padding:11px 16px;box-shadow:var(--shadow);background:var(--brand);color:#fff;border:0;font-weight:600}
+:root[data-theme="dark"] .chat>button{color:#0e1626}
+.panel{position:fixed;right:18px;bottom:72px;width:min(420px,calc(100vw - 32px));height:min(560px,calc(100vh - 140px));background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.2);display:none;flex-direction:column;z-index:31}
+.panel.on{display:flex}.panel header{padding:10px 14px;border-bottom:1px solid var(--grid);display:flex;justify-content:space-between;align-items:center}
+.msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:88%;padding:8px 11px;border-radius:12px;font-size:13px;white-space:pre-wrap}
+.msg.u{align-self:flex-end;background:var(--brand);color:#fff}.msg.b{align-self:flex-start;background:var(--surface-2)}
+:root[data-theme="dark"] .msg.u{color:#0e1626}
+.panel form{display:flex;gap:6px;padding:10px;border-top:1px solid var(--grid)}.panel input{flex:1;font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
+.sug{display:flex;flex-wrap:wrap;gap:5px;padding:0 12px 8px}.sug button{font-size:11.5px;padding:4px 9px;border-radius:999px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <img class="logo lt" src="/static/img/unilene-logo.png" alt="Unilene" onerror="this.remove()">
+    <img class="logo dk" src="/static/img/unilene-logo-blanco.png" alt="Unilene" onerror="this.remove()">
+    <div><h1>Torre de Control · Producción de suturas</h1><p id="estado">Cargando…</p></div>
+    <div class="sp"></div>
+    <button class="pri" id="btn-act" title="Vuelve a leer producción en vivo (Satélite + ERP), ~30 s">⟳ Actualizar</button>
+    <a class="btn" href="/tablero" title="Torre detallada anterior">Torre detalle</a>
+    <a class="btn" href="/directorio">Directorio</a>
+    <a class="btn" href="/pcp" title="Registro de la programación PCP">Registro PCP</a>
+    <button id="btn-tema" title="Tema claro / oscuro">◐</button>
+  </div>
+  <div class="sub">
+    <div class="crumb" id="crumb"></div>
+    <div class="sp" style="flex:1"></div>
+    <div class="seg" id="seg" role="group" aria-label="Proyecto"></div>
+  </div>
+</header>
+<main id="app"><div class="empty">Cargando la Torre…</div></main>
+
+<div class="chat">
+  <div class="panel" id="panel" role="dialog" aria-label="Asistente de la Torre">
+    <header><b>Asistente de la Torre</b><button id="cerrar" aria-label="Cerrar">✕</button></header>
+    <div class="msgs" id="msgs"></div>
+    <div class="sug" id="sug"></div>
+    <form id="fq"><input id="q" placeholder="Pregunta: ¿cuánto engastamos ayer?" autocomplete="off"><button class="pri">Enviar</button></form>
+  </div>
+  <button id="abrir">💬 Pregúntale a la Torre</button>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const n0=v=>v==null||isNaN(v)?"—":Math.round(v).toLocaleString("es-PE");
+const pc=v=>v==null||isNaN(v)?"—":(v*100).toFixed(v<.1&&v>0?1:0)+" %";
+const dm=s=>{if(!s)return"—";const m=String(s).match(/(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}`:String(s)};
+const div=(a,b)=>b?a/b:null;
+const PROY=[["TOT","Total"],["MEX","México licitación"],["NAC","Nacional"],["EXP","Exportación"]];
+const PN=Object.fromEntries(PROY);
+let D=null,P="TOT";
+try{P=sessionStorage.getItem("torre_p")||"TOT"}catch(e){}
+
+/* ---------------- acceso a datos ---------------- */
+const CE=()=>(D&&D.directorio&&D.directorio.ciclo_e2e)||{};
+const FL=()=>(D&&D.directorio&&D.directorio.flujo)||{};
+const prj=id=>(CE().proyectos||[]).find(p=>p.id===id);
+const etp=(pid,eid)=>((prj(pid)||{}).etapas||[]).find(e=>e.id===eid)||{};
+const flj=(eid,pid)=>(((FL().etapas||[]).find(e=>e.id===eid)||{}).proyectos||{})[pid]||{};
+const ofsP=()=>(CE().ofs||[]).filter(o=>P==="TOT"||o.p===P);
+const enP=x=>P==="TOT"||x.proyecto===P||x.p===P;
+function metaP(p){const M=D.meta||{},c=Object.fromEntries((M.componentes||[]).map(x=>[x.id,x]));
+  const suma=ids=>{const xs=ids.map(i=>c[i]).filter(Boolean);const meta=xs.reduce((a,x)=>a+x.meta,0),vamos=xs.reduce((a,x)=>a+x.vamos,0);return{meta,vamos,falta:Math.max(meta-vamos,0),pct:div(vamos,meta),comps:xs}};
+  if(p==="MEX")return suma(["mexico"]);if(p==="NAC")return suma(["nov_nac","dic_nac"]);if(p==="EXP")return suma(["nov_exp","dic_exp"]);
+  return{meta:M.total,vamos:M.entregado,falta:M.falta,pct:div(M.entregado,M.total),comps:M.componentes||[]}}
+const FECHA_META=()=>(D.simulacion&&D.simulacion.fin)||"2027-01-05";
+
+/* ---------------- piezas de interfaz ---------------- */
+const bar=(v,base,marca)=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,(div(v,base)||0)*100)).toFixed(1)}%"></i>${marca!=null?`<em style="left:${Math.min(100,marca*100).toFixed(1)}%"></em>`:""}</div>`;
+const kpi=(t,v,s,cls="")=>`<div class="kpi ${cls}"><span>${t}</span><b>${v}</b>${s?`<small>${s}</small>`:""}</div>`;
+const tag=p=>`<span class="tag ${p}">${esc(p)}</span>`;
+function tabla(id,cols,filas,{buscar=true,filtros="",vacio="Sin registros",max=600}={}){
+  // cols: [titulo, fn(row)->html, clase, valorOrden(row)]
+  const w=`<div class="tools">${buscar?`<input type="search" placeholder="Buscar…" data-buscar="${id}">`:""}${filtros}<span class="mut" id="${id}-n"></span></div>
+  <div class="tw"><table id="${id}"><thead><tr>${cols.map((c,i)=>`<th class="${c[2]||""}" data-i="${i}">${c[0]}</th>`).join("")}</tr></thead><tbody></tbody></table></div>`;
+  TABLAS[id]={cols,filas,orden:null,max,vacio};return w}
+const TABLAS={};
+function pintarTabla(id){const T=TABLAS[id];if(!T)return;const el=document.getElementById(id);if(!el)return;
+  const q=(document.querySelector(`[data-buscar="${id}"]`)||{}).value||"";const ql=q.toLowerCase();
+  let xs=T.filas.filter(r=>!ql||JSON.stringify(r).toLowerCase().includes(ql));
+  if(T.orden){const[i,dir]=T.orden,f=T.cols[i][3]||(r=>T.cols[i][1](r));xs=[...xs].sort((a,b)=>{const x=f(a),y=f(b);return(x>y?1:x<y?-1:0)*dir})}
+  el.tBodies[0].innerHTML=xs.length?xs.slice(0,T.max).map(r=>`<tr${r._click?` class="click" data-go="${esc(r._click)}"`:""}>${T.cols.map(c=>`<td class="${c[2]||""}">${c[1](r)}</td>`).join("")}</tr>`).join("")
+    :`<tr><td colspan="${T.cols.length}" class="empty">${T.vacio}</td></tr>`;
+  const nn=document.getElementById(id+"-n");if(nn)nn.textContent=`${xs.length.toLocaleString("es-PE")} fila(s)`+(xs.length>T.max?` · se muestran ${T.max}`:"")}
+function activarTablas(){Object.keys(TABLAS).forEach(id=>{const el=document.getElementById(id);if(!el)return;pintarTabla(id);
+  el.tHead.onclick=e=>{const th=e.target.closest("th");if(!th)return;const i=+th.dataset.i,T=TABLAS[id];T.orden=T.orden&&T.orden[0]===i?[i,-T.orden[1]]:[i,T.cols[i][3]?-1:1];pintarTabla(id)};
+  el.tBodies[0].onclick=e=>{const tr=e.target.closest("tr[data-go]");if(tr)location.hash=tr.dataset.go};
+  const b=document.querySelector(`[data-buscar="${id}"]`);if(b)b.oninput=()=>pintarTabla(id)})}
+function barras(series,{alto=220,plan=true}={}){ // series [{x,v,plan}]
+  if(!series.length)return`<div class="empty">Sin datos</div>`;
+  const W=Math.max(series.length*34,300),H=alto,pad=28,mx=Math.max(...series.map(s=>Math.max(s.v||0,s.plan||0)),1);
+  const bw=(W-pad)/series.length;let g="";
+  series.forEach((s,i)=>{const x=pad+i*bw,h=(s.v||0)/mx*(H-40),hp=(s.plan||0)/mx*(H-40);
+    g+=`<rect x="${(x+bw*.18).toFixed(1)}" y="${(H-22-h).toFixed(1)}" width="${(bw*.64).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="var(--s1)"><title>${esc(s.x)}: ${n0(s.v)}${s.plan?` · debimos ${n0(s.plan)}`:""}</title></rect>`;
+    if(plan&&s.plan)g+=`<line x1="${(x+bw*.08).toFixed(1)}" x2="${(x+bw*.92).toFixed(1)}" y1="${(H-22-hp).toFixed(1)}" y2="${(H-22-hp).toFixed(1)}" stroke="var(--bad)" stroke-width="2"/>`;
+    if(series.length<=31)g+=`<text x="${(x+bw/2).toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(s.x)}</text>`});
+  g+=`<text x="2" y="12">${n0(mx)}</text><line x1="${pad}" x2="${W}" y1="${H-22}" y2="${H-22}" stroke="var(--grid)"/>`;
+  return`<div style="overflow-x:auto"><svg class="ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="min-width:${Math.min(W,900)}px">${g}</svg></div>
+  <div class="leg"><span><i style="background:var(--s1)"></i>Real</span>${plan?`<span><i style="background:var(--bad);height:2px"></i>Debimos (plan del día)</span>`:""}</div>`}
+
+/* ---------------- encabezado y navegación ---------------- */
+const RUTAS={inicio:"Inicio",requisitos:"Requisitos",pedidos:"Pedidos",loteo:"Loteo / OF",pcp:"Programación PCP",dispensado:"Dispensado",
+  produccion:"Producción",engaste:"Engaste",acondicionado:"Acondicionado",esterilizado:"Esterilizado",calidad:"Encajado y control de calidad",
+  almacen:"Almacén de PT",flujo:"Flujo E2E"};
+const HIJAS_PROD=["engaste","acondicionado","esterilizado","calidad","almacen"];
+function ruta(){return(location.hash.replace(/^#\/?/,"").split("?")[0]||"inicio")}
+function crumb(r){const c=[`<a href="#/inicio">Torre de control</a>`];
+  if(HIJAS_PROD.includes(r)&&r!=="almacen")c.push(`<a href="#/produccion">Producción</a>`);
+  if(r!=="inicio")c.push(`<b>${RUTAS[r]||r}</b>`);$("#crumb").innerHTML=c.join(" › ")}
+function seg(){$("#seg").innerHTML=PROY.map(([id,nom])=>`<button aria-pressed="${id===P}" data-p="${id}">${nom}</button>`).join("");
+  $("#seg").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;P=b.dataset.p;try{sessionStorage.setItem("torre_p",P)}catch(x){}render()}}
+function estado(){const V=D.vivo||{};
+  $("#estado").innerHTML=`Datos al ${dm(D.hoy)} · `+(V.ok?`<span class="pill ok">● En vivo ${esc(V.hora||"")}</span>`:`<span class="pill no" title="${esc(V.error||"")}">● Sin conexión a producción</span>`)
+   +(V.aviso?` <span class="pill wa" title="${esc(V.aviso)}">reintentando</span>`:"")+` · meta al ${dm(FECHA_META())}/${FECHA_META().slice(0,4)}`}
+
+/* ---------------- INICIO ---------------- */
+function vInicio(){const m=metaP(P),A=D.alerta||{},V=(D.como_vamos||{}).veredicto||{};
+  const comps=(P==="TOT"?(D.meta.componentes||[]):m.comps).map(c=>`<button class="tile" data-go="#/almacen"><h4>${esc(c.nombre)}</h4>
+    <b>${n0(c.vamos)}</b> <small>de ${n0(c.meta)}</small>${bar(c.vamos,c.meta)}<small>${pc(c.pct)} · falta <span class="al">${n0(c.falta)}</span></small></button>`).join("");
+  const mx=CE().mexico;
+  return`<section class="card"><div class="hero"><div>
+    <h2>Meta de producto terminado <small>al ${dm(FECHA_META())}/${FECHA_META().slice(0,4)} · ${esc(PN[P])}</small></h2>
+    <div class="big"><div><span>Meta</span><b>${n0(m.meta)}</b></div><div><span>Entregado a almacén</span><b>${n0(m.vamos)}</b></div><div class="f"><span>Falta</span><b>${n0(m.falta)}</b></div></div>
+    ${bar(m.vamos,m.meta)}<p class="note">${pc(m.pct)} entregado${P==="MEX"&&mx?` · ${mx.claves} claves de la 1.ª entrega: requerido ${n0(mx.requerido)}`:""}</p>
+    ${P==="TOT"?`<div class="semaforo ${esc(A.semaforo||"")}"><b>${esc(A.titulo||"")}</b><br>${esc(A.frase||"")}${V.mensaje?`<br>${esc(V.mensaje)}`:""}</div>`:""}
+  </div><div><h2>Por proyecto y mes <small>clic para ver el almacén</small></h2><div class="comp" style="margin-top:8px">${comps}</div></div></div></section>
+  ${flujoCard()}
+  ${produccionHoy()}
+  <div class="grid g3">${accionesCard()}${capacidadCard()}${atajosCard()}</div>`}
+
+function pasos(){const req=etp(P,"REQUERIDO"),ped=etp(P,"PEDIDO"),lot=etp(P,"LOTEADO"),pro=etp(P,"PROGRAMADO"),dis=etp(P,"DISPENSADO"),eng=etp(P,"ENGASTE"),pt=etp(P,"PT"),m=metaP(P);
+  const reqV=req.uds||m.meta;
+  return[
+   {id:"requisitos",n:"1 · Requisitos",v:reqV,s:P==="MEX"?"54 claves · 1.ª entrega":"meta del periodo",base:null},
+   {id:"pedidos",n:"2 · Pedidos",v:ped.uds,s:`${n0(ped.pedidos)} pedidos · ${n0(ped.lineas)} líneas`,base:req.uds||null,falta:req.uds?ped.falta:null,ft:"sin cargar"},
+   {id:"loteo",n:"3 · Loteo (OF)",v:lot.uds,s:`${n0(lot.ofs)} OF · ${pc(lot.pct)}`,base:ped.uds,falta:lot.falta,ft:"sin lote"},
+   {id:"pcp",n:"4 · Programación PCP",v:pro.uds,s:`${n0(pro.ofs)} OF · ${pc(pro.pct)}`,base:lot.uds,falta:pro.falta,ft:"sin programar"},
+   {id:"dispensado",n:"5 · Dispensado",v:dis.uds,s:`${n0(dis.ofs)} OF · ${pc(dis.pct)}`,base:lot.uds,falta:dis.falta,ft:"sin dispensar"},
+   {id:"produccion",n:"6 · Producción",v:eng.uds,s:`engastado · ${pc(eng.pct)}`,base:lot.uds,falta:eng.falta,ft:"por engastar",prod:true},
+   {id:"almacen",n:"7 · Almacén PT",v:pt.uds,s:`${n0(pt.ofs)} OF · ${pc(pt.pct)}`,base:lot.uds,falta:pt.falta,ft:"por entregar"}]}
+function flujoCard(){const ce=CE();
+  if(!ce.ok)return`<section class="card"><h2>Flujo E2E</h2><div class="empty">${esc(ce.error||"Sin datos del ciclo de pedidos")}</div></section>`;
+  const ac=etp(P,"ACONDICIONADO"),es=etp(P,"ESTERILIZADO"),cc=etp(P,"CC");
+  return`<section class="card"><h2>Flujo E2E · del requisito al almacén <small>${esc(PN[P])} · pedidos en curso desde ${dm(ce.desde)} · clic en una caja para ver el detalle</small></h2>
+  <div class="flow" style="margin-top:10px">${pasos().map(s=>`<div class="step" data-go="#/${s.id}" role="link" tabindex="0">
+    <div class="n">${s.n}</div><b>${n0(s.v)}</b><small>${s.s}</small>${s.base?bar(s.v,s.base):`<div style="height:18px"></div>`}
+    ${s.falta!=null?(s.falta>0?`<button class="chip" data-go="#/${s.id}?pend=1">falta ${n0(s.falta)} · ${s.ft}</button>`:`<span class="chip ok">completo</span>`):`<span class="chip na">base</span>`}
+    ${s.prod?`<div class="prodmini"><span>Acond. ${n0(ac.uds)}</span><span>Esteril. ${n0(es.uds)}</span><span>C. calidad ${n0(cc.uds)}</span></div>`:""}
+  </div>`).join("")}</div>
+  <p class="note">Cada caja cuenta lo loteado de las OF que ya pasaron esa etapa (engaste a PT: unidades reales de Satélite / Kardex topadas en lo loteado). <a href="#/flujo">Ver el flujo completo →</a></p></section>`}
+
+function produccionHoy(){const ets=[["ENGASTE","Engaste","engaste"],["ACONDICIONADO","Acondicionado","acondicionado"],["ENSACHETADO","Ensachetado","acondicionado"],
+  ["ESTERILIZADO","Esterilizado","esterilizado"],["CC","Control de calidad","calidad"],["PT","Almacén PT","almacen"]];
+  return`<section class="card"><h2>Producción desde el 01/11 <small>${esc(PN[P])} · Satélite y Kardex en vivo · clic para el detalle</small></h2>
+  <div class="grid g6" style="margin-top:10px">${ets.map(([id,nom,go])=>{const x=flj(id,P);
+    return`<div class="area" data-go="#/${go}"><h4>${nom}</h4><div class="v">${n0(x.real_acum)}</div>
+      ${x.meta_acum?bar(x.real_acum,x.meta_acum):""}
+      <div class="r"><span>Ayer ${n0(x.real_ayer)}</span><span>Hoy ${n0(x.real_hoy)}</span></div>
+      <div class="r"><span>${x.meta_acum?`${pc(x.vs_meta_fecha)} de lo debido`:""}</span><span>${x.personas_ayer?`${n0(x.personas_ayer)} pers. ayer`:""}</span></div></div>`}).join("")}</div></section>`}
+
+function accionesCard(){const ac=(((D.como_vamos||{}).veredicto||{}).acciones||[]).slice(0,4);
+  return`<section class="card"><h2>Qué hay que hacer</h2><p class="lead">Acciones que salen de los números de hoy.</p>
+  ${ac.length?ac.map(a=>`<p style="margin:0 0 8px"><b>${esc(a.quien||"")}</b><br><span class="mut">${esc(a.que||"")}</span></p>`).join(""):`<div class="empty">Sin acciones</div>`}</section>`}
+function capacidadCard(){const c=(D.como_vamos||{}).capacidad||{};
+  return`<section class="card" data-go="#/engaste" style="cursor:pointer"><h2>Engaste: el cuello de botella</h2><p class="lead">Ritmo real contra lo que hace falta por día.</p>
+  <div class="grid g2">${kpi("Ritmo por día",n0(c.ritmo),`necesario ${n0(c.necesario_dia)}`,c.ritmo<c.necesario_dia?"bad":"good")}
+  ${kpi("Engastadores hoy",n0(c.engastadores_hoy),`T1 ${n0(c.engastadores_hoy_t1)} · T2 ${n0(c.engastadores_hoy_t2)} · necesarios ${n0(c.engastadores_necesarios)}`)}
+  ${kpi("Máquinas usadas",`${n0((c.maquinas_usadas_t1||0))} / ${n0(c.maquinas_operativas)}`,`turno noche ${n0(c.maquinas_usadas_t2)}`)}
+  ${kpi("Und por engastador·turno",n0(c.und_engastador),`mejor semana ${n0(c.mejor_semana_und)}`)}</div></section>`}
+function atajosCard(){return`<section class="card"><h2>Más</h2><p class="lead">Otras vistas y el asistente.</p>
+  <div class="grid g2">
+   <div class="area" data-go="#/flujo"><h4>Flujo E2E completo</h4><span class="mut">Embudo y dónde está cada OF</span></div>
+   <a class="area" href="/pcp" style="text-decoration:none;color:inherit"><h4>Programación PCP</h4><span class="mut">Registrar lo que programa PCP</span></a>
+   <div class="area" id="abrir2"><h4>Asistente de IA</h4><span class="mut">Pregunta por engaste, loteo, claves…</span></div>
+   <a class="area" href="/tablero" style="text-decoration:none;color:inherit"><h4>Torre detalle</h4><span class="mut">Simulador, backlog, seguimiento Excel</span></a>
+  </div></section>`}
+
+/* ---------------- REQUISITOS ---------------- */
+function vRequisitos(q){const M=D.meta||{},mx=CE().mexico,vista=q.get("v")||"3m";
+  const mesDe=c=>c.id.startsWith("nov")?"Noviembre 2026":c.id.startsWith("dic")?"Diciembre 2026":c.id==="mexico"?"1.ª entrega México · 05/01/2027":"Otros";
+  let comps=(M.componentes||[]).filter(c=>P==="TOT"||(P==="MEX"&&c.id==="mexico")||(P==="NAC"&&c.id.endsWith("_nac"))||(P==="EXP"&&c.id.endsWith("_exp")));
+  const mesAct=new Date(D.hoy+"T12:00").getMonth()===10?"Noviembre 2026":"Diciembre 2026";
+  if(vista==="mes")comps=comps.filter(c=>mesDe(c)===mesAct||c.id==="mexico");
+  const grupos={};comps.forEach(c=>(grupos[mesDe(c)]=grupos[mesDe(c)]||[]).push(c));
+  const tot=comps.reduce((a,c)=>a+c.meta,0),vam=comps.reduce((a,c)=>a+c.vamos,0);
+  return`<section class="card"><h2>Requisitos <small>qué hay que entregar · ${esc(PN[P])}</small></h2>
+  <div class="tools"><div class="seg" id="seg-v">${[["mes","Mes actual"],["3m","Próximos 3 meses"]].map(([k,t])=>`<button aria-pressed="${k===vista}" data-go="#/requisitos?v=${k}">${t}</button>`).join("")}</div></div>
+  <div class="grid g4">${kpi("Requerido",n0(tot))}${kpi("Entregado",n0(vam),pc(div(vam,tot)))}${kpi("Falta",n0(Math.max(tot-vam,0)),"","bad")}
+   ${kpi("Fecha límite",dm(FECHA_META())+"/"+FECHA_META().slice(0,4),"meta vigente (cambia con la siguiente entrega)")}</div>
+  ${Object.entries(grupos).map(([g,xs])=>`<h3>${esc(g)}</h3><div class="tw"><table><thead><tr><th>Componente</th><th class="n">Requerido</th><th class="n">Entregado</th><th class="n">Falta</th><th>Avance</th></tr></thead><tbody>
+   ${xs.map(c=>`<tr><td>${esc(c.nombre)}</td><td class="n">${n0(c.meta)}</td><td class="n">${n0(c.vamos)}</td><td class="n al">${n0(c.falta)}</td><td style="min-width:160px">${bar(c.vamos,c.meta)}</td></tr>`).join("")}</tbody></table></div>`).join("")}
+  </section>
+  ${(P==="TOT"||P==="MEX")&&mx?`<section class="card"><h2>México · requerido por clave <small>${mx.claves} claves de la 1.ª entrega (RptMex_ClaveFinal, carga ${esc(mx.carga_rptmex||"")})</small></h2>
+   ${tabla("t-req",[["Clave",r=>`<b>${esc(r.clave)}</b>`],["Descripción",r=>esc(r.descripcion||r.codsut||""),"w"],["Bloque",r=>n0(r.bloque),"n",r=>r.bloque],
+     ["Requerido",r=>n0(r.requerido),"n",r=>r.requerido],["Con pedido",r=>n0(r.pedido),"n",r=>r.pedido],["Sin pedido",r=>r.sin_pedido>0?`<span class="al">${n0(r.sin_pedido)}</span>`:"0","n",r=>r.sin_pedido],
+     ["Loteado",r=>n0(r.loteado),"n",r=>r.loteado],["PT",r=>n0(r.pt),"n",r=>r.pt]],mx.lista)}</section>`:""}`}
+
+/* ---------------- PEDIDOS ---------------- */
+function vPedidos(q){const ce=CE(),ped=etp(P,"PEDIDO"),lot=etp(P,"LOTEADO"),xs=(ce.pedidos||[]).filter(enP),mx=ce.mexico;
+  const atr=xs.filter(x=>x.atrasado);
+  return`<section class="card"><h2>Pedidos de producción <small>${esc(PN[P])} · suturas preparadas desde ${dm(ce.desde)} y todos los de la lista México</small></h2>
+  <div class="grid g4">${kpi("Pedidos",n0(ped.pedidos),`${n0(ped.lineas)} líneas`)}${kpi("Unidades pedidas",n0(ped.uds))}
+   ${kpi("Loteado",n0(lot.uds),`${pc(lot.pct)} · ${n0(lot.lineas_sin_lote)} líneas sin lote`)}${kpi("Pedidos atrasados",n0(atr.length),"fecha requerida vencida y sin PT completo",atr.length?"bad":"")}</div>
+  ${tabla("t-ped",[["Proyecto",r=>tag(r.proyecto)],["Pedido",r=>`<b>${esc(r.pedido)}</b>`],["Fecha",r=>dm(r.fecha_pedido),"",r=>r.fecha_pedido||""],["Requerida",r=>r.atrasado?`<span class="al">${dm(r.fecha_requerida)}</span>`:dm(r.fecha_requerida),"",r=>r.fecha_requerida||""],
+    ["Líneas",r=>n0(r.lineas),"n",r=>r.lineas],["Pedido",r=>n0(r.pedida),"n",r=>r.pedida],["Loteado",r=>n0(r.loteado),"n",r=>r.loteado],
+    ["Sin lote",r=>r.lineas_sin_lote?`<span class="al">${r.lineas_sin_lote} lín.</span>`:"—","n",r=>r.lineas_sin_lote],["OF",r=>n0(r.ofs),"n",r=>r.ofs],
+    ["Engastado",r=>n0(r.engaste),"n",r=>r.engaste],["En PT",r=>n0(r.pt),"n",r=>r.pt],["Avance PT",r=>`<div style="min-width:110px">${bar(r.pt,r.pedida)}</div>`,"",r=>div(r.pt,r.pedida)]],xs)}</section>
+  ${(P==="TOT"||P==="MEX")&&mx?clavesCard(mx):""}`}
+function clavesCard(mx){return`<section class="card"><h2>México · 1.ª entrega por clave <small>${mx.claves} claves · clic en «Loteo» para ver por qué no se lotea</small></h2>
+  <div class="grid g4">${kpi("Lote total",n0(mx.estados["Lote total"]),"claves","good")}${kpi("Lote parcial",n0(mx.estados["Lote parcial"]),"claves")}
+   ${kpi("Sin lote",n0(mx.estados["Sin lote"]),"claves","bad")}${kpi("Falta cargar pedido",n0(mx.sin_pedido),`simulación ${esc(mx.carga_simulacion||"")}: ${n0(mx.sim_loteable)} loteables con stock`)}</div>
+  ${tabla("t-cla",[["Alerta",r=>`<span class="pill ${r.alerta==="CRITICO"?"no":r.alerta==="OK"?"ok":"wa"}">${esc(r.alerta)}</span>`,"",r=>({CRITICO:0,ALTO:1,MEDIO:2,OK:3})[r.alerta]],
+    ["Clave",r=>`<b>${esc(r.clave)}</b>`],["Estado",r=>esc(r.estado)],["Requerido",r=>n0(r.requerido),"n",r=>r.requerido],["Pedido",r=>n0(r.pedido),"n",r=>r.pedido],
+    ["Loteado",r=>n0(r.loteado),"n",r=>r.loteado],["Engastado",r=>n0(r.engaste),"n",r=>r.engaste],["Acond.",r=>n0(r.acondicionado),"n",r=>r.acondicionado],
+    ["Esteril.",r=>n0(r.esterilizado),"n",r=>r.esterilizado],["C. calidad",r=>n0(r.cc),"n",r=>r.cc],["PT",r=>n0(r.pt),"n",r=>r.pt],
+    ["Próxima OC",r=>dm(r.proxima_oc),"",r=>r.proxima_oc||"9"],["Por qué / qué falta",r=>esc(r.causa),"w"]],mx.lista,
+    {filtros:`<select data-filtro="t-cla"><option value="">Todos los estados</option><option>Sin lote</option><option>Lote parcial</option><option>Lote total</option></select>`})}</section>`}
+
+/* ---------------- LOTEO ---------------- */
+function vLoteo(q){const ce=CE(),lo=(ce.loteo||[]).find(x=>x.id===P)||{},sl=(ce.sin_lote||[]).filter(enP),v2=ce.mp_v2||{},mx=ce.mexico;
+  const comp={};sl.forEach(x=>(x.componentes||[]).forEach(c=>{const k=c.componente;const a=comp[k]=comp[k]||{componente:k,desc:c.desc,familia:c.familia,deficit:0,lineas:0,uds:0,situacion:c.situacion};
+    a.deficit+=c.deficit||0;a.lineas++;a.uds+=x.pedida}));
+  const comps=Object.values(comp).sort((a,b)=>b.uds-a.uds);
+  const oc=(ce.oc||{});
+  return`<section class="card"><h2>Loteo · ¿cuánto se loteó y por qué no se lotea el resto? <small>${esc(PN[P])}</small></h2>
+  <div class="grid g6">${kpi("Pedido",n0(lo.pedida),`${n0(lo.lineas)} líneas`)}${kpi("Loteado (OF)",n0(lo.loteado),pc(div(lo.loteado,lo.pedida)),"good")}
+   ${kpi("Sin lote",n0(lo.sin_lote),`${n0(lo.lineas_sin_lote)} líneas`,"bad")}${kpi("Listas para lotear",n0(lo.uds_completa),`${n0(lo.lineas_completa)} líneas con toda la MP`)}
+   ${kpi("Falta materia prima",n0(lo.uds_falta),`${n0(lo.lineas_falta)} líneas`,lo.lineas_falta?"bad":"")}${kpi("Sin análisis de MP",n0(lo.uds_sin_analisis),`${n0(lo.lineas_sin_analisis)} líneas`)}</div>
+  <p class="note">Por qué no se lotea: México = tablas RptMex_* (job del ERP, carga ${esc((mx||{}).carga_rptmex||"—")}); todos los proyectos = resultados de la query V2 de MP ${v2.ok?`(carga ${esc(v2.carga||"")})`:"<span class='al'>(aún no cargados: copiar los Excel V2 a SharePoint «0.Datos/MP» o programar el job RptTorre_MP)</span>"}.</p>
+  <h3>Líneas de pedido sin lote</h3>
+  ${tabla("t-sl",[["Proyecto",r=>tag(r.proyecto)],["Pedido",r=>esc(r.pedido)],["Lín.",r=>n0(r.linea),"n"],["Ítem",r=>esc(r.item)],["Cod. sutura",r=>esc(r.codsut||"")],
+    ["Pedido (uds)",r=>n0(r.pedida),"n",r=>r.pedida],["Requerida",r=>r.vencida?`<span class="al">${dm(r.fecha_requerida)}</span>`:dm(r.fecha_requerida),"",r=>r.fecha_requerida||""],
+    ["MP",r=>r.mp==="completa"?`<span class="pill ok">completa</span>`:r.mp==="falta"?`<span class="pill no">falta</span>`:`<span class="pill bl">sin análisis</span>`,"",r=>r.mp],
+    ["Por qué no se lotea",r=>esc(r.causa),"w"]],sl,{filtros:`<select data-filtro="t-sl"><option value="">Toda la MP</option><option value="falta">Falta MP</option><option value="completa">MP completa</option><option value="sin_analisis">Sin análisis</option></select>`})}
+  </section>
+  <div class="grid g2"><section class="card"><h2>Materia prima que falta <small>agrupada por componente</small></h2>
+   ${tabla("t-mp",[["Componente",r=>`<b>${esc(r.componente)}</b><br><span class="mut">${esc(r.desc||"")}</span>`,"w2"],["Familia",r=>esc(r.familia||"")],
+     ["Líneas",r=>n0(r.lineas),"n",r=>r.lineas],["Pedido bloqueado",r=>n0(r.uds),"n",r=>r.uds],["Déficit MP",r=>n0(r.deficit),"n",r=>r.deficit],["Qué hacer / cuándo llega",r=>esc(r.situacion),"w"]],comps,{vacio:"Sin faltantes de MP conocidos"})}</section>
+  <section class="card"><h2>Órdenes de compra en camino <small>${esc(oc.archivo||"Seguimiento_Ordenes_Compra (SharePoint 0.Datos)")}${oc.modificado?` · ${esc(oc.modificado)}`:""}</small></h2>
+   ${(oc.resumen||[]).length?`<div class="tw"><table><thead><tr><th>Categoría</th><th>Estado</th><th class="n">Líneas</th><th class="n">Cantidad</th><th class="n">Suturas que habilita</th><th>ETA</th></tr></thead><tbody>
+   ${oc.resumen.map(r=>`<tr><td>${esc(r.categoria)}</td><td>${esc(r.estado)}</td><td class="n">${n0(r.lineas)}</td><td class="n">${n0(r.cantidad)}</td><td class="n">${n0(r.habilita)}</td><td>${dm(r.eta_min)} → ${dm(r.eta_max)}</td></tr>`).join("")}</tbody></table></div>`
+   :`<div class="empty">Aún no se leyó el Excel de Supply. Se baja solo de SharePoint «Torre de control / 0.Datos».</div>`}
+   ${(P==="TOT"||P==="MEX")&&mx?`<h3>México: cuándo llega la MP de cada clave sin lote completo</h3>${tabla("t-occ",[["Clave",r=>`<b>${esc(r.clave)}</b>`],["Estado",r=>esc(r.estado)],
+     ["Pendiente lotear",r=>n0(r.pendiente_lotear),"n",r=>r.pendiente_lotear],["Próxima OC",r=>dm(r.proxima_oc),"",r=>r.proxima_oc||"9"],
+     ["OC (ETA · habilita)",r=>(r.oc||[]).slice(0,3).map(o=>`${esc(o.oc)} ${dm(o.eta)} · ${n0(o.habilita)} u`).join("<br>")||"<span class='mut'>sin OC en Supply</span>","w"]],
+     mx.lista.filter(c=>c.estado!=="Lote total"),{buscar:false})}`:""}</section></div>`}
+
+/* ---------------- PCP y DISPENSADO (lo que espera) ---------------- */
+function tablaOF(id,xs,extra=[]){return tabla(id,[["Proyecto",r=>tag(r.p)],["OF",r=>`<b>${esc(r.of)}</b>`],["Pedido",r=>esc(r.pedido)],["Ítem",r=>esc(r.item)],["Cod. sutura",r=>esc(r.codsut||"")],
+  ["Loteado",r=>n0(r.ped),"n",r=>r.ped],...extra,["En la etapa desde",r=>dm(r.desde),"",r=>r.desde||""],["Días",r=>r.dias==null?"—":(r.dias>7?`<span class="al">${r.dias}</span>`:r.dias),"n",r=>r.dias??-1],
+  ["Requerida",r=>r.atraso?`<span class="al">${dm(r.req)}</span>`:dm(r.req),"",r=>r.req||""]],xs)}
+function vPCP(){const pro=etp(P,"PROGRAMADO"),lot=etp(P,"LOTEADO"),xs=ofsP().filter(o=>o.et==="LOTEADO");
+  return`<section class="card"><h2>Programación PCP <small>${esc(PN[P])} · OF loteadas que PCP ya programó para fabricar</small></h2>
+  <div class="grid g4">${kpi("Loteado",n0(lot.uds),`${n0(lot.ofs)} OF`)}${kpi("Programado",n0(pro.uds),`${n0(pro.ofs)} OF · ${pc(pro.pct)}`,"good")}
+   ${kpi("Sin programar",n0(pro.falta),`${n0(xs.length)} OF esperan programación`,pro.falta?"bad":"")}${kpi("Registro PCP",`<a href="/pcp">Abrir →</a>`,"digitalizar lo que programa PCP")}</div>
+  <h3>OF loteadas que esperan programación</h3>${tablaOF("t-pcp",xs)}
+  <p class="note">Programado = la OF está en la división de programación de Satélite (TBDDividirProgramacion) o ya llegó a una etapa posterior.</p></section>`}
+function vDisp(){const dis=etp(P,"DISPENSADO"),xs=ofsP().filter(o=>o.et==="PROGRAMADO"||(o.et==="LOTEADO"&&o.prog));
+  return`<section class="card"><h2>Dispensado <small>${esc(PN[P])} · de lo loteado, cuánto ya se dispensó (Satélite, dispensación histórica)</small></h2>
+  <div class="grid g4">${kpi("Dispensado",n0(dis.uds),`${n0(dis.ofs)} OF · ${pc(dis.pct)}`,"good")}${kpi("Falta dispensar",n0(dis.falta),`${n0(xs.length)} OF programadas sin dispensar`,dis.falta?"bad":"")}
+   ${kpi("Base",n0(dis.base),"loteado")}${kpi("Regla","AP / PR","TBDDispensacionHistorica por OF")}</div>
+  <h3>OF programadas que esperan dispensación</h3>${tablaOF("t-dis",xs)}</section>`}
+
+/* ---------------- PRODUCCIÓN (hub) ---------------- */
+function vProduccion(){const pr=prj(P)||{},don=pr.donde||[],mxd=Math.max(...don.map(x=>x.uds),1);
+  const ets=[["ENGASTE","Engaste","engaste"],["ACONDICIONADO","Acondicionado","acondicionado"],["ESTERILIZADO","Esterilizado","esterilizado"],["CC","Encajado y control de calidad","calidad"],["PT","Almacén PT","almacen"]];
+  const fl=FL();
+  return`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}">${RUTAS[h]}</a>`).join("")}</div>
+  <section class="card"><h2>Producción <small>${esc(PN[P])} · todo lo loteado y programado: cuánto se está haciendo, acumulado desde el 01/11</small></h2>
+  <div class="grid g4" style="grid-template-columns:repeat(5,minmax(0,1fr))">${ets.map(([id,nom,go])=>{const x=flj(id,P),e=etp(P,id);
+    return`<div class="area" data-go="#/${go}"><h4>${nom}</h4><div class="v">${n0(x.real_acum)}</div>${x.meta_acum?bar(x.real_acum,x.meta_acum):""}
+     <div class="r"><span>Ayer ${n0(x.real_ayer)}</span><span>Hoy ${n0(x.real_hoy)}</span></div>
+     <div class="r"><span>Pedidos en curso: ${n0(e.uds)}</span><span class="al">${e.falta?`falta ${n0(e.falta)}`:""}</span></div></div>`}).join("")}</div></section>
+  <div class="grid g2"><section class="card"><h2>¿Dónde están hoy las OF? <small>etapa más avanzada de cada OF</small></h2>
+   ${don.map(x=>`<div class="hb"><span>${esc(x.nombre)}</span>${bar(x.uds,mxd)}<span><b>${n0(x.ofs)}</b> OF · ${n0(x.uds)}</span></div>`).join("")}</section>
+  <section class="card"><h2>Etapa × proyecto <small>acumulado desde ${dm(fl.desde)} · ayer · hoy</small></h2>
+   <div class="tw"><table><thead><tr><th>Etapa</th>${PROY.map(([,nm])=>`<th class="n">${nm}</th>`).join("")}</tr></thead><tbody>
+   ${(fl.etapas||[]).map(e=>`<tr><td>${esc(e.nombre)}</td>${PROY.map(([id])=>{const x=(e.proyectos||{})[id]||{};return`<td class="n">${n0(x.real_acum)}<br><span class="mut">ayer ${n0(x.real_ayer)} · hoy ${n0(x.real_hoy)}</span></td>`}).join("")}</tr>`).join("")}
+   </tbody></table></div></section></div>`}
+
+/* ---------------- ENGASTE ---------------- */
+function serieDias(et){return((D.como_vamos||{}).dias||[]).map(d=>({x:dm(d.fecha),v:(d.etapas[et]||{}).v,plan:(d.etapas[et]||{}).debimos}))}
+function vEngaste(q){const x=flj("ENGASTE",P),c=(D.como_vamos||{}).capacidad||{},dd=(D.directorio||{}).dias||[],eh=D.engaste_hora||{};
+  const dias=Object.keys(eh.dias||{}).sort(),dia=q.get("dia")||dias[dias.length-1];
+  const H=((eh.dias||{})[dia]||{}).horas||[],ser=[...new Set(H.flatMap(h=>Object.keys(h.real||{})))].sort();
+  const ofs=ofsP().filter(o=>o.et==="ENGASTE"||(o.et==="DISPENSADO"));
+  return`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}" class="${h==="engaste"?"on":""}">${RUTAS[h]}</a>`).join("")}</div>
+  <section class="card"><h2>Engaste <small>${esc(PN[P])} · Satélite, engaste digitador (día 07:00–06:59)</small></h2>
+  <div class="grid g6">${kpi("Acumulado desde 01/11",n0(x.real_acum),x.meta_acum?`${pc(x.vs_meta_fecha)} de lo debido (${n0(x.meta_acum)})`:"")}
+   ${kpi("Ayer",n0(x.real_ayer),`${n0(x.personas_ayer)} personas`)}${kpi("Hoy (en curso)",n0(x.real_hoy),`${n0(x.personas_hoy)} personas`)}
+   ${kpi("Necesario por día",n0(x.meta_hoy||c.necesario_dia),`ritmo ${n0(c.ritmo)}`,c.ritmo<c.necesario_dia?"bad":"")}
+   ${kpi("Máquinas",`${n0(c.maquinas_usadas_t1)} / ${n0(c.maquinas_operativas)}`,`día · noche ${n0(c.maquinas_usadas_t2)}`)}
+   ${kpi("Eficiencia",pc(x.eficiencia),x.eficiencia_meta?`meta ${pc(x.eficiencia_meta)}`:"")}</div>
+  ${P!=="TOT"?`<p class="note">Los gráficos diarios, por hora y por turno son del total de la planta; el acumulado de arriba es de ${esc(PN[P])}.</p>`:""}
+  <h3>Engaste diario · real contra lo que debimos</h3>${barras(serieDias("engaste"))}</section>
+  <section class="card"><h2>Por turno y planta <small>cantidad, engastadores y máquinas por día</small></h2>
+   <div class="tw"><table><thead><tr><th>Día</th><th class="n">Total</th><th class="n">Debimos</th>${["P1_T1","P2_T1","T2"].map(g=>`<th class="n">${g.replace("_"," ")}</th>`).join("")}<th class="n">Personas</th></tr></thead><tbody>
+   ${[...dd].reverse().map(d=>{const e=d.etapas.engaste||{},g=d.engaste||{};return`<tr><td>${dm(d.fecha)}${d.en_curso?" <span class='pill bl'>en curso</span>":""}</td><td class="n"><b>${n0(e.v)}</b></td><td class="n">${n0(e.plan)}</td>
+     ${["P1_T1","P2_T1","T2"].map(k=>{const t=g[k]||{};return`<td class="n">${n0(t.cantidad)}<br><span class="mut">${n0(t.engastadores)} pers · ${n0(t.maquinas)} máq</span></td>`}).join("")}<td class="n">${n0(e.personas)}</td></tr>`}).join("")}
+   </tbody></table></div></section>
+  <section class="card"><h2>Engaste por hora <small>probado por hora (TBDEngasteAvances), turno · máquina</small></h2>
+   <div class="tools"><select id="sel-dia">${dias.map(k=>`<option ${k===dia?"selected":""} value="${k}">${dm(k)}</option>`).join("")}</select></div>
+   <div class="tw"><table><thead><tr><th>Hora</th>${ser.map(s=>`<th class="n">${esc(s.replace(/_/g," "))}</th>`).join("")}<th class="n">Total</th><th class="n">Máquinas</th></tr></thead><tbody>
+   ${H.map(h=>{const t=ser.reduce((a,s)=>a+((h.real||{})[s]||0),0),m=Object.values(h.maquinas||{}).reduce((a,v)=>a+v,0);return`<tr><td>${String(h.hora).padStart(2,"0")}:00</td>${ser.map(s=>`<td class="n">${n0((h.real||{})[s])}</td>`).join("")}<td class="n"><b>${n0(t)}</b></td><td class="n">${n0(m)}</td></tr>`}).join("")||`<tr><td class="empty" colspan="9">Sin registros de ese día</td></tr>`}
+   </tbody></table></div></section>
+  <section class="card"><h2>OF dispensadas por engastar y OF en engaste (también las que ya terminaron y esperan acondicionado) <small>${esc(PN[P])}</small></h2>
+   ${tablaOF("t-eng",ofs,[["Engastado",r=>n0(r.v.engaste),"n",r=>r.v.engaste],["Avance",r=>`<div style="min-width:90px">${bar(r.v.engaste,r.ped)}</div>`,"",r=>div(r.v.engaste,r.ped)]])}</section>`}
+
+/* ---------------- ACONDICIONADO, ESTERILIZADO, CALIDAD ---------------- */
+function vAreaGen(id,titulo,et,flIds,ofsFn,col,nota){const xs=ofsFn(ofsP());
+  return`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}" class="${h===id?"on":""}">${RUTAS[h]}</a>`).join("")}</div>
+  <section class="card"><h2>${titulo} <small>${esc(PN[P])}</small></h2>
+  <div class="grid g4">${flIds.map(([f,nm])=>{const x=flj(f,P);return kpi(nm+" · desde 01/11",n0(x.real_acum),`ayer ${n0(x.real_ayer)} · hoy ${n0(x.real_hoy)}${x.personas_ayer?` · ${n0(x.personas_ayer)} pers.`:""}`)}).join("")}
+   ${(()=>{const e=etp(P,col.toUpperCase()==="CC"?"CC":col.toUpperCase());return kpi("Pedidos en curso",n0(e.uds),e.falta?`falta ${n0(e.falta)} de lo loteado`:"")})()}</div>
+  ${et?`<h3>Diario · real contra lo que debimos (total planta)</h3>${barras(serieDias(et))}`:""}
+  ${nota?`<p class="note">${nota}</p>`:""}</section>
+  <section class="card"><h2>OF en esta etapa o esperándola</h2>${tablaOF("t-"+id,xs,[[titulo.split(" ")[0],r=>n0(r.v[col]),"n",r=>r.v[col]],["Avance",r=>`<div style="min-width:90px">${bar(r.v[col],r.ped)}</div>`,"",r=>div(r.v[col],r.ped)]])}</section>`}
+const vAcond=()=>vAreaGen("acondicionado","Acondicionado (enrollado, sobre neumático, ensachetado)","acondicionado",[["ACONDICIONADO","Acondicionado"],["ENSACHETADO","Ensachetado (mesas 101–103)"]],
+  xs=>xs.filter(o=>o.et==="ENGASTE"||o.et==="ACONDICIONADO"),"acondicionado","Ensachetado = mesas 101, 102 y 103 del acondicionado digitador. El detalle por blistera (manual / automática) necesita el maestro de mesas por tipo: pendiente con Satélite.");
+const vEster=()=>vAreaGen("esterilizado","Esterilizado y secado","esterilizado",[["ESTERILIZADO","Esterilizado"],["SECADO","Secado"]],
+  xs=>xs.filter(o=>o.et==="ACONDICIONADO"||o.et==="ESTERILIZADO"),"esterilizado","Esterilizado = ciclos de esterilización (programación PRO/EST/DET/FIN). Secado = programación de secado.");
+const vCalidad=()=>vAreaGen("calidad","Encajado y control de calidad",null,[["CC","Ingreso a control de calidad"],["PT","Entregado a almacén PT"]],
+  xs=>xs.filter(o=>o.et==="CC"||o.et==="ESTERILIZADO"),"cc","Control de calidad = ingreso a cuarentena (Kardex PRI a CONTRCALID). Más de 14 días en cuarentena es alerta. Encajado de caja final: lo anota el PCP (Torre detalle).");
+
+/* ---------------- ALMACÉN ---------------- */
+function vAlmacen(){const M=D.meta||{},x=flj("PT",P),e=etp(P,"PT");
+  const comps=(M.componentes||[]).filter(c=>P==="TOT"||(P==="MEX"&&c.id==="mexico")||(P==="NAC"&&c.id.endsWith("_nac"))||(P==="EXP"&&c.id.endsWith("_exp")));
+  const peds=(CE().pedidos||[]).filter(enP).filter(p=>p.pt>0);
+  return`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}" class="${h==="almacen"?"on":""}">${RUTAS[h]}</a>`).join("")}</div>
+  <section class="card"><h2>Almacén de producto terminado <small>${esc(PN[P])} · Kardex NI/CCI a almacenes de PT</small></h2>
+  <div class="grid g4">${kpi("Entregado desde 01/11",n0(x.real_acum),`ayer ${n0(x.real_ayer)} · hoy ${n0(x.real_hoy)}`,"good")}
+   ${kpi("Meta",n0(metaP(P).meta),`entregado ${pc(metaP(P).pct)}`)}${kpi("Falta",n0(metaP(P).falta),"","bad")}${kpi("Pedidos en curso en PT",n0(e.uds),`${n0(e.ofs)} OF`)}</div>
+  <h3>Por proyecto y mes</h3><div class="comp">${comps.map(c=>`<div class="tile"><h4>${esc(c.nombre)}</h4><b>${n0(c.vamos)}</b> <small>de ${n0(c.meta)}</small>${bar(c.vamos,c.meta)}<small>${pc(c.pct)} · falta ${n0(c.falta)}</small></div>`).join("")}</div>
+  <h3>Entregado a almacén por día (total planta)</h3>${barras(serieDias("pt"))}</section>
+  <section class="card"><h2>Pedidos con entregas a PT</h2>${tabla("t-alm",[["Proyecto",r=>tag(r.proyecto)],["Pedido",r=>`<b>${esc(r.pedido)}</b>`],["Pedido (uds)",r=>n0(r.pedida),"n",r=>r.pedida],
+   ["En PT",r=>n0(r.pt),"n",r=>r.pt],["Avance",r=>`<div style="min-width:110px">${bar(r.pt,r.pedida)}</div>`,"",r=>div(r.pt,r.pedida)],["Requerida",r=>dm(r.fecha_requerida),"",r=>r.fecha_requerida||""]],peds)}</section>`}
+
+/* ---------------- FLUJO COMPLETO ---------------- */
+function vFlujo(){const pr=prj(P)||{},ets=pr.etapas||[],don=pr.donde||[],mxd=Math.max(...don.map(x=>x.uds),1);
+  return`<section class="card"><h2>Flujo E2E completo <small>${esc(PN[P])} · pedido → loteo → PCP → dispensado → engaste → acondicionado → esterilizado → control de calidad → PT</small></h2>
+  <div class="grid g6" style="margin-top:10px">${ets.map(e=>`<div class="area"><h4>${esc(e.nombre)}</h4><div class="v">${n0(e.uds)}</div>${e.base?bar(e.uds,e.base):""}
+   <div class="r"><span>${e.pct!=null?pc(e.pct):""}${e.ofs!=null?` · ${n0(e.ofs)} OF`:""}</span><span class="al">${e.falta?`falta ${n0(e.falta)}`:""}</span></div></div>`).join("")}</div></section>
+  <section class="card"><h2>¿Dónde están hoy las OF?</h2>${don.map(x=>`<div class="hb"><span>${esc(x.nombre)}</span>${bar(x.uds,mxd)}<span><b>${n0(x.ofs)}</b> OF · ${n0(x.uds)}</span></div>`).join("")}
+  <p class="note">Detalle por OF, Excel y reglas: <a href="/ciclo">Ciclo de vida E2E →</a></p></section>
+  <section class="card"><h2>Todas las OF</h2>${tablaOF("t-of",ofsP(),[["Etapa",r=>esc(r.et),"",r=>r.et],["Engastado",r=>n0(r.v.engaste),"n",r=>r.v.engaste],["En PT",r=>n0(r.v.pt),"n",r=>r.v.pt]])}</section>`}
+
+/* ---------------- render ---------------- */
+const VISTAS={inicio:vInicio,requisitos:vRequisitos,pedidos:vPedidos,loteo:vLoteo,pcp:vPCP,dispensado:vDisp,produccion:vProduccion,
+  engaste:vEngaste,acondicionado:vAcond,esterilizado:vEster,calidad:vCalidad,almacen:vAlmacen,flujo:vFlujo};
+function render(nav){if(!D)return;const r=ruta(),q=new URLSearchParams(location.hash.split("?")[1]||"");
+  Object.keys(TABLAS).forEach(k=>delete TABLAS[k]);
+  seg();crumb(r);estado();
+  try{$("#app").innerHTML=(VISTAS[r]||vInicio)(q)}catch(e){console.error(e);$("#app").innerHTML=`<div class="card empty">No se pudo dibujar esta vista: ${esc(e.message)}</div>`}
+  activarTablas();
+  document.querySelectorAll("[data-filtro]").forEach(s=>s.onchange=()=>{const id=s.dataset.filtro,T=TABLAS[id];if(!T._base)T._base=T.filas;
+    const v=s.value;T.filas=v?T._base.filter(x=>x.estado===v||x.mp===v):T._base;pintarTabla(id)});
+  const sd=$("#sel-dia");if(sd)sd.onchange=()=>location.hash=`#/engaste?dia=${sd.value}`;
+  const a2=$("#abrir2");if(a2)a2.onclick=abrirChat;
+  if(q.get("pend")){const t=document.querySelector(".tw");if(t)t.scrollIntoView({behavior:"smooth",block:"start"})}
+  if(nav&&!q.get("pend"))window.scrollTo(0,0)}
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(!g||e.target.closest("tr[data-go]"))return;e.preventDefault();e.stopPropagation();location.hash=g.dataset.go},true);
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches(".step"))location.hash=e.target.dataset.go});
+window.addEventListener("hashchange",()=>render(true));
+
+async function cargar(nuevo){const b=$("#btn-act");b.disabled=true;const t0=Date.now();
+  const reloj=nuevo?setInterval(()=>b.textContent=`⟳ Actualizando… ${Math.round((Date.now()-t0)/1000)} s`,1000):null;
+  try{const r=await fetch("/api/tablero"+(nuevo?"?nuevo=1":""));if(!r.ok)throw new Error(r.status);D=await r.json();render();b.textContent="⟳ Actualizar"}
+  catch(e){b.textContent="⟳ Reintentar";if(!D)$("#app").innerHTML=`<div class="card empty">No se pudo cargar la Torre (${esc(e.message)}).</div>`}
+  finally{if(reloj)clearInterval(reloj);b.disabled=false}}
+$("#btn-act").onclick=()=>cargar(true);
+$("#btn-tema").onclick=()=>{const r=document.documentElement,o=r.dataset.theme==="dark"?"light":"dark";r.dataset.theme=o;try{localStorage.setItem("tema",o)}catch(e){}};
+try{const t=localStorage.getItem("tema");if(t)document.documentElement.dataset.theme=t}catch(e){}
+
+/* ---------------- asistente ---------------- */
+const SUG=["¿Cómo vamos?","¿Cuánto engastamos ayer?","¿Cuánto falta lotear de México y por qué?","Ciclo de exportación","Engaste de México","¿Qué materia prima falta?"];
+function abrirChat(){$("#panel").classList.add("on");$("#q").focus();if(!$("#msgs").children.length)msg("b","Hola, soy el asistente de la Torre. Respondo con los mismos números de esta pantalla. Prueba una de estas preguntas:")}
+function msg(t,x){const d=document.createElement("div");d.className="msg "+t;d.textContent=x.replace(/\*/g,"");$("#msgs").appendChild(d);$("#msgs").scrollTop=1e9;return d}
+$("#abrir").onclick=()=>$("#panel").classList.contains("on")?$("#panel").classList.remove("on"):abrirChat();
+$("#cerrar").onclick=()=>$("#panel").classList.remove("on");
+$("#sug").innerHTML=SUG.map(s=>`<button type="button">${esc(s)}</button>`).join("");
+$("#sug").onclick=e=>{const b=e.target.closest("button");if(b){$("#q").value=b.textContent;$("#fq").requestSubmit()}};
+$("#fq").onsubmit=async e=>{e.preventDefault();const q=$("#q").value.trim();if(!q)return;$("#q").value="";msg("u",q);const w=msg("b","…");
+  try{const r=await fetch("/api/pregunta",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pregunta:q})});
+    const j=await r.json();w.textContent=(j.respuesta||j.detail||"Sin respuesta").replace(/\*/g,"")}catch(x){w.textContent="No pude consultar la Torre ahora."}};
+
+cargar(false);
+setInterval(()=>{if(document.visibilityState==="visible")cargar(false)},5*60*1000);  // refresca cada 5 min con la caché del servidor
+</script>
+</body>
+</html>

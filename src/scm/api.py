@@ -228,6 +228,7 @@ _TABLERO: dict = {}  # último cálculo del tablero (lo reutilizan el asistente 
 CACHE_TABLERO = ROOT / "data" / "gold" / "tablero_vivo.json"
 CANDADO_TABLERO = ROOT / "data" / ".tablero.lock"
 FRESCO_MIN = int(os.environ.get("SCM_TABLERO_FRESCO_MIN", "5"))
+MAX_VIEJO_H = 6  # si producción no responde, se muestra el último dato bueno hasta este límite (con aviso)
 
 
 def _tablero_disco() -> None:
@@ -266,6 +267,15 @@ def guardar_tablero(datos: dict) -> dict:
     from fastapi.encoders import jsonable_encoder
     from scm.tablero import sin_nan
     d = sin_nan(jsonable_encoder(sin_nan(datos)))  # la respuesta JSON de FastAPI rechaza NaN (error 500)
+    _tablero_disco()
+    previo = _TABLERO.get("datos") or {}
+    if (d.get("vivo") or {}).get("ok"):
+        d["vivo"]["t_bueno"] = time.time()
+    elif (previo.get("vivo") or {}).get("ok") and time.time() - (previo["vivo"].get("t_bueno") or 0) < MAX_VIEJO_H * 3600:
+        # la lectura en vivo falló: no se reemplaza un dato bueno por «sin conexión»; se avisa y se reintenta en FRESCO_MIN
+        err = (d.get("vivo") or {}).get("error") or "error desconocido"
+        d = {**previo, "vivo": {**previo["vivo"], "aviso": f"La lectura de las {dt.datetime.now():%H:%M} falló ({err[:120]}); "
+                                                            f"se muestran los datos de las {previo['vivo'].get('hora', '')}"}}
     _TABLERO.update(datos=d, t=time.time())
     try:
         CACHE_TABLERO.parent.mkdir(parents=True, exist_ok=True)
@@ -414,7 +424,27 @@ def listar_ajustes(fecha: dt.date | None = None):
 
 @app.get("/")
 def inicio():
+    """Pantalla principal: Torre de control (meta, flujo E2E y detalle por área con un clic)."""
+    return FileResponse(WEB / "control.html")
+
+
+@app.get("/control")
+def pagina_control():
+    return FileResponse(WEB / "control.html")
+
+
+@app.get("/menu")
+def pagina_menu():
+    """Menú anterior de la app (antes estaba en /)."""
     return FileResponse(WEB / "index.html")
+
+
+@app.post("/api/pregunta")
+def api_pregunta(p: Pregunta):
+    """Asistente de la Torre en la web (solo lectura, mismas respuestas que Wilson en Teams/WhatsApp; sin clave)."""
+    from scm import wilson
+    texto, intencion, modo = wilson.responder(p.pregunta[:500], tablero_actual(), dict(gold.tablas()))
+    return {"respuesta": texto, "intencion": intencion, "modo": modo}
 
 
 @app.get("/captura")
