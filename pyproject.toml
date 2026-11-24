@@ -3,7 +3,7 @@ name = "sistema-clase-mundial"
 version = "0.1.0"
 description = "Torre de Control Proyecto México: simulación de escenarios de producción y seguimiento diario"
 requires-python = ">=3.11"
-dependencies = ["pandas>=2.1", "openpyxl>=3.1"]
+dependencies = ["pandas>=2.1,<3", "openpyxl>=3.1"]
 
 [project.optional-dependencies]
 lakehouse = ["pyodbc>=5", "msal>=1.28", "requests>=2.31"]

@@ -1433,9 +1433,28 @@ def datos(g: dict, generado: str = "") -> dict:
                                                                    viv.get("mx_faltantes"), hoy, CICLO_DESDE)}}
 
 
+def sin_nan(o):
+    """Copia con NaN / ±inf -> None (JSON no los admite; con pandas 3 aparecen más NaN que con pandas 2)."""
+    if isinstance(o, float):
+        return o if math.isfinite(o) else None
+    if isinstance(o, dict):
+        return {k: sin_nan(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [sin_nan(v) for v in o]
+    if o is pd.NaT:
+        return None
+    try:
+        import numpy as np
+        if isinstance(o, np.floating):
+            return float(o) if np.isfinite(o) else None
+    except ImportError:
+        pass
+    return o
+
+
 def html(datos_: dict) -> str:
     plantilla = (WEB / "tablero.html").read_text(encoding="utf-8")
-    return plantilla.replace("/*__DATA__*/null", json.dumps(datos_, ensure_ascii=False, default=str, allow_nan=False))
+    return plantilla.replace("/*__DATA__*/null", json.dumps(sin_nan(datos_), ensure_ascii=False, default=str, allow_nan=False))
 
 
 def main():
