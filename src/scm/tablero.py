@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scm import metas, monitor, parte, simulacion
+from scm import ciclo_e2e, metas, monitor, parte, simulacion
 from scm.store import GoldStore, registros
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -150,7 +150,7 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
     real {etapa: {fecha: cant}} · pres {(etapa, fecha): personas} · sub {etapa: {columna: {fecha: valor}}} · colas {etapa: foto}
     pt_seg {segmento: {fecha: cant}} (PT entregado por lote cruzado con el PCP: OF -> LICITACION_MX / REGULAR)."""
     out = {"real": {}, "pres": {}, "sub": {}, "colas": {}, "anomalias": [], "pt_seg": {}, "efic": {}, "asistencia": pd.DataFrame(),
-           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "flujo": pd.DataFrame(), "kardex": pd.DataFrame(), "engaste_listado": pd.DataFrame(), "backlog_ped": pd.DataFrame(), "pt_lote": pd.DataFrame(), "engaste_pt": pd.DataFrame(), "esteril": pd.DataFrame(), "secado_df": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
+           "engaste_hora": pd.DataFrame(), "engaste_turno": pd.DataFrame(), "ciclo": pd.DataFrame(), "avance_of": pd.DataFrame(), "flujo": pd.DataFrame(), "ciclo_e2e": pd.DataFrame(), "mx_claves": pd.DataFrame(), "mx_faltantes": pd.DataFrame(), "kardex": pd.DataFrame(), "engaste_listado": pd.DataFrame(), "backlog_ped": pd.DataFrame(), "pt_lote": pd.DataFrame(), "engaste_pt": pd.DataFrame(), "esteril": pd.DataFrame(), "secado_df": pd.DataFrame(), "avisos": [], "ok": False, "error": None,
            "hora": _ahora().strftime("%d/%m %H:%M")}
     if _SIN_RED["hasta"] > time.time():  # sin red hace poco: no esperar otra vez el timeout de conexión en cada clic
         out["error"] = _SIN_RED["error"]
@@ -182,6 +182,9 @@ def _vivo(desde: dt.date, hasta: dt.date, g: dict) -> dict:
             for clave, nombre, d1, cache in (("engaste_hora", "engaste_hora", hasta - dt.timedelta(days=6), False),
                                              ("ciclo", "ciclo_vida_of", parte.INICIO, True),
                                              ("flujo", "flujo_proyecto", FLUJO_DESDE, True),
+                                             ("ciclo_e2e", "ciclo_pedido_of", CICLO_DESDE, True),
+                                             ("mx_claves", "mexico_claves", hasta, True),
+                                             ("mx_faltantes", "mexico_faltantes", hasta, True),
                                              ("engaste_listado", "engaste_listado_satelite", desde, True),
                                              ("backlog_ped", "backlog_pedidos", parte.INICIO, True),
                                              ("engaste_pt", "engaste_planta_turno", parte.INICIO, True)):
@@ -295,6 +298,7 @@ def _segmento_of(g: dict) -> dict:
 
 
 PROYECTO_SEG = {"MEX": "LICITACION_MX", "EXP": "EXPORTACION", "NAC": "NACIONAL"}
+CICLO_DESDE = dt.date(2026, 10, 1)  # ciclo E2E: pedidos preparados desde el 01/10 (los de nov se cargan en oct) + lista 86
 FLUJO_DESDE = dt.date(2026, 11, 1)   # el flujo por proyecto arranca como los reportes de Satélite (01/11)
 
 
@@ -1183,8 +1187,7 @@ def _flujo(areas: list, viv: dict, hoy: dt.date) -> dict:
                      "empieza con PE; Nacional = el resto. Meta por proyecto del Excel 01.Original (Resumen); en engaste se "
                      "descuenta lo que llega engastado de China. Pedido, loteo, dispensado e impresión aún no tienen fuente "
                      "por proyecto en Satélite (ver Faltantes).",
-            "faltantes": ["Pedido y loteo por proyecto: el ERP tiene los pedidos (backlog) pero el loteo no tiene fecha de evento.",
-                          "Dispensado: la tabla de historial de dispensación no está disponible para el usuario de lectura.",
+            "faltantes": ["Pedido, loteo y dispensado por proyecto: ver «Ciclo de vida E2E» (acumulado por OF; el loteo no tiene fecha de evento diaria).",
                           "Impresión: solo existe en el Excel 04.Impresión (sin OF ni proyecto).",
                           "Meta de personas y de eficiencia por proyecto: el Excel 01.Original las tiene solo en total."]}
 
@@ -1425,7 +1428,9 @@ def datos(g: dict, generado: str = "") -> dict:
             "seguimiento": seguimiento, "engaste_hora": _engaste_hora(viv, hoy), "ciclo": _ciclo(viv, g),
             "metas_fuente": mt["fuente"], "avisos": viv.get("avisos", []), "como_vamos": cv,
             "backlog_pedidos": _backlog_pedidos(viv, hoy, META.get("mexico")),
-            "directorio": {**_directorio_seguro(areas, viv, hoy, comp), "flujo": _flujo_seguro(areas, viv, hoy)}}
+            "directorio": {**_directorio_seguro(areas, viv, hoy, comp), "flujo": _flujo_seguro(areas, viv, hoy),
+                           "ciclo_e2e": ciclo_e2e.construir_seguro(viv.get("ciclo_e2e"), viv.get("mx_claves"),
+                                                                   viv.get("mx_faltantes"), hoy, CICLO_DESDE)}}
 
 
 def html(datos_: dict) -> str:

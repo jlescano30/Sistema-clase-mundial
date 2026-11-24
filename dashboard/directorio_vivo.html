@@ -92,7 +92,7 @@ table.fm td.lb{color:var(--ink-2);font-weight:600}table.fm tr.pjsep td{border-to
   <img class="logo dk" src="/static/img/unilene-logo-blanco.png" alt="Unilene" onerror="this.remove()">
   <div><h1>Directorio · Meta 05/01/2027</h1><p id="sub">Cargando datos de Satélite…</p></div>
   <div class="sp"></div>
-  <nav><button class="pri" id="btn-act" onclick="cargar(true)">⟳ Actualizar</button><a class="btn" href="/tablero">Torre detalle</a>
+  <nav><button class="pri" id="btn-act" onclick="cargar(true)">⟳ Actualizar</button><a class="btn" href="/ciclo">Ciclo E2E</a><a class="btn" href="/tablero">Torre detalle</a>
     <a class="btn" href="/directorio/plan">Plan anterior</a><button onclick="tema()" title="Tema claro / oscuro">◐</button></nav>
 </header>
 <div id="app"><div class="carga">Leyendo Satélite y el ERP en vivo (la primera vez tarda 1 a 2 minutos)…</div></div>
@@ -138,7 +138,7 @@ function pintar(){const M=D.meta||{},CV=D.como_vamos||{},V=CV.veredicto||{},R=D.
    +(M.componentes||[]).map(c=>`<div class="proy"><h3>${esc(c.nombre)}</h3><div class="m">${fmt(c.meta)}</div>
      <div class="bar" role="img" aria-label="${pct(c.pct)}"><i style="width:${Math.min(100,(c.pct||0)*100)}%"></i></div>
      <div class="vf"><span>Vamos <b class="good">${fmt(c.vamos)}</b> · ${pct(c.pct)}</span><span>Falta <b class="bad">${fmt(c.falta)}</b></span></div></div>`).join("")+`</div></section>`;
-  h+=flujo(R.flujo||{});
+  h+=flujo(R.flujo||{});h+=cicloE2E(R.ciclo_e2e||{});
   // alerta + qué hacemos
   const A=D.alerta||{},cap=CV.capacidad||{},tot=R.totales||[];
   const peor=[...tot].filter(t=>nz(t.pct)).sort((a,b)=>a.pct-b.pct)[0];
@@ -157,6 +157,16 @@ function pintar(){const M=D.meta||{},CV=D.como_vamos||{},V=CV.veredicto||{},R=D.
 }
 
 /* ---------- flujo por proyecto (Total / México / Exportación / Nacional × etapa) ---------- */
+function cicloE2E(C){if(!C.ok||!(C.proyectos||[]).length)return"";const ps=C.proyectos,M=C.mexico;
+  const ids=["REQUERIDO","PEDIDO","LOTEADO","PROGRAMADO","DISPENSADO","ENGASTE","ACONDICIONADO","ESTERILIZADO","CC","PT"];
+  const nom=id=>((C.etapas||[]).find(e=>e.id===id)||{}).nombre||id;
+  return `<section class="card"><h2>Ciclo de vida: del pedido al PT <small>acumulado de los pedidos en curso · <a href="/ciclo">ver detalle por clave y por qué no se lotea</a></small></h2>
+   ${M?`<p class="lead">México: ${fmt(M.claves)} claves · requerido ${fmt(M.requerido)} · pedido cargado ${fmt(M.pedido)} (falta cargar ${fmt(M.sin_pedido)}) · loteado ${fmt(M.loteado)} · pendiente de lotear <b class="bad">${fmt(M.pendiente_lotear)}</b> · <span class="st ok">${fmt(M.estados["Lote total"])} lote total</span> <span class="st warn">${fmt(M.estados["Lote parcial"])} parcial</span> <span class="st bad">${fmt(M.estados["Sin lote"])} sin lote</span></p>`:""}
+   <div class="tw"><table class="fm"><thead><tr><th>Etapa</th>${ps.map(p=>`<th class="sep">${esc(p.nombre)}</th><th>%</th>`).join("")}</tr></thead><tbody>`
+   +ids.filter(id=>ps.some(p=>p.etapas.some(e=>e.id===id))).map(id=>`<tr><td class="lb">${esc(nom(id))}</td>`+ps.map(p=>{const e=p.etapas.find(x=>x.id===id);
+     return e?`<td class="sep">${fmt(e.uds)}</td><td>${e.pct==null?"":`<span class="st ${e.pct<0.5?"bad":e.pct<0.9?"warn":"ok"}">${pct(e.pct)}</span>`}</td>`:`<td class="sep"></td><td></td>`}).join("")+`</tr>`).join("")
+   +`</tbody></table></div><p class="note">% = contra la etapa base (pedido contra requerido, loteado contra pedido, resto contra loteado).</p></section>`}
+
 function flujo(F){const E=F.etapas||[],P=F.proyectos||[];if(!E.length)return F.error?`<section class="card"><h2>Flujo por proyecto</h2><p class="note bad">${esc(F.error)}</p></section>`:"";
   const v=(e,p,k)=>((e.proyectos||{})[p]||{})[k];
   const strip=E.map((e,i)=>{const t=e.proyectos.TOT||{},r=t.vs_meta_fecha;
