@@ -302,6 +302,36 @@ def _recalcular_en_fondo() -> None:
     threading.Thread(target=run, daemon=True).start()
 
 
+REFRESCO_MIN = int(os.environ.get("SCM_TABLERO_REFRESCO_MIN", "10"))
+
+
+@app.on_event("startup")
+def _refresco_periodico() -> None:
+    """Recalcula el tablero cada REFRESCO_MIN minutos aunque nadie tenga la página abierta (0 = apagado).
+
+    Corre en cada worker, pero el candado en disco deja calcular a uno solo; si la caché ya es más nueva que el
+    intervalo (la recalculó el job, otro worker o el botón Actualizar), no hace nada."""
+    import threading
+    import time
+    if REFRESCO_MIN <= 0 or os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+
+    def bucle():
+        time.sleep(30)  # deja arrancar la app
+        while True:
+            try:
+                _tablero_disco()
+                if time.time() - _TABLERO.get("t", 0) >= (REFRESCO_MIN - 0.5) * 60 and _candado():
+                    try:
+                        calcular_tablero()
+                    finally:
+                        CANDADO_TABLERO.unlink(missing_ok=True)
+            except Exception as ex:  # nunca tumba la API
+                print(f"[refresco] {ex}")
+            time.sleep(60)
+    threading.Thread(target=bucle, daemon=True, name="refresco-tablero").start()
+
+
 def tablero_actual(max_min: int = 15) -> dict | None:
     """Último cálculo del tablero, al instante. Si tiene más de FRESCO_MIN minutos se recalcula en segundo plano;
     solo si no hay ninguno (primera vez) se espera el cálculo. `max_min` se conserva por compatibilidad."""

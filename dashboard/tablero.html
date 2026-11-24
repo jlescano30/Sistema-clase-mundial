@@ -460,6 +460,7 @@ function engasteHora(){const G=D.engaste_hora||{},dias=Object.keys(G.dias||{}).s
   if(!EHD||!dias.includes(EHD))EHD=dias.includes(D.hoy)?D.hoy:(dias[dias.length-1]||D.hoy);
   $("#eh-sub").textContent=(G.fuente||"")+" Plan = máquinas operativas × und por máquina por turno ÷ horas efectivas (ver «Cómo sale el plan por hora»). Los parámetros se guardan en este navegador; «Valores del simulador» vuelve a los de fábrica.";
   $("#eh-ctl").innerHTML=`<label>Día<select id="eh-dia">${dias.slice().reverse().map(d=>`<option value="${d}" ${d===EHD?"selected":""}>${fechaLarga(d)}</option>`).join("")||`<option>${fechaLarga(D.hoy)}</option>`}</select></label>`
+    +`<label style="grid-column:span 2">Plan por hora<select id="eh-fuente"><option value="excel" ${EHF==="excel"?"selected":""}>Plan del día del Excel 05 (Torre de control)</option><option value="maq" ${EHF==="maq"?"selected":""}>Capacidad de máquinas (parámetros)</option></select><small id="eh-fuente-nota" class="small"></small></label>`
     +`<label style="grid-column:span 2">Und por máquina por turno (dado redondo P1 · dado cuadrado P2)<select id="eh-rend">${EH_REND.map(([k,n,a,b])=>`<option value="${k}" ${EHP.und_dia_redondo===a&&EHP.und_dia_cuadrado===b?"selected":""}>${n}</option>`).join("")}<option value="otro" ${EH_REND.some(([k,n,a,b])=>EHP.und_dia_redondo===a&&EHP.und_dia_cuadrado===b)?"":"selected"}>Otro valor (escribir abajo)</option></select></label>`
     +EHC.map(([k,n])=>`<label>${esc(n)}<input type="number" step="${k.startsWith("und")||k==="horas_efectivas"?"0.1":"1"}" data-k="${k}" value="${EHP[k]??""}"></label>`).join("")
     +`<label>&nbsp;<button type="button" id="eh-reset">Valores del simulador</button></label>`;
@@ -467,13 +468,26 @@ function engasteHora(){const G=D.engaste_hora||{},dias=Object.keys(G.dias||{}).s
   $("#eh-ctl").querySelectorAll("input").forEach(i=>i.oninput=()=>{EHP[i.dataset.k]=+i.value;try{localStorage.setItem(EHK,JSON.stringify(EHP))}catch(e){}
     const r=EH_REND.find(([k,n,a,b])=>EHP.und_dia_redondo===a&&EHP.und_dia_cuadrado===b);$("#eh-rend").value=r?r[0]:"otro";ehPintar()});
   $("#eh-rend").onchange=e=>{const r=EH_REND.find(x=>x[0]===e.target.value);if(r){EHP.und_dia_redondo=r[2];EHP.und_dia_cuadrado=r[3];try{localStorage.setItem(EHK,JSON.stringify(EHP))}catch(x){}engasteHora()}};
+  $("#eh-fuente").onchange=e=>{EHF=e.target.value;try{localStorage.setItem("eh_fuente",EHF)}catch(x){}ehPintar()};
   $("#eh-reset").onclick=()=>{EHP={...(G.parametros||{})};try{localStorage.removeItem(EHK)}catch(e){}engasteHora()};
   ehPintar();personasEngaste()}
+let EHF="excel";try{EHF=localStorage.getItem("eh_fuente")||"excel"}catch(e){}
+function ehExcel(dia){  // plan del día del Excel de la Torre: 05.Engaste día (turno 1) y 05A.Engaste noche (turno 2); solo el de hoy
+  if(dia!==D.hoy)return null;const fs=((D.seguimiento||{}).filas||[]);
+  const a=(D.areas||[]).find(x=>x.id==="engaste")||{},t1=(a.excel||{}).plan_hoy;
+  const n=fs.find(f=>f.orden==="05A"&&/engaste/i.test(f.etiqueta||"")&&f.plan_hoy>0);
+  return t1>0?{t1,t2:n?n.plan_hoy:null,archivo:(a.excel||{}).archivo||"05.Engaste día"}:null}
 const EHG=[["T1_NAPO_450","T1 P1"],["T1_NAPO_476","T1 P2"],["T2_NAPO_450","T2 P1"],["T2_NAPO_476","T2 P2"]];
 function ehPintar(){const G=D.engaste_hora||{},P=EHP,dd=(G.dias||{})[EHD]||{horas:[],dia:{}};
   const r1=P.und_dia_redondo/P.horas_efectivas,r2=P.und_dia_cuadrado/P.horas_efectivas;
   const MQ={T1_NAPO_450:Math.max(0,P.p1_total-P.p1_inoperativas),T1_NAPO_476:Math.max(0,P.p2_total-P.p2_inoperativas),T2_NAPO_450:P.noche_p1||0,T2_NAPO_476:P.noche_p2||0};
-  const RT={T1_NAPO_450:r1,T1_NAPO_476:r2,T2_NAPO_450:r1,T2_NAPO_476:r2};
+  const XL=EHF==="excel"?ehExcel(EHD):null;
+  const cap1=MQ.T1_NAPO_450*P.und_dia_redondo+MQ.T1_NAPO_476*P.und_dia_cuadrado,cap2=MQ.T2_NAPO_450*P.und_dia_redondo+MQ.T2_NAPO_476*P.und_dia_cuadrado;
+  // horas con plan de cada turno (la capacidad por hora es und por turno ÷ horas efectivas)
+  const nT1=Math.max(1,(P.dia_fin-P.dia_ini)-(P.almuerzo!=null&&P.almuerzo!==""?1:0)),nT2=Math.max(1,((P.noche_fin+24-P.noche_ini)%24)-(P.refrigerio_noche?1:0));
+  const k1=XL&&cap1?XL.t1/(cap1/P.horas_efectivas*nT1):1,k2=XL&&XL.t2&&cap2?XL.t2/(cap2/P.horas_efectivas*nT2):1;  // misma forma por hora y planta, total = plan del Excel
+  const RT={T1_NAPO_450:r1*k1,T1_NAPO_476:r2*k1,T2_NAPO_450:r1*k2,T2_NAPO_476:r2*k2};
+  const ehF=$("#eh-fuente-nota");if(ehF)ehF.textContent=XL?`Plan del día = Excel ${XL.archivo}: turno 1 ${fmt(XL.t1)}`+(XL.t2?` · turno 2 ${fmt(XL.t2)}`:" · turno 2 con capacidad de máquinas (el Excel 05A no trae plan de noche)")+", repartido por hora y planta según las máquinas.":(EHF==="excel"?"El Excel 05 solo trae el plan de hoy: para otros días se usa la capacidad de máquinas.":"Plan = máquinas operativas × und por máquina por turno ÷ horas efectivas.");
   const R={};dd.horas.forEach(h=>R[h.hora]=h);
   const sat=ehSat(),pAct=EHD===sat.dia?EH_HS.indexOf(sat.hora):(EHD<sat.dia?23:-1);
   const labHoy=ehLab(EHD);   // el T2 que empieza a las 19:00 de este día es de este mismo día (hasta las 06:59 del siguiente)
