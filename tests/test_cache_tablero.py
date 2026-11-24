@@ -78,3 +78,25 @@ def test_sin_nan_para_json(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "_TABLERO", {})
     json.dumps(api.guardar_tablero(d), allow_nan=False)          # lo que exige la respuesta de FastAPI
     assert "NaN" not in tablero.html({"x": float("nan")}).split("/*__DATA__*/")[-1][:50]
+
+
+def test_portada_torre_y_pregunta_sin_clave(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    calc = []
+    _aislar(tmp_path, monkeypatch, calc)
+    c = TestClient(api.app)
+    r = c.get("/")
+    assert r.status_code == 200 and "Torre de Control" in r.text and "Flujo E2E" in r.text
+    assert c.get("/menu").status_code == 200
+    r = c.post("/api/pregunta", json={"pregunta": "menu"})
+    assert r.status_code == 200 and r.json()["respuesta"]
+
+
+def test_no_reemplaza_dato_bueno_por_sin_conexion(tmp_path, monkeypatch):
+    calc = []
+    _aislar(tmp_path, monkeypatch, calc)
+    api.guardar_tablero({"hoy": "2026-11-24", "n": 1, "vivo": {"ok": True, "hora": "24/11 10:00"}})
+    d = api.guardar_tablero({"hoy": "2026-11-24", "n": 2, "vivo": {"ok": False, "error": "timeout"}})
+    assert d["n"] == 1 and "falló" in d["vivo"]["aviso"] and api.api_tablero()["n"] == 1
+    d = api.guardar_tablero({"hoy": "2026-11-24", "n": 3, "vivo": {"ok": True, "hora": "24/11 10:10"}})
+    assert d["n"] == 3 and "aviso" not in d["vivo"]

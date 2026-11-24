@@ -109,7 +109,7 @@ def test_situacion_de_faltantes_y_sin_lote():
     assert s["CJ1"].startswith("Cubrible con alterno CJ2")
     sl = {(x["pedido"], x["linea"]): x for x in c["sin_lote"]}
     assert "AGUJA X" in sl[("PE2", 1)]["causa"] and sl[("PE2", 1)]["vencida"]
-    assert "solo para México" in sl[("PE4", 2)]["causa"] and not sl[("PE4", 2)]["vencida"]
+    assert "Sin análisis de MP" in sl[("PE4", 2)]["causa"] and not sl[("PE4", 2)]["vencida"]
 
 
 def test_excel_y_seguro():
@@ -133,3 +133,26 @@ def test_wilson_ciclo_loteo_clave():
     assert "Engastado: *1,500*" in t and "Almacén de PT: *985*" in t
     t, _, _ = wilson.responder("ciclo de mexico", {"hoy": "2026-11-24", "directorio": {}})
     assert "No tengo el ciclo" in t
+
+
+def test_mp_v2_oc_pedidos_y_ofs():
+    """Causa del sin lote para cualquier proyecto (query V2), OC que llegan por clave, pedidos y OF por etapa."""
+    mp = {"ok": True, "lineas": {("PE4", 2): {"item": "IT6", "falta": 1}},
+          "detalle": [{"pedido": "PE4", "linea": 2, "item": "IT6", "componente": "AG9", "componente_desc": "AGUJA Z",
+                       "familia": "SUTURAS", "necesario": 100, "stock": 10}],
+          "alternos": {}, "oc": {"AG9": [{"alterno": "AG9", "oc": "FOR9", "proveedor": "P", "pendiente": 500,
+                                          "llegada": "2026-12-15"}]}, "archivos": [], "carga": "24/11 13:22"}
+    oc = {"archivo": "x.xlsx", "por_clave": {"060.841.0003": [{"oc": "FOR7", "proveedor": "MANI", "mp": "AG1", "receta": "AG1",
+                                                              "eta": "2026-12-12", "cantidad_mp": 900, "primera_mp": 900,
+                                                              "habilita": 450}]}, "resumen": []}
+    c = ciclo_e2e.construir(_ciclo(), _claves(), _faltantes(), HOY, dt.date(2026, 10, 1), torre={"mp": mp, "oc": oc})
+    sl = {(x["pedido"], x["linea"]): x for x in c["sin_lote"]}
+    assert sl[("PE4", 2)]["mp"] == "falta" and "Espera OC FOR9" in sl[("PE4", 2)]["causa"]
+    lo = {x["id"]: x for x in c["loteo"]}
+    assert lo["NAC"]["lineas_falta"] == 1 and lo["TOT"]["lineas_sin_lote"] == 2
+    cl = {x["clave"]: x for x in c["mexico"]["lista"]}
+    assert "OC FOR7" in cl["060.841.0003"]["causa"] and cl["060.841.0003"]["proxima_oc"] == "2026-12-12"
+    pe = {x["pedido"]: x for x in c["pedidos"]}
+    assert pe["PE1"]["lineas"] == 2 and pe["PE1"]["pt"] == 985 and pe["PE1"]["atrasado"]
+    of = {x["of"]: x for x in c["ofs"]}
+    assert of["PE0001-26"]["et"] == "PT" and of["PE0002-26"]["et"] == "ENGASTE" and of["PE0003-26"]["et"] == "LOTEADO"
