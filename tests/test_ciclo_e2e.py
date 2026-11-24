@@ -156,3 +156,24 @@ def test_mp_v2_oc_pedidos_y_ofs():
     assert pe["PE1"]["lineas"] == 2 and pe["PE1"]["pt"] == 985 and pe["PE1"]["atrasado"]
     of = {x["of"]: x for x in c["ofs"]}
     assert of["PE0001-26"]["et"] == "PT" and of["PE0002-26"]["et"] == "ENGASTE" and of["PE0003-26"]["et"] == "LOTEADO"
+
+
+def test_mp_desde_tablas_del_job(monkeypatch):
+    """La Torre lee la última carga del job RptTorre_MP (consulta 29) con la misma forma que los Excel V2."""
+    from scm import datos_torre
+    assert "mp_torre" in ops.CONSULTAS
+    filas = pd.DataFrame([
+        {"tipo": "lineas", "fecha_carga": pd.Timestamp("2026-11-24 15:00"), "referenciaorigen": "PE4", "lineaorigen": 2,
+         "itemorigen": "IT6", "falta": 1},
+        {"tipo": "detalle", "fecha_carga": pd.Timestamp("2026-11-24 15:00"), "referenciaorigen": "PE4", "lineaorigen": 2,
+         "itemorigen": "IT6", "itemcomponente": "AG9", "nombreitemcomponente": "AGUJA Z", "familiaitemcomponente": "SUTURAS",
+         "cantidadnecesario": 100, "stockdisponible": 10, "tienemp": "N"},
+        {"tipo": "oc", "fecha_carga": pd.Timestamp("2026-11-24 15:00"), "itemcomponente": "AG9", "itemalterno": "AG9",
+         "numeroorden": "FOR9", "proveedor": "P", "pendienteoc": 500, "fechallegada": pd.Timestamp("2026-12-15")}])
+    monkeypatch.setattr(ops, "configurado", lambda: True)
+    monkeypatch.setattr(ops, "consultar", lambda nombre, d, h, *a, **k: filas)
+    mp = datos_torre.mp_sql()
+    assert mp["ok"] and mp["lineas"][("PE4", 2)]["falta"] == 1 and mp["oc"]["AG9"][0]["llegada"] == "2026-12-15"
+    assert datos_torre.situacion_mp("AG9", 90, mp, HOY).startswith("Espera OC FOR9")
+    monkeypatch.setattr(ops, "consultar", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("Invalid object name RptTorre_MP_Carga")))
+    assert datos_torre.mp_sql()["ok"] is False                   # sin tablas: se usan los Excel

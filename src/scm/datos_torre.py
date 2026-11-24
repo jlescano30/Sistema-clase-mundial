@@ -335,8 +335,34 @@ def obtener(cada_s: int = 300) -> dict:
     except Exception as ex:
         res = {"oc": None, "mp": {"ok": False, "lineas": {}, "detalle": [], "alternos": {}, "oc": {}, "archivos": []},
                "sync": sync, "error": str(ex)[:200]}
+    sql = mp_sql()
+    if sql.get("ok"):  # el job RptTorre_MP manda sobre los Excel (es la misma lógica, pero cada hora y sin copiar a mano)
+        res["mp"] = sql
+    res["mp_fuente"] = "sql" if sql.get("ok") else ("excel" if res["mp"].get("ok") else None)
+    res["mp_sql_error"] = sql.get("error")
     _ESTADO.update(hasta=time.time() + cada_s, resultado=res)
     return res
+
+
+def mp_sql() -> dict:
+    """MP de la última carga OK del job RptTorre_MP (sql/ops/29_mp_torre.sql). {ok: False, error} si aún no existe."""
+    try:
+        from scm import ops
+        if not ops.configurado():
+            return {"ok": False, "error": "sin credenciales SQL"}
+        hoy = dt.date.today()
+        df = ops.consultar("mp_torre", hoy, hoy)
+    except Exception as ex:  # tablas aún no creadas por el DBA, sin red…
+        return {"ok": False, "error": str(ex)[:200]}
+    if df is None or not len(df):
+        return {"ok": False, "error": "el job RptTorre_MP aún no tiene cargas"}
+    carga = pd.to_datetime(df.fecha_carga.max())
+    archivos = []
+    for tipo, g in df.groupby("tipo"):
+        archivos.append({"archivo": f"RptTorre_MP_{tipo} (SQL)", "tipo": tipo, "modificado": f"{carga:%d/%m %H:%M}",
+                         "mtime": carga.timestamp(), "filas": g.drop(columns=["tipo", "fecha_carga"]).to_dict("records"),
+                         "aviso": None})
+    return _mp(archivos)
 
 
 if __name__ == "__main__":
