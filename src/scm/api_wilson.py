@@ -61,6 +61,20 @@ def wilson_web(c: Consulta, user: str = Depends(_clave)):
     return {"respuesta": wilson.atender("web", user, c.pregunta, _tablero, _gold)}
 
 
+class ConsultaCanal(BaseModel):
+    canal: str = Field(..., pattern="^teams$")
+    usuario: str = Field("", max_length=80)
+    pregunta: str = Field(..., max_length=1000)
+
+
+@router.post("/api/wilson/canal")
+def wilson_canal(c: ConsultaCanal, _: str = Depends(_clave)):
+    """Conector interno de Teams por Socket Mode (scm.wilson_teams_socket, otro contenedor en la red de Docker).
+    Exige SCM_API_KEY y aplica la lista blanca, el límite y la auditoría del canal. respuesta None = no autorizado."""
+    r = wilson.atender(c.canal, c.usuario, c.pregunta, _tablero, _gold)
+    return {"respuesta": wilson.para_teams(r) if r else None}
+
+
 # ------------------------------------------------------------------ WhatsApp (Meta Cloud API)
 @router.get("/api/wilson/whatsapp", response_class=PlainTextResponse)
 def whatsapp_verificar(request: Request):

@@ -117,3 +117,31 @@ def test_flujo_por_proyecto():
     assert "*600* de 2,000" in t and "30" in t and "Exportación 300" in t
     t, _, _ = wilson.responder("resumen del flujo", d)
     assert "*1,000*" in t and "600 / 300 / 100" in t
+
+
+def test_canal_interno_teams_socket(monkeypatch):
+    """Conector Socket Mode → /api/wilson/canal: exige la clave, aplica la lista blanca de Teams y el comodín *."""
+    from scm import api, api_wilson
+    c = TestClient(api.app)
+    monkeypatch.setenv("SCM_API_KEY", "k")
+    monkeypatch.setattr(api_wilson, "_tablero", lambda: D)
+    cuerpo = {"canal": "teams", "usuario": "00000000-aaaa", "pregunta": "hola"}
+    assert c.post("/api/wilson/canal", json=cuerpo).status_code == 401                                  # sin clave
+    assert c.post("/api/wilson/canal", json={**cuerpo, "canal": "web"}, headers={"X-Api-Key": "k"}).status_code == 422
+    monkeypatch.setenv("SCM_WILSON_TEAMS", "11111111-bbbb")
+    assert c.post("/api/wilson/canal", json=cuerpo, headers={"X-Api-Key": "k"}).json()["respuesta"] is None   # no autorizado
+    monkeypatch.setenv("SCM_WILSON_TEAMS", "00000000-aaaa")
+    r = c.post("/api/wilson/canal", json=cuerpo, headers={"X-Api-Key": "k"}).json()["respuesta"]
+    assert "Wilson" in r and "\n\n" in r                                                                # formato Teams
+    monkeypatch.setenv("SCM_WILSON_TEAMS", "*")
+    assert wilson.autorizado("teams", "cualquier-id") and not wilson.autorizado("teams", "")
+    assert not wilson.autorizado("whatsapp", "51900000000")
+
+
+def test_conector_socket_sin_sdk(monkeypatch):
+    """El conector se importa sin el SDK de Teams (solo lo usa main) y filtra el tenant."""
+    from scm import wilson_teams_socket as ws
+    monkeypatch.setenv("TENANT_ID", "unilene")
+    assert ws.tenant_valido("unilene") and not ws.tenant_valido("otro") and ws.tenant_valido(None)
+    monkeypatch.delenv("CLIENT_ID", raising=False)
+    assert ws.probar() == 2                                                                             # faltan variables

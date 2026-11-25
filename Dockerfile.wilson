@@ -1,0 +1,10 @@
+# Wilson en Teams por Socket Mode: imagen mínima, sin drivers de base de datos ni el resto de la Torre.
+# Solo habla con Teams (salida 443) y con la Torre por la red interna de Docker (http://api:8080).
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=America/Lima PYTHONPATH=/app/src
+WORKDIR /app
+RUN pip install --no-cache-dir "microsoft-teams-apps==2.2.1" "requests>=2.31"
+COPY src/scm/__init__.py src/scm/wilson_teams_socket.py src/scm/
+RUN useradd -m wilson && chown -R wilson /app
+USER wilson
+CMD ["python", "-m", "scm.wilson_teams_socket"]
