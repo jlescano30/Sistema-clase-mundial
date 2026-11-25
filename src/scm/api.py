@@ -218,6 +218,13 @@ def favicon():
 
 @app.get("/tablero")
 def pagina_tablero():
+    """La Torre de control (pantalla principal). La vista detallada anterior quedó en /detalle."""
+    return FileResponse(WEB / "control.html")
+
+
+@app.get("/detalle")
+def pagina_detalle():
+    """Torre detallada anterior: simulador, backlog, seguimiento de los Excel, hora por hora, etc."""
     return FileResponse(WEB / "tablero.html")
 
 

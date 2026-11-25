@@ -114,6 +114,23 @@ svg.ch{width:100%;height:220px;display:block}svg.ch text{font-size:10px;fill:var
 .nav2{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .nav2 a{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--ink-2);text-decoration:none}
 .nav2 a.on{background:var(--brand);color:#fff;border-color:var(--brand)}:root[data-theme="dark"] .nav2 a.on{color:#0e1626}
+/* módulos de la portada */
+.grp{margin-bottom:14px}.grp>h2{margin:0 0 8px 2px}
+.grp.prod{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+.mods{display:grid;gap:12px}.m5{grid-template-columns:repeat(5,minmax(0,1fr))}.m4{grid-template-columns:repeat(4,minmax(0,1fr))}.m6{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:1200px){.m5,.m6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.m5,.m4,.m6{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mod{background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--s1);border-radius:14px;padding:14px 14px 12px;cursor:pointer;
+  box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column;gap:3px;transition:transform .15s,border-color .15s}
+.mod:hover,.mod:focus{transform:translateY(-2px);border-color:var(--s1);outline:none}
+.mod.hl{border-top-color:#0b7a3e}.mod.tool .mv{font-size:20px;color:var(--blue)}.mod.tool{border-top-color:var(--plan)}.mod.blue{border-top-color:#1a56c4;background:var(--surface-2)}
+.mod .mi{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.mod .mt{font-size:15px;font-weight:700;color:var(--brand-dark)}
+.mod .mv{font-size:27px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink);line-height:1.15}
+.mod .ms{font-size:12px;color:var(--muted);min-height:17px}.mod .bar{height:6px;margin:5px 0 4px}
+.mod .chip{align-self:flex-start;margin-top:auto}
+.mod .mr{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.cols2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}@media (max-width:1100px){.cols2{grid-template-columns:1fr}}
 /* asistente */
 .chat{position:fixed;right:18px;bottom:18px;z-index:30}
 .chat>button{border-radius:999px;padding:11px 16px;box-shadow:var(--shadow);background:var(--brand);color:#fff;border:0;font-weight:600}
@@ -136,7 +153,7 @@ svg.ch{width:100%;height:220px;display:block}svg.ch text{font-size:10px;fill:var
     <div><h1>Torre de Control · Producción de suturas</h1><p id="estado">Cargando…</p></div>
     <div class="sp"></div>
     <button class="pri" id="btn-act" title="Vuelve a leer producción en vivo (Satélite + ERP), ~30 s">⟳ Actualizar</button>
-    <a class="btn" href="/tablero" title="Torre detallada anterior">Torre detalle</a>
+    <a class="btn" href="/detalle" title="Torre detallada anterior">Torre detalle</a>
     <a class="btn" href="/directorio">Directorio</a>
     <a class="btn" href="/pcp" title="Registro de la programación PCP">Registro PCP</a>
     <button id="btn-tema" title="Tema claro / oscuro">◐</button>
@@ -221,12 +238,12 @@ function barras(series,{alto=220,plan=true}={}){ // series [{x,v,plan}]
 
 /* ---------------- encabezado y navegación ---------------- */
 const RUTAS={inicio:"Inicio",requisitos:"Requisitos",pedidos:"Pedidos",loteo:"Loteo / OF",pcp:"Programación PCP",dispensado:"Dispensado",
-  produccion:"Producción",engaste:"Engaste",acondicionado:"Acondicionado",esterilizado:"Esterilizado",calidad:"Encajado y control de calidad",
+  produccion:"Producción",engaste:"Engaste",acondicionado:"Acondicionado",esterilizado:"Esterilizado",encajado:"Encajado",calidad:"Control de calidad",
   almacen:"Almacén de PT",flujo:"Flujo E2E"};
-const HIJAS_PROD=["engaste","acondicionado","esterilizado","calidad","almacen"];
+const HIJAS_PROD=["engaste","acondicionado","esterilizado","encajado","calidad","almacen"];
 function ruta(){return(location.hash.replace(/^#\/?/,"").split("?")[0]||"inicio")}
 function crumb(r){const c=[`<a href="#/inicio">Torre de control</a>`];
-  if(HIJAS_PROD.includes(r)&&r!=="almacen")c.push(`<a href="#/produccion">Producción</a>`);
+  if(HIJAS_PROD.includes(r))c.push(`<a href="#/produccion">Producción</a>`);
   if(r!=="inicio")c.push(`<b>${RUTAS[r]||r}</b>`);$("#crumb").innerHTML=c.join(" › ")}
 function seg(){$("#seg").innerHTML=PROY.map(([id,nom])=>`<button aria-pressed="${id===P}" data-p="${id}">${nom}</button>`).join("");
   $("#seg").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;P=b.dataset.p;try{sessionStorage.setItem("torre_p",P)}catch(x){}render()}}
@@ -235,66 +252,36 @@ function estado(){const V=D.vivo||{};
    +(V.aviso?` <span class="pill wa" title="${esc(V.aviso)}">reintentando</span>`:"")+` · meta al ${dm(FECHA_META())}/${FECHA_META().slice(0,4)}`}
 
 /* ---------------- INICIO ---------------- */
-function vInicio(){const m=metaP(P),A=D.alerta||{},V=(D.como_vamos||{}).veredicto||{};
+function modulo(m){return`<div class="mod ${m.cls||""}" data-go="${m.go}" role="link" tabindex="0"><div class="mi">${m.n||""}</div><div class="mt">${m.t}</div>
+  <div class="mv">${m.v}</div><div class="ms">${m.s||""}</div>${m.bar||""}${m.extra||""}${m.falta||""}</div>`}
+const falta=(v,t,go)=>v>0?`<button class="chip" data-go="${go}?pend=1">falta ${n0(v)} · ${t}</button>`:`<span class="chip ok">al día</span>`;
+function metaCard(){const m=metaP(P),A=D.alerta||{},V=(D.como_vamos||{}).veredicto||{};
   const comps=(P==="TOT"?(D.meta.componentes||[]):m.comps).map(c=>`<button class="tile" data-go="#/almacen"><h4>${esc(c.nombre)}</h4>
     <b>${n0(c.vamos)}</b> <small>de ${n0(c.meta)}</small>${bar(c.vamos,c.meta)}<small>${pc(c.pct)} · falta <span class="al">${n0(c.falta)}</span></small></button>`).join("");
-  const mx=CE().mexico;
   return`<section class="card"><div class="hero"><div>
     <h2>Meta de producto terminado <small>al ${dm(FECHA_META())}/${FECHA_META().slice(0,4)} · ${esc(PN[P])}</small></h2>
     <div class="big"><div><span>Meta</span><b>${n0(m.meta)}</b></div><div><span>Entregado a almacén</span><b>${n0(m.vamos)}</b></div><div class="f"><span>Falta</span><b>${n0(m.falta)}</b></div></div>
-    ${bar(m.vamos,m.meta)}<p class="note">${pc(m.pct)} entregado${P==="MEX"&&mx?` · ${mx.claves} claves de la 1.ª entrega: requerido ${n0(mx.requerido)}`:""}</p>
-    ${P==="TOT"?`<div class="semaforo ${esc(A.semaforo||"")}"><b>${esc(A.titulo||"")}</b><br>${esc(A.frase||"")}${V.mensaje?`<br>${esc(V.mensaje)}`:""}</div>`:""}
-  </div><div><h2>Por proyecto y mes <small>clic para ver el almacén</small></h2><div class="comp" style="margin-top:8px">${comps}</div></div></div></section>
-  ${flujoCard()}
-  ${produccionHoy()}
-  <div class="grid g3">${accionesCard()}${capacidadCard()}${atajosCard()}</div>`}
-
-function pasos(){const req=etp(P,"REQUERIDO"),ped=etp(P,"PEDIDO"),lot=etp(P,"LOTEADO"),pro=etp(P,"PROGRAMADO"),dis=etp(P,"DISPENSADO"),eng=etp(P,"ENGASTE"),pt=etp(P,"PT"),m=metaP(P);
-  const reqV=req.uds||m.meta;
-  return[
-   {id:"requisitos",n:"1 · Requisitos",v:reqV,s:P==="MEX"?"54 claves · 1.ª entrega":"meta del periodo",base:null},
-   {id:"pedidos",n:"2 · Pedidos",v:ped.uds,s:`${n0(ped.pedidos)} pedidos · ${n0(ped.lineas)} líneas`,base:req.uds||null,falta:req.uds?ped.falta:null,ft:"sin cargar"},
-   {id:"loteo",n:"3 · Loteo (OF)",v:lot.uds,s:`${n0(lot.ofs)} OF · ${pc(lot.pct)}`,base:ped.uds,falta:lot.falta,ft:"sin lote"},
-   {id:"pcp",n:"4 · Programación PCP",v:pro.uds,s:`${n0(pro.ofs)} OF · ${pc(pro.pct)}`,base:lot.uds,falta:pro.falta,ft:"sin programar"},
-   {id:"dispensado",n:"5 · Dispensado",v:dis.uds,s:`${n0(dis.ofs)} OF · ${pc(dis.pct)}`,base:lot.uds,falta:dis.falta,ft:"sin dispensar"},
-   {id:"produccion",n:"6 · Producción",v:eng.uds,s:`engastado · ${pc(eng.pct)}`,base:lot.uds,falta:eng.falta,ft:"por engastar",prod:true},
-   {id:"almacen",n:"7 · Almacén PT",v:pt.uds,s:`${n0(pt.ofs)} OF · ${pc(pt.pct)}`,base:lot.uds,falta:pt.falta,ft:"por entregar"}]}
-function flujoCard(){const ce=CE();
-  if(!ce.ok)return`<section class="card"><h2>Flujo E2E</h2><div class="empty">${esc(ce.error||"Sin datos del ciclo de pedidos")}</div></section>`;
-  const ac=etp(P,"ACONDICIONADO"),es=etp(P,"ESTERILIZADO"),cc=etp(P,"CC");
-  return`<section class="card"><h2>Flujo E2E · del requisito al almacén <small>${esc(PN[P])} · pedidos en curso desde ${dm(ce.desde)} · clic en una caja para ver el detalle</small></h2>
-  <div class="flow" style="margin-top:10px">${pasos().map(s=>`<div class="step" data-go="#/${s.id}" role="link" tabindex="0">
-    <div class="n">${s.n}</div><b>${n0(s.v)}</b><small>${s.s}</small>${s.base?bar(s.v,s.base):`<div style="height:18px"></div>`}
-    ${s.falta!=null?(s.falta>0?`<button class="chip" data-go="#/${s.id}?pend=1">falta ${n0(s.falta)} · ${s.ft}</button>`:`<span class="chip ok">completo</span>`):`<span class="chip na">base</span>`}
-    ${s.prod?`<div class="prodmini"><span>Acond. ${n0(ac.uds)}</span><span>Esteril. ${n0(es.uds)}</span><span>C. calidad ${n0(cc.uds)}</span></div>`:""}
-  </div>`).join("")}</div>
-  <p class="note">Cada caja cuenta lo loteado de las OF que ya pasaron esa etapa (engaste a PT: unidades reales de Satélite / Kardex topadas en lo loteado). <a href="#/flujo">Ver el flujo completo →</a></p></section>`}
-
-function produccionHoy(){const ets=[["ENGASTE","Engaste","engaste"],["ACONDICIONADO","Acondicionado","acondicionado"],["ENSACHETADO","Ensachetado","acondicionado"],
-  ["ESTERILIZADO","Esterilizado","esterilizado"],["CC","Control de calidad","calidad"],["PT","Almacén PT","almacen"]];
-  return`<section class="card"><h2>Producción desde el 01/11 <small>${esc(PN[P])} · Satélite y Kardex en vivo · clic para el detalle</small></h2>
-  <div class="grid g6" style="margin-top:10px">${ets.map(([id,nom,go])=>{const x=flj(id,P);
-    return`<div class="area" data-go="#/${go}"><h4>${nom}</h4><div class="v">${n0(x.real_acum)}</div>
-      ${x.meta_acum?bar(x.real_acum,x.meta_acum):""}
-      <div class="r"><span>Ayer ${n0(x.real_ayer)}</span><span>Hoy ${n0(x.real_hoy)}</span></div>
-      <div class="r"><span>${x.meta_acum?`${pc(x.vs_meta_fecha)} de lo debido`:""}</span><span>${x.personas_ayer?`${n0(x.personas_ayer)} pers. ayer`:""}</span></div></div>`}).join("")}</div></section>`}
-
-function accionesCard(){const ac=(((D.como_vamos||{}).veredicto||{}).acciones||[]).slice(0,4);
-  return`<section class="card"><h2>Qué hay que hacer</h2><p class="lead">Acciones que salen de los números de hoy.</p>
-  ${ac.length?ac.map(a=>`<p style="margin:0 0 8px"><b>${esc(a.quien||"")}</b><br><span class="mut">${esc(a.que||"")}</span></p>`).join(""):`<div class="empty">Sin acciones</div>`}</section>`}
-function capacidadCard(){const c=(D.como_vamos||{}).capacidad||{};
-  return`<section class="card" data-go="#/engaste" style="cursor:pointer"><h2>Engaste: el cuello de botella</h2><p class="lead">Ritmo real contra lo que hace falta por día.</p>
-  <div class="grid g2">${kpi("Ritmo por día",n0(c.ritmo),`necesario ${n0(c.necesario_dia)}`,c.ritmo<c.necesario_dia?"bad":"good")}
-  ${kpi("Engastadores hoy",n0(c.engastadores_hoy),`T1 ${n0(c.engastadores_hoy_t1)} · T2 ${n0(c.engastadores_hoy_t2)} · necesarios ${n0(c.engastadores_necesarios)}`)}
-  ${kpi("Máquinas usadas",`${n0((c.maquinas_usadas_t1||0))} / ${n0(c.maquinas_operativas)}`,`turno noche ${n0(c.maquinas_usadas_t2)}`)}
-  ${kpi("Und por engastador·turno",n0(c.und_engastador),`mejor semana ${n0(c.mejor_semana_und)}`)}</div></section>`}
-function atajosCard(){return`<section class="card"><h2>Más</h2><p class="lead">Otras vistas y el asistente.</p>
-  <div class="grid g2">
-   <div class="area" data-go="#/flujo"><h4>Flujo E2E completo</h4><span class="mut">Embudo y dónde está cada OF</span></div>
-   <a class="area" href="/pcp" style="text-decoration:none;color:inherit"><h4>Programación PCP</h4><span class="mut">Registrar lo que programa PCP</span></a>
-   <div class="area" id="abrir2"><h4>Asistente de IA</h4><span class="mut">Pregunta por engaste, loteo, claves…</span></div>
-   <a class="area" href="/tablero" style="text-decoration:none;color:inherit"><h4>Torre detalle</h4><span class="mut">Simulador, backlog, seguimiento Excel</span></a>
-  </div></section>`}
+    ${bar(m.vamos,m.meta)}<p class="note">${pc(m.pct)} entregado a almacén de PT (Kardex, ingreso liberado por control de calidad)</p>
+    ${P==="TOT"&&A.titulo?`<div class="semaforo ${esc(A.semaforo||"")}"><b>${esc(A.titulo)}</b>${V.mensaje?`<br>${esc(V.mensaje)}`:""}</div>`:""}
+  </div><div><h2>Por proyecto y mes <small>clic para ver el almacén</small></h2><div class="comp" style="margin-top:8px">${comps}</div></div></div></section>`}
+function vInicio(){const m=metaP(P),req=etp(P,"REQUERIDO"),ped=etp(P,"PEDIDO"),lot=etp(P,"LOTEADO"),pro=etp(P,"PROGRAMADO"),dis=etp(P,"DISPENSADO"),
+  eng=etp(P,"ENGASTE"),pt=etp(P,"PT"),fx=flj("ENGASTE",P),ce=CE();
+  const izq=[
+   {n:"1",go:"#/requisitos",t:"Requisitos",v:n0(req.uds||m.meta),s:P==="MEX"?`${(ce.mexico||{}).claves||54} claves · 1.ª entrega`:"meta del periodo"},
+   {n:"2",go:"#/pedidos",t:"Pedidos",v:n0(ped.uds),s:`${n0(ped.pedidos)} pedidos · ${n0(ped.lineas)} líneas`,bar:req.uds?bar(ped.uds,req.uds):"",falta:req.uds?falta(ped.falta,"sin pedido","#/pedidos"):""},
+   {n:"3",go:"#/loteo",t:"Loteo / OF",v:n0(lot.uds),s:`${n0(lot.ofs)} OF · ${pc(lot.pct)} de lo pedido`,bar:bar(lot.uds,ped.uds),falta:falta(lot.falta,"sin lote","#/loteo")},
+   {n:"4",go:"#/pcp",t:"PCP · programado",v:n0(pro.uds),s:`${n0(pro.ofs)} OF · ${pc(pro.pct)} de lo loteado`,bar:bar(pro.uds,lot.uds),falta:falta(pro.falta,"sin programar","#/pcp")},
+   {n:"5",go:"#/dispensado",t:"Dispensado",v:n0(dis.uds),s:`${n0(dis.ofs)} OF · ${pc(dis.pct)} de lo loteado`,bar:bar(dis.uds,lot.uds),falta:falta(dis.falta,"sin dispensar","#/dispensado")}];
+  const der=[
+   {n:"6",go:"#/produccion",t:"Producción",v:n0(eng.uds),s:`engastado de lo loteado · hoy ${n0(fx.real_hoy)}`,bar:bar(eng.uds,lot.uds),falta:falta(eng.falta,"por engastar","#/produccion"),cls:"hl",
+    extra:`<div class="mr"><span>En PT ${n0(pt.uds)}</span><span>${pc(pt.pct)}</span></div>`},
+   {n:"Herramienta",go:"/pcp",t:"Programación PCP",v:"Registrar",s:"digitalizar lo que programa PCP",cls:"tool"},
+   {n:"Vista",go:"#/flujo",t:"Flujo E2E",v:n0(pt.uds),s:`en PT de lo loteado · ${pc(pt.pct)}`,bar:bar(pt.uds,lot.uds),cls:"tool"},
+   {n:"Herramienta",go:"#chat",t:"Asistente de IA",v:"Preguntar",s:"engaste, loteo, claves, pedidos…",cls:"tool"}];
+  return metaCard()+(ce.ok?`<div><section class="grp"><h2>Del requisito al dispensado <small>${esc(PN[P])} · pedidos en curso desde ${dm(ce.desde)} · clic en una caja</small></h2>
+    <div class="mods m5">${izq.map(modulo).join("")}</div></section>
+   <section class="grp"><h2>Producción y herramientas</h2><div class="mods m4">${der.map(modulo).join("")}</div></section></div>`
+   :`<section class="card empty">${esc(ce.error||"Sin datos del ciclo de pedidos")}</section>`)}
 
 /* ---------------- REQUISITOS ---------------- */
 function vRequisitos(q){const M=D.meta||{},mx=CE().mexico,vista=q.get("v")||"3m";
@@ -383,15 +370,26 @@ function vDisp(){const dis=etp(P,"DISPENSADO"),xs=ofsP().filter(o=>o.et==="PROGR
   <h3>OF programadas que esperan dispensación</h3>${tablaOF("t-dis",xs)}</section>`}
 
 /* ---------------- PRODUCCIÓN (hub) ---------------- */
-function vProduccion(){const pr=prj(P)||{},don=pr.donde||[],mxd=Math.max(...don.map(x=>x.uds),1);
-  const ets=[["ENGASTE","Engaste","engaste"],["ACONDICIONADO","Acondicionado","acondicionado"],["ESTERILIZADO","Esterilizado","esterilizado"],["CC","Encajado y control de calidad","calidad"],["PT","Almacén PT","almacen"]];
-  const fl=FL();
-  return`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}">${RUTAS[h]}</a>`).join("")}</div>
-  <section class="card"><h2>Producción <small>${esc(PN[P])} · todo lo loteado y programado: cuánto se está haciendo, acumulado desde el 01/11</small></h2>
-  <div class="grid g4" style="grid-template-columns:repeat(5,minmax(0,1fr))">${ets.map(([id,nom,go])=>{const x=flj(id,P),e=etp(P,id);
-    return`<div class="area" data-go="#/${go}"><h4>${nom}</h4><div class="v">${n0(x.real_acum)}</div>${x.meta_acum?bar(x.real_acum,x.meta_acum):""}
-     <div class="r"><span>Ayer ${n0(x.real_ayer)}</span><span>Hoy ${n0(x.real_hoy)}</span></div>
-     <div class="r"><span>Pedidos en curso: ${n0(e.uds)}</span><span class="al">${e.falta?`falta ${n0(e.falta)}`:""}</span></div></div>`}).join("")}</div></section>
+function encajadoXL(){const fs=((D.seguimiento||{}).filas||[]).filter(f=>f.orden==="13").sort((a,b)=>(b.diario||[]).length-(a.diario||[]).length);
+  const f=fs[0]||null;if(!f)return null;const xs=(f.diario||[]).filter(x=>x.real&&x.excel!=null);
+  const ac=xs.filter(x=>x.fecha>="2026-11-01").reduce((a,x)=>a+(+x.excel||0),0),ult=xs[xs.length-1]||{};
+  return{fila:f,dias:xs,acum:ac,ultimo:ult}}
+function vProduccion(){const pr=prj(P)||{},don=pr.donde||[],mxd=Math.max(...don.map(x=>x.uds),1),fl=FL(),ej=encajadoXL();
+  const caja=(go,t,id,extra)=>{const x=flj(id,P),e=etp(P,id);
+    return{go:`#/${go}`,n:"Producción",t,v:n0(x.real_acum),s:`desde 01/11 · ayer ${n0(x.real_ayer)} · hoy ${n0(x.real_hoy)}`,cls:"blue",
+      bar:x.meta_acum?bar(x.real_acum,x.meta_acum):"",extra:`<div class="mr"><span>${x.meta_acum?`${pc(x.vs_meta_fecha)} de lo debido`:(extra||"")}</span><span>${x.personas_ayer?`${n0(x.personas_ayer)} pers.`:""}</span></div>`,
+      falta:e.falta?`<button class="chip" data-go="#/${go}?pend=1">falta ${n0(e.falta)}</button>`:""}};
+  const cajas=[caja("engaste","Engaste","ENGASTE"),caja("acondicionado","Acondicionado","ACONDICIONADO","incluye ensachetado"),caja("esterilizado","Esterilizar","ESTERILIZADO"),
+   {go:"#/encajado",n:"Producción",t:"Encajado",v:ej?n0(ej.acum):"—",s:ej?`Excel 13.Encajado · último ${dm(ej.ultimo.fecha)}: ${n0(ej.ultimo.excel)}`:"Excel 13.Encajado (SharePoint)",cls:"blue"},
+   caja("calidad","Control de calidad","CC"),caja("almacen","Almacén PT","PT")];
+  const c=(D.como_vamos||{}).capacidad||{},ac=(((D.como_vamos||{}).veredicto||{}).acciones||[]).slice(0,3);
+  return`<section class="grp prod"><h2>Producción <small>${esc(PN[P])} · todo lo loteado y programado, acumulado desde el 01/11 · clic en una caja para el detalle</small></h2>
+   <div class="mods m6">${cajas.map(modulo).join("")}</div></section>
+  <div class="grid g2"><section class="card" data-go="#/engaste" style="cursor:pointer"><h2>Engaste: el cuello de botella</h2><p class="lead">Ritmo real contra lo que hace falta por día (total planta).</p>
+   <div class="grid g4">${kpi("Ritmo por día",n0(c.ritmo),`necesario ${n0(c.necesario_dia)}`,c.ritmo<c.necesario_dia?"bad":"good")}
+   ${kpi("Engastadores hoy",n0(c.engastadores_hoy),`necesarios ${n0(c.engastadores_necesarios)}`)}${kpi("Máquinas día / noche",`${n0(c.maquinas_usadas_t1)} / ${n0(c.maquinas_usadas_t2)}`,`de ${n0(c.maquinas_operativas)} operativas`)}
+   ${kpi("Und por engastador",n0(c.und_engastador),`mejor semana ${n0(c.mejor_semana_und)}`)}</div></section>
+  <section class="card"><h2>Qué hay que hacer</h2>${ac.map(a=>`<p style="margin:0 0 8px"><b>${esc(a.quien||"")}</b><br><span class="mut">${esc(a.que||"")}</span></p>`).join("")||`<div class="empty">Sin acciones</div>`}</section></div>
   <div class="grid g2"><section class="card"><h2>¿Dónde están hoy las OF? <small>etapa más avanzada de cada OF</small></h2>
    ${don.map(x=>`<div class="hb"><span>${esc(x.nombre)}</span>${bar(x.uds,mxd)}<span><b>${n0(x.ofs)}</b> OF · ${n0(x.uds)}</span></div>`).join("")}</section>
   <section class="card"><h2>Etapa × proyecto <small>acumulado desde ${dm(fl.desde)} · ayer · hoy</small></h2>
@@ -440,8 +438,17 @@ const vAcond=()=>vAreaGen("acondicionado","Acondicionado (enrollado, sobre neum�
   xs=>xs.filter(o=>o.et==="ENGASTE"||o.et==="ACONDICIONADO"),"acondicionado","Ensachetado = mesas 101, 102 y 103 del acondicionado digitador. El detalle por blistera (manual / automática) necesita el maestro de mesas por tipo: pendiente con Satélite.");
 const vEster=()=>vAreaGen("esterilizado","Esterilizado y secado","esterilizado",[["ESTERILIZADO","Esterilizado"],["SECADO","Secado"]],
   xs=>xs.filter(o=>o.et==="ACONDICIONADO"||o.et==="ESTERILIZADO"),"esterilizado","Esterilizado = ciclos de esterilización (programación PRO/EST/DET/FIN). Secado = programación de secado.");
-const vCalidad=()=>vAreaGen("calidad","Encajado y control de calidad",null,[["CC","Ingreso a control de calidad"],["PT","Entregado a almacén PT"]],
-  xs=>xs.filter(o=>o.et==="CC"||o.et==="ESTERILIZADO"),"cc","Control de calidad = ingreso a cuarentena (Kardex PRI a CONTRCALID). Más de 14 días en cuarentena es alerta. Encajado de caja final: lo anota el PCP (Torre detalle).");
+const vCalidad=()=>vAreaGen("calidad","Control de calidad",null,[["CC","Ingreso a control de calidad"],["PT","Liberado al almacén PT"]],
+  xs=>xs.filter(o=>o.et==="CC"||o.et==="ESTERILIZADO"),"cc","Control de calidad = ingreso a cuarentena (Kardex PRI a CONTRCALID); se libera al almacén con el CCI. Más de 14 días en cuarentena es alerta. Lo que Satélite muestra en «Reporte de transferencia PT» es lo que producción ya transfirió: entra al almacén cuando control de calidad lo libera.");
+function vEncajado(){const ej=encajadoXL();
+  const nav=`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}" class="${h==="encajado"?"on":""}">${RUTAS[h]}</a>`).join("")}</div>`;
+  if(!ej)return nav+`<section class="card empty">Aún no se leyó el Excel 13.Encajado de SharePoint (Seguimiento operativo › Proceso productivo).</section>`;
+  const f=ej.fila;
+  return nav+`<section class="card"><h2>Encajado <small>total planta · Excel ${esc(f.archivo||"13.Encajado")} (lo que anota el área; Satélite no tiene encajado)</small></h2>
+   <div class="grid g4">${kpi("Encajado desde 01/11",n0(ej.acum))}${kpi("Último día",n0(ej.ultimo.excel),dm(ej.ultimo.fecha))}
+   ${kpi("Plan de hoy (Excel)",n0(f.plan_hoy))}${kpi("Entregado a almacén (Kardex)",n0(flj("PT","TOT").real_acum),"para comparar")}</div>
+   <h3>Encajado por día</h3>${barras(ej.dias.filter(x=>x.fecha>="2026-11-01").map(x=>({x:dm(x.fecha),v:+x.excel||0})),{plan:false})}
+   <p class="note">Excel modificado ${esc(f.modificado||"")}. Estado del cruce con el sistema: ${esc(f.estado||"")} ${f.nota?"· "+esc(f.nota):""}</p></section>`}
 
 /* ---------------- ALMACÉN ---------------- */
 function vAlmacen(){const M=D.meta||{},x=flj("PT",P),e=etp(P,"PT");
@@ -467,7 +474,7 @@ function vFlujo(){const pr=prj(P)||{},ets=pr.etapas||[],don=pr.donde||[],mxd=Mat
 
 /* ---------------- render ---------------- */
 const VISTAS={inicio:vInicio,requisitos:vRequisitos,pedidos:vPedidos,loteo:vLoteo,pcp:vPCP,dispensado:vDisp,produccion:vProduccion,
-  engaste:vEngaste,acondicionado:vAcond,esterilizado:vEster,calidad:vCalidad,almacen:vAlmacen,flujo:vFlujo};
+  engaste:vEngaste,acondicionado:vAcond,esterilizado:vEster,encajado:vEncajado,calidad:vCalidad,almacen:vAlmacen,flujo:vFlujo};
 function render(nav){if(!D)return;const r=ruta(),q=new URLSearchParams(location.hash.split("?")[1]||"");
   Object.keys(TABLAS).forEach(k=>delete TABLAS[k]);
   seg();crumb(r);estado();
@@ -479,8 +486,9 @@ function render(nav){if(!D)return;const r=ruta(),q=new URLSearchParams(location.
   const a2=$("#abrir2");if(a2)a2.onclick=abrirChat;
   if(q.get("pend")){const t=document.querySelector(".tw");if(t)t.scrollIntoView({behavior:"smooth",block:"start"})}
   if(nav&&!q.get("pend"))window.scrollTo(0,0)}
-document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(!g||e.target.closest("tr[data-go]"))return;e.preventDefault();e.stopPropagation();location.hash=g.dataset.go},true);
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches(".step"))location.hash=e.target.dataset.go});
+function ir(go){if(go==="#chat")return abrirChat();if(go.startsWith("/"))return location.href=go;location.hash=go}
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(!g||e.target.closest("tr[data-go]"))return;e.preventDefault();e.stopPropagation();ir(g.dataset.go)},true);
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches(".step,.mod"))ir(e.target.dataset.go)});
 window.addEventListener("hashchange",()=>render(true));
 
 async function cargar(nuevo){const b=$("#btn-act");b.disabled=true;const t0=Date.now();
