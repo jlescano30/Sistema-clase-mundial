@@ -128,12 +128,12 @@ permisos() {  # el contenedor corre como uid 1000: data/ y la carpeta de datos d
 smoke() {
   local base="http://localhost:$PUERTO"
   curl -fsS "$base/api/health" >/dev/null || { warn "/api/health no responde"; return 1; }
-  curl -fsS "$base/torre" | grep -q "Torre de Control" || { warn "/torre no devuelve la página"; return 1; }
+  curl -fsS "$base/" | grep -q "Torre de Control" || { warn "/ no devuelve la página"; return 1; }
   curl -fsS -m 90 "$base/api/tablero" | grep -q '"meta"' || { warn "/api/tablero no devuelve datos"; return 1; }
   if [ -f data/gold/gold_scm.xlsx ]; then
     curl -fsS "$base/api/torre" | grep -q '"estado"' || { warn "/api/torre no devuelve datos"; return 1; }
   fi
-  ok "Pruebas OK: /api/health, /torre, /api/tablero"
+  ok "Pruebas OK: /api/health, /, /api/tablero"
 }
 
 desplegar() {
@@ -151,7 +151,7 @@ if desplegar; then
   "${DC[@]}" ps
   ok "Despliegue ${nuevo:0:7} terminado"
   echo "   Tablero:    http://$(hostname -I | awk '{print $1}'):$PUERTO/tablero"
-  echo "   Torre:      http://$(hostname -I | awk '{print $1}'):$PUERTO/torre"
+  echo "   Torre:      http://$(hostname -I | awk '{print $1}'):$PUERTO/"
   echo "   HTML:       $DATOS_DIR/Torre_Control_Diaria.html (se regenera cada hora 06-22 h)"
   echo "   Logs job:   docker compose -f $APP_DIR/docker-compose.yml logs -f job"
   exit 0

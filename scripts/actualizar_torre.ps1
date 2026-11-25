@@ -42,7 +42,7 @@ try {
                 Stop-Process -Id $proc.Id -Force
             } elseif ($proc) { throw "El puerto 8080 lo usa '$($proc.ProcessName)' (PID $($proc.Id)). Use: cd src; python -m uvicorn scm.api:app --port 8099" }
         }
-        Write-Host "App en http://localhost:8080/tablero, /torre, /directorio y /pcp  (Ctrl+C para detener)" -ForegroundColor Green
+        Write-Host "App en http://localhost:8080/ (Torre), /#/directorio y /pcp  (Ctrl+C para detener)" -ForegroundColor Green
         Start-Process "http://localhost:8080/tablero"
         & $Python -m uvicorn scm.api:app --host 0.0.0.0 --port 8080
     } else {

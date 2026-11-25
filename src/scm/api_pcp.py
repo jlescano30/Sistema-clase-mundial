@@ -268,6 +268,22 @@ def crear_programa(filas: list[ProgramaFila], user: str = Depends(usuario)):
     return {"filas": _guardar(pcp_db.registrar_programa, [f.model_dump() for f in filas], user), "usuario": user}
 
 
+class AnularPrograma(BaseModel):
+    fecha: dt.date
+    etapa_codigo: str | None = None
+    canal_codigo: str | None = None
+    familia_codigo: str | None = None
+    motivo: str | None = Field(None, max_length=200)
+
+
+@router.post("/programa/anular")
+def anular_programa(a: AnularPrograma, user: str = Depends(usuario)):
+    """Anula (borrado LÓGICO, nunca físico) el programa de una fecha, de una etapa o de una celda. Queda quién y cuándo."""
+    _validar(etapas=a.etapa_codigo, canales=a.canal_codigo, familias=a.familia_codigo)
+    n = _guardar(pcp_db.anular_programa, a.fecha, a.etapa_codigo, a.canal_codigo, a.familia_codigo, user)
+    return {"anuladas": n, "usuario": user}
+
+
 @router.post("/meta-dia", status_code=201)
 def crear_meta_dia(m: MetaDia, user: str = Depends(usuario)):
     _validar(areas=m.area_codigo)

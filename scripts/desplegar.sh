@@ -20,5 +20,5 @@ docker compose up -d --remove-orphans
 
 echo "3/3 Probando..."
 for i in $(seq 1 30); do curl -fs "http://localhost:$PUERTO/api/health" >/dev/null && break; sleep 2; done
-curl -fs "http://localhost:$PUERTO/api/health" && echo && echo "OK -> http://$(hostname -I | awk '{print $1}'):$PUERTO/torre" \
+curl -fs "http://localhost:$PUERTO/api/health" && echo && echo "OK -> http://$(hostname -I | awk '{print $1}'):$PUERTO/" \
   || { echo "La API no responde. Ver: docker compose logs --tail 50 api"; exit 1; }
