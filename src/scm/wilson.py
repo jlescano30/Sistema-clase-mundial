@@ -94,6 +94,8 @@ def lista_blanca(canal: str) -> set[str]:
 def autorizado(canal: str, usuario: str) -> bool:
     if canal == "web":  # /api/wilson ya exige la clave de la API
         return True
+    if canal == "teams" and os.getenv("SCM_WILSON_TEAMS", "").strip() == "*":
+        return bool(usuario)   # todo el tenant de Unilene (el conector ya filtra el tenant; quién instala la app lo decide la directiva de Teams)
     return re.sub(r"[^0-9a-z\-]", "", str(usuario or "").lower()) in lista_blanca(canal)
 
 

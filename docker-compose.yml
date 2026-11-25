@@ -39,3 +39,22 @@ services:
     entrypoint: ["/bin/sh", "/app/scripts/job_torre.sh"]
     healthcheck:
       disable: true                                   # el job no sirve HTTP (el HEALTHCHECK del Dockerfile es de la api)
+
+  wilson-teams:                                       # Wilson en Teams por Socket Mode (salida 443, sin publicar nada a internet)
+    profiles: ["teams"]                               # arranca solo con: docker compose --profile teams up -d
+    build:
+      context: .
+      dockerfile: Dockerfile.wilson
+    image: scm-wilson-teams:latest
+    restart: unless-stopped
+    # SIN env_file: este contenedor no recibe credenciales de SQL Server ni SharePoint; solo las del bot y la clave interna
+    environment:
+      CLIENT_ID: ${SCM_TEAMS_APP_ID:-}
+      CLIENT_SECRET: ${SCM_TEAMS_APP_SECRET:-}
+      TENANT_ID: ${SCM_TEAMS_TENANT_ID:-}
+      SCM_API_KEY: ${SCM_API_KEY:-}
+      SCM_TORRE_API: http://api:8080
+      TZ: America/Lima
+    depends_on:
+      api:
+        condition: service_healthy
