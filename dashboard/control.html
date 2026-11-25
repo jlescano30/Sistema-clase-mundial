@@ -107,7 +107,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--surface-2)}
 details{margin-top:10px}summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:13px}
 .hb{display:grid;grid-template-columns:170px minmax(0,1fr) 150px;gap:8px;align-items:center;font-size:12.5px;margin:5px 0}
 .hb .bar{height:14px}.hb span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-2)}
-svg.ch{width:100%;height:220px;display:block}svg.ch text{font-size:10px;fill:var(--muted)}
+svg.ch{width:100%;height:auto;display:block}svg.ch text{font-size:10px;fill:var(--muted)}
+svg.ch text.vl{font-size:10.5px;font-weight:700;fill:var(--ink)}svg.ch text.vl.in{fill:#fff}svg.ch text.ml{font-size:10px;font-weight:700;fill:var(--bad)}
+svg.ch .hov{fill:transparent}svg.ch .hov:hover{fill:rgba(26,86,196,.07)}
 .leg{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:4px 0}.leg i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px}
 .note{font-size:12px;color:var(--muted);margin-top:8px}
 .empty{padding:22px;text-align:center;color:var(--muted)}
@@ -131,6 +133,27 @@ svg.ch{width:100%;height:220px;display:block}svg.ch text{font-size:10px;fill:var
 .mod .chip{align-self:flex-start;margin-top:auto}
 .mod .mr{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
 .cols2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}@media (max-width:1100px){.cols2{grid-template-columns:1fr}}
+/* semáforo único (verde ≥ 100 % de lo debido · ámbar 90–99 % · rojo < 90 % · gris sin meta): color + texto */
+.sem-verde{--sem:var(--good);--sem-bg:var(--good-bg)}.sem-ambar{--sem:var(--warn);--sem-bg:var(--warn-bg)}
+.sem-rojo{--sem:var(--bad);--sem-bg:var(--bad-bg)}.sem-gris{--sem:var(--muted);--sem-bg:var(--surface-3)}
+.mod[class*="sem-"]{border-top-color:var(--sem)}.mod[class*="sem-"] .bar i{background:var(--sem)}
+.kpi[class*="sem-"]{box-shadow:inset 4px 0 0 var(--sem)}.kpi[class*="sem-"] b{color:var(--sem)}
+td.cs{background:var(--sem-bg)}td.cs b{color:var(--sem)}td.cs small{display:block;color:var(--muted);font-size:11px}
+.ps{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--sem-bg);color:var(--sem);white-space:nowrap}
+.ps::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--sem)}
+.mod .ps{align-self:flex-start}
+.semleg{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center}
+details.fc{margin-top:0}details.fc ul{margin:8px 0;padding-left:18px;font-size:12.5px;color:var(--ink-2)}
+.glos{display:grid;grid-template-columns:200px minmax(0,1fr);gap:4px 12px;font-size:12.5px}.glos b{color:var(--brand-dark)}
+/* Vista Directorio */
+.dir-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.dir-h h2{flex:1}
+.bigsem{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.bigsem .luz{width:96px;height:96px;border-radius:50%;background:var(--sem);display:grid;place-items:center;color:#fff;font-size:24px;font-weight:800;box-shadow:0 0 0 8px var(--sem-bg)}
+.riesgo{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;margin:0 0 10px}.riesgo i{font-style:normal;font-weight:800;color:var(--bad);font-size:18px}
+@media print{.top,.chat,.noprint{display:none!important}body{background:#fff;color:#000}main{max-width:none;padding:0}
+  .card,.grp.prod{box-shadow:none;break-inside:avoid;border-color:#ccc}}
+/* modo TV (pantalla completa, rota las cajas cada 30 s) */
+body.tv{font-size:16px}body.tv .top .in>a,body.tv .top .in>button:not(#btn-tv){display:none}body.tv .chat{display:none}
 /* asistente */
 .chat{position:fixed;right:18px;bottom:18px;z-index:30}
 .chat>button{border-radius:999px;padding:11px 16px;box-shadow:var(--shadow);background:var(--brand);color:#fff;border:0;font-weight:600}
@@ -152,10 +175,11 @@ svg.ch{width:100%;height:220px;display:block}svg.ch text{font-size:10px;fill:var
     <img class="logo dk" src="/static/img/unilene-logo-blanco.png" alt="Unilene" onerror="this.remove()">
     <div><h1>Torre de Control · Producción de suturas</h1><p id="estado">Cargando…</p></div>
     <div class="sp"></div>
-    <button class="pri" id="btn-act" title="Vuelve a leer producción en vivo (Satélite + ERP), ~30 s">⟳ Actualizar</button>
-    <a class="btn" href="/detalle" title="Torre detallada anterior">Torre detalle</a>
-    <a class="btn" href="/directorio">Directorio</a>
-    <a class="btn" href="/pcp" title="Registro de la programación PCP">Registro PCP</a>
+    <button class="pri" id="btn-act" title="Vuelve a leer producción en vivo (Satélite + ERP), ~30 s. Además se recalcula solo cada 10 min">⟳ Actualizar</button>
+    <a class="btn" href="#/directorio" title="Resumen ejecutivo imprimible: meta, ayer y semana por área y proyecto, riesgos y decisiones">Vista Directorio</a>
+    <a class="btn" href="/pcp" title="Lo que PCP programa y ningún sistema registra">Programación PCP</a>
+    <a class="btn" href="#/glosario" title="Qué significa cada número y de dónde sale">Glosario</a>
+    <button id="btn-tv" title="Pantalla completa para TV de planta: rota las cajas cada 30 s (Esc para salir)">⛶ TV</button>
     <button id="btn-tema" title="Tema claro / oscuro">◐</button>
   </div>
   <div class="sub">
@@ -167,13 +191,13 @@ svg.ch{width:100%;height:220px;display:block}svg.ch text{font-size:10px;fill:var
 <main id="app"><div class="empty">Cargando la Torre…</div></main>
 
 <div class="chat">
-  <div class="panel" id="panel" role="dialog" aria-label="Asistente de la Torre">
-    <header><b>Asistente de la Torre</b><button id="cerrar" aria-label="Cerrar">✕</button></header>
+  <div class="panel" id="panel" role="dialog" aria-label="Pregúntale a Wilson">
+    <header><b>Wilson · asistente de la Torre</b><button id="cerrar" aria-label="Cerrar">✕</button></header>
     <div class="msgs" id="msgs"></div>
     <div class="sug" id="sug"></div>
     <form id="fq"><input id="q" placeholder="Pregunta: ¿cuánto engastamos ayer?" autocomplete="off"><button class="pri">Enviar</button></form>
   </div>
-  <button id="abrir">💬 Pregúntale a la Torre</button>
+  <button id="abrir">💬 Pregúntale a Wilson</button>
 </div>
 
 <script>
@@ -224,22 +248,79 @@ function activarTablas(){Object.keys(TABLAS).forEach(id=>{const el=document.getE
   el.tHead.onclick=e=>{const th=e.target.closest("th");if(!th)return;const i=+th.dataset.i,T=TABLAS[id];T.orden=T.orden&&T.orden[0]===i?[i,-T.orden[1]]:[i,T.cols[i][3]?-1:1];pintarTabla(id)};
   el.tBodies[0].onclick=e=>{const tr=e.target.closest("tr[data-go]");if(tr)location.hash=tr.dataset.go};
   const b=document.querySelector(`[data-buscar="${id}"]`);if(b)b.oninput=()=>pintarTabla(id)})}
-function barras(series,{alto=220,plan=true}={}){ // series [{x,v,plan}]
-  if(!series.length)return`<div class="empty">Sin datos</div>`;
-  const W=Math.max(series.length*34,300),H=alto,pad=28,mx=Math.max(...series.map(s=>Math.max(s.v||0,s.plan||0)),1);
-  const bw=(W-pad)/series.length;let g="";
-  series.forEach((s,i)=>{const x=pad+i*bw,h=(s.v||0)/mx*(H-40),hp=(s.plan||0)/mx*(H-40);
-    g+=`<rect x="${(x+bw*.18).toFixed(1)}" y="${(H-22-h).toFixed(1)}" width="${(bw*.64).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="var(--s1)"><title>${esc(s.x)}: ${n0(s.v)}${s.plan?` · debimos ${n0(s.plan)}`:""}</title></rect>`;
-    if(plan&&s.plan)g+=`<line x1="${(x+bw*.08).toFixed(1)}" x2="${(x+bw*.92).toFixed(1)}" y1="${(H-22-hp).toFixed(1)}" y2="${(H-22-hp).toFixed(1)}" stroke="var(--bad)" stroke-width="2"/>`;
-    if(series.length<=31)g+=`<text x="${(x+bw/2).toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(s.x)}</text>`});
-  g+=`<text x="2" y="12">${n0(mx)}</text><line x1="${pad}" x2="${W}" y1="${H-22}" y2="${H-22}" stroke="var(--grid)"/>`;
-  return`<div style="overflow-x:auto"><svg class="ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="min-width:${Math.min(W,900)}px">${g}</svg></div>
-  <div class="leg"><span><i style="background:var(--s1)"></i>Real</span>${plan?`<span><i style="background:var(--bad);height:2px"></i>Debimos (plan del día)</span>`:""}</div>`}
+/* ---------------- semáforo único (regla del backend: flujo.semaforo) ---------------- */
+const SEMU=()=>(FL().semaforo)||{verde:1,ambar:.9};
+function semR(r){if(r==null||isNaN(r))return"gris";const u=SEMU();return r>=u.verde?"verde":r>=u.ambar?"ambar":"rojo"}
+const sem=(real,deb)=>real==null||!deb?"gris":semR(real/deb);
+const SEMT={verde:"en meta",ambar:"cerca de la meta",rojo:"bajo la meta",gris:"sin meta"};
+const ps=(r,txt)=>{const s=semR(r);return`<span class="ps sem-${s}" title="Semáforo: verde ≥ ${pc(SEMU().verde)} de lo debido · ámbar ≥ ${pc(SEMU().ambar)} · rojo menos">${r==null||isNaN(r)?"":pc(r)+" · "}${txt||SEMT[s]}</span>`};
+const COLS={verde:"var(--good)",ambar:"var(--warn)",rojo:"var(--bad)",gris:"var(--s1)"};
+const nk=v=>v==null?"":Math.abs(v)>=1e6?(v/1e6).toFixed(2).replace(/\.?0+$/,"")+" M":Math.round(v).toLocaleString("es-PE");
+/* Gráfico diario: barra con el NÚMERO encima, color por semáforo, meta del día = línea roja punteada con su valor */
+function barras(series,{alto=250,plan=true}={}){ // series [{x,f,v,plan,curso}]
+  if(!series.length||!series.some(s=>s.v!=null))return`<div class="empty">Sin datos para este periodo (el área no registró producción o no hay conexión).</div>`;
+  const W=Math.max(series.length*48,360),H=alto,top=30,base=H-24,mx=Math.max(...series.map(s=>Math.max(s.v||0,plan?s.plan||0:0)),1)*1.1;
+  const y=v=>base-(v/mx)*(base-top),bw=(W-8)/series.length;let g="",path="",prevP=null,hoyP=null,lastL=-9;
+  series.forEach((s,i)=>{const x=4+i*bw,cx=x+bw/2,st=plan&&s.plan&&!s.curso?sem(s.v,s.plan):"gris",v=s.v||0,yv=y(v);
+    const tip=`${s.x}${s.curso?" (en curso)":""}: real ${n0(s.v)}`+(plan&&s.plan?` · meta ${n0(s.plan)} · diferencia ${(v-s.plan>=0?"+":"")+n0(v-s.plan)} · ${pc(v/s.plan)}`:"");
+    g+=`<rect x="${(x+bw*.16).toFixed(1)}" y="${yv.toFixed(1)}" width="${(bw*.68).toFixed(1)}" height="${(base-yv).toFixed(1)}" rx="3" fill="${COLS[st]}" opacity="${s.curso?.5:1}"/>`;
+    if(plan&&s.plan){const yp=y(s.plan);path+=(prevP===null?"M":"L")+`${x.toFixed(1)} ${yp.toFixed(1)} H${(x+bw).toFixed(1)} `;
+      const ult=i===series.length-1;
+      if((prevP!==s.plan&&i-lastL>=3)||(ult&&prevP!==s.plan)){g+=`<text class="ml" x="${(ult?x+bw-2:x+2).toFixed(1)}" y="${(yp-4).toFixed(1)}" text-anchor="${ult?"end":"start"}">meta ${nk(s.plan)}</text>`;lastL=i}
+      prevP=s.plan;hoyP=s.plan}
+    else{prevP=null}
+    if(s.v!=null){const cerca=plan&&s.plan&&Math.abs(y(s.plan)-yv)<14,dentro=cerca&&base-yv>30;
+      g+=`<text class="vl${dentro?" in":""}" x="${cx.toFixed(1)}" y="${(dentro?yv+13:yv-4).toFixed(1)}" text-anchor="middle">${nk(s.v)}</text>`}
+    g+=`<text x="${cx.toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(s.x)}</text>`;
+    g+=`<rect class="hov" x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}"><title>${esc(tip)}</title></rect>`});
+  if(path)g=`<path d="${path}" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 4"/>`+g;
+  g+=`<line x1="4" x2="${W-4}" y1="${base}" y2="${base}" stroke="var(--grid)"/>`;
+  return`<div style="overflow-x:auto"><svg class="ch" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(Math.min(W,1100)*.7)}px">${g}</svg></div>
+  <div class="leg semleg"><span>Barra = real del día${plan?": <b style='color:var(--good)'>verde</b> ≥ 100 % de la meta · <b style='color:var(--warn)'>ámbar</b> 90–99 % · <b style='color:var(--bad)'>rojo</b> < 90 %":""}</span>
+   ${plan?`<span><i style="background:var(--bad);height:2px"></i>línea roja punteada = meta del día${hoyP?` (última: <b>${n0(hoyP)}</b>)`:""}</span>`:""}<span>pasa el mouse para ver real, meta, diferencia y %</span></div>`}
+/* Serie diaria de una etapa por proyecto (backend: flujo.etapas[].proyectos[p].dias = [fecha, real, meta]) */
+function serieFl(eid,pid=P,dias=31){return(flj(eid,pid).dias||[]).filter(([f,v,m])=>v!=null||m).slice(-dias)
+  .map(([f,v,m])=>({f,x:dm(f),v,plan:m,curso:f===D.hoy}))}
+const ETR={PROGRAMADO:"pcp",ENGASTE:"engaste",ACONDICIONADO:"acondicionado",ENSACHETADO:"acondicionado",ESTERILIZADO:"esterilizado",SECADO:"esterilizado",CC:"calidad",PT:"almacen"};
+function lunes(f){const d=new Date(f+"T12:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10)}
+/* suma real y meta de una etapa·proyecto en un rango de días cerrados */
+function rango(eid,pid,desde,hasta){let v=0,m=0,hay=false;(flj(eid,pid).dias||[]).forEach(([f,a,b])=>{if(f>=desde&&f<=hasta){if(a!=null){v+=a;hay=true}m+=b||0}});return{v:hay?v:null,m:m||null}}
+function periodos(){const ay=FL().ayer||D.hoy,d7=new Date(ay+"T12:00");d7.setDate(d7.getDate()-6);const s7=d7.toISOString().slice(0,10),me=ay.slice(0,8)+"01";
+  return{hoy:[D.hoy,D.hoy,"Hoy (en curso)"],ayer:[ay,ay,`Ayer ${dm(ay)}`],semana:[s7,ay,`7 días ${dm(s7)}–${dm(ay)}`],mes:[me,ay,`Mes al ${dm(ay)}`],acum:[FL().desde||"2026-11-01",ay,`Desde ${dm(FL().desde)}`]}}
+const celda=(x,curso)=>`<td class="n cs sem-${curso?"gris":sem(x.v,x.m)}"><b>${n0(x.v)}</b><small>${x.m?`meta ${n0(x.m)} · ${pc(div(x.v||0,x.m))}`:curso?"en curso":"sin meta"}</small></td>`;
+/* Matriz etapa × proyecto (una sola función: portada y Vista Directorio) */
+function matrizProyectos(etapas,cols){const pr=periodos();
+  return`<div class="tw"><table><thead><tr><th>Etapa</th>${PROY.map(([,nm])=>`<th class="n" colspan="${cols.length}">${nm}</th>`).join("")}</tr>
+   <tr><th></th>${PROY.map(()=>cols.map(c=>`<th class="n">${pr[c][2]}</th>`).join("")).join("")}</tr></thead><tbody>
+   ${etapas.map(eid=>{const e=(FL().etapas||[]).find(x=>x.id===eid)||{};return`<tr class="click" data-go="#/${ETR[eid]||"produccion"}"><td><b>${esc(e.nombre||eid)}</b></td>
+     ${PROY.map(([p])=>cols.map(c=>celda(rango(eid,p,pr[c][0],pr[c][1]),c==="hoy")).join("")).join("")}</tr>`}).join("")}</tbody></table></div>`}
+/* Tabla día × proyecto de una etapa (plantilla de cada caja) */
+function tablaDiaProy(eid){const pr=periodos(),fs=(flj(eid,"TOT").dias||[]).filter(([f,v,m])=>v!=null||m).map(r=>r[0]).reverse().slice(0,14);
+  const fila=(t,a,b,curso)=>`<tr><td>${t}</td>${PROY.map(([p])=>celda(rango(eid,p,a,b),curso)).join("")}</tr>`;
+  return`<div class="tw"><table><thead><tr><th>Periodo</th>${PROY.map(([,nm])=>`<th class="n">${nm}</th>`).join("")}</tr></thead><tbody>
+   ${["ayer","semana","mes","acum"].filter(k=>k!=="acum"||pr.acum[0]!==pr.mes[0]).map(k=>fila(`<b>${pr[k][2]}</b>`,pr[k][0],pr[k][1])).join("")}
+   ${fs.map(f=>fila(dm(f)+(f===D.hoy?" <span class='pill bl'>en curso</span>":""),f,f,f===D.hoy)).join("")}</tbody></table></div>`}
+/* KPIs con semáforo de una etapa (plantilla) */
+function kpisEtapa(eid,{personas=true}={}){const x=flj(eid,P),pr=periodos(),r=k=>rango(eid,P,pr[k][0],pr[k][1]);
+  const k=(t,o,sub)=>`<div class="kpi sem-${sem(o.v,o.m)}"><span>${t}</span><b>${n0(o.v)}</b><small>${o.m?`meta ${n0(o.m)} · ${pc(div(o.v||0,o.m))}`:"sin meta"}${sub?" · "+sub:""}</small></div>`;
+  return`<div class="grid g6">${kpi("Hoy (en curso)",n0(x.real_hoy),x.meta_hoy?`meta del día ${n0(x.meta_hoy)}`:"día 07:00–06:59")}
+   ${k("Ayer",r("ayer"),personas&&x.personas_ayer?`${n0(x.personas_ayer)} pers.`:"")}${k("Últimos 7 días",r("semana"))}${k("Mes",r("mes"))}
+   ${k("Acumulado desde 01/11",{v:x.real_acum,m:x.meta_acum})}
+   ${x.eficiencia!=null?kpi("Eficiencia",pc(x.eficiencia),x.eficiencia_meta?`meta ${pc(x.eficiencia_meta)}`:""):kpi("% de lo debido",pc(x.vs_meta_fecha),x.meta?`meta total ${n0(x.meta)}`:"sin meta en 01.Original")}</div>`}
+/* Fuente y cuadre (plegable al final de cada caja) */
+function fuenteCuadre(eids,re,extra){const fl=FL(),sg=((D.seguimiento||{}).filas||[]).filter(f=>re&&re.test(f.etiqueta||f.archivo||""));
+  return`<section class="card"><details class="fc"><summary>Fuente y cuadre</summary>
+   <ul>${eids.map(id=>{const e=(fl.etapas||[]).find(x=>x.id===id)||{};return`<li><b>${esc(e.nombre||id)}</b>: ${esc(e.fuente||"")}</li>`}).join("")}${extra?`<li>${extra}</li>`:""}</ul>
+   <p class="note">${esc(fl.regla||"")}</p>
+   ${sg.length?`<h3>Excel del área contra el sistema</h3><div class="tw"><table><thead><tr><th>Excel</th><th class="n">Plan de hoy</th><th>Estado</th><th>Nota</th><th>Modificado</th></tr></thead><tbody>
+    ${sg.map(f=>`<tr><td>${esc(f.archivo||f.etiqueta)}</td><td class="n">${n0(f.plan_hoy)}</td><td>${esc(f.estado||"")}</td><td class="w">${esc(f.nota||"")}</td><td>${esc(f.modificado||"")}</td></tr>`).join("")}</tbody></table></div>`:""}
+   <p class="note">Dato calculado ${esc((D.vivo||{}).hora||D.generado||"")} · se recalcula solo cada 10 min · si producción no responde se muestra el último dato bueno con aviso «reintentando».</p>
+  </details></section>`}
 
 /* ---------------- encabezado y navegación ---------------- */
 const RUTAS={inicio:"Inicio",requisitos:"Requisitos",pedidos:"Pedidos",loteo:"Loteo / OF",pcp:"Programación PCP",dispensado:"Dispensado",
   produccion:"Producción",engaste:"Engaste",acondicionado:"Acondicionado",esterilizado:"Esterilizado",encajado:"Encajado",calidad:"Control de calidad",
-  almacen:"Almacén de PT",flujo:"Flujo E2E"};
+  almacen:"Almacén de PT",flujo:"Flujo E2E",directorio:"Vista Directorio",glosario:"Glosario"};
 const HIJAS_PROD=["engaste","acondicionado","esterilizado","encajado","calidad","almacen"];
 function ruta(){return(location.hash.replace(/^#\/?/,"").split("?")[0]||"inicio")}
 function crumb(r){const c=[`<a href="#/inicio">Torre de control</a>`];
@@ -252,8 +333,9 @@ function estado(){const V=D.vivo||{};
    +(V.aviso?` <span class="pill wa" title="${esc(V.aviso)}">reintentando</span>`:"")+` · meta al ${dm(FECHA_META())}/${FECHA_META().slice(0,4)}`}
 
 /* ---------------- INICIO ---------------- */
-function modulo(m){return`<div class="mod ${m.cls||""}" data-go="${m.go}" role="link" tabindex="0"><div class="mi">${m.n||""}</div><div class="mt">${m.t}</div>
-  <div class="mv">${m.v}</div><div class="ms">${m.s||""}</div>${m.bar||""}${m.extra||""}${m.falta||""}</div>`}
+function modulo(m){const s=m.r!==undefined?` sem-${semR(m.r)}`:"";
+  return`<div class="mod ${m.cls||""}${s}" data-go="${m.go}" role="link" tabindex="0"><div class="mi">${m.n||""}</div><div class="mt">${m.t}</div>
+  <div class="mv">${m.v}</div><div class="ms">${m.s||""}</div>${m.bar||""}${m.r!==undefined?ps(m.r,m.rt):""}${m.extra||""}${m.falta||""}</div>`}
 const falta=(v,t,go)=>v>0?`<button class="chip" data-go="${go}?pend=1">falta ${n0(v)} · ${t}</button>`:`<span class="chip ok">al día</span>`;
 function metaCard(){const m=metaP(P),A=D.alerta||{},V=(D.como_vamos||{}).veredicto||{};
   const comps=(P==="TOT"?(D.meta.componentes||[]):m.comps).map(c=>`<button class="tile" data-go="#/almacen"><h4>${esc(c.nombre)}</h4>
@@ -266,22 +348,26 @@ function metaCard(){const m=metaP(P),A=D.alerta||{},V=(D.como_vamos||{}).veredic
   </div><div><h2>Por proyecto y mes <small>clic para ver el almacén</small></h2><div class="comp" style="margin-top:8px">${comps}</div></div></div></section>`}
 function vInicio(){const m=metaP(P),req=etp(P,"REQUERIDO"),ped=etp(P,"PEDIDO"),lot=etp(P,"LOTEADO"),pro=etp(P,"PROGRAMADO"),dis=etp(P,"DISPENSADO"),
   eng=etp(P,"ENGASTE"),pt=etp(P,"PT"),fx=flj("ENGASTE",P),ce=CE();
+  const fpt=flj("PT",P),pcpHoy=(((D.pcp_programa||{}).dias||{})[D.hoy]||{}),pcpTot=Object.values(pcpHoy).reduce((a,e)=>a+(e.total||0),0);
   const izq=[
-   {n:"1",go:"#/requisitos",t:"Requisitos",v:n0(req.uds||m.meta),s:P==="MEX"?`${(ce.mexico||{}).claves||54} claves · 1.ª entrega`:"meta del periodo"},
-   {n:"2",go:"#/pedidos",t:"Pedidos",v:n0(ped.uds),s:`${n0(ped.pedidos)} pedidos · ${n0(ped.lineas)} líneas`,bar:req.uds?bar(ped.uds,req.uds):"",falta:req.uds?falta(ped.falta,"sin pedido","#/pedidos"):""},
-   {n:"3",go:"#/loteo",t:"Loteo / OF",v:n0(lot.uds),s:`${n0(lot.ofs)} OF · ${pc(lot.pct)} de lo pedido`,bar:bar(lot.uds,ped.uds),falta:falta(lot.falta,"sin lote","#/loteo")},
-   {n:"4",go:"#/pcp",t:"PCP · programado",v:n0(pro.uds),s:`${n0(pro.ofs)} OF · ${pc(pro.pct)} de lo loteado`,bar:bar(pro.uds,lot.uds),falta:falta(pro.falta,"sin programar","#/pcp")},
-   {n:"5",go:"#/dispensado",t:"Dispensado",v:n0(dis.uds),s:`${n0(dis.ofs)} OF · ${pc(dis.pct)} de lo loteado`,bar:bar(dis.uds,lot.uds),falta:falta(dis.falta,"sin dispensar","#/dispensado")}];
+   {n:"1",go:"#/requisitos",t:"Requisitos",v:n0(req.uds||m.meta),s:P==="MEX"?`${(ce.mexico||{}).claves||54} claves · 1.ª entrega`:"meta del periodo",r:fpt.vs_meta_fecha,rt:"PT de lo debido a hoy"},
+   {n:"2",go:"#/pedidos",t:"Pedidos",v:n0(ped.uds),s:`${n0(ped.pedidos)} pedidos · ${n0(ped.lineas)} líneas`,bar:req.uds?bar(ped.uds,req.uds):"",r:req.uds?div(ped.uds,req.uds):undefined,rt:"con pedido",falta:req.uds?falta(ped.falta,"sin pedido","#/pedidos"):""},
+   {n:"3",go:"#/loteo",t:"Loteo / OF",v:n0(lot.uds),s:`${n0(lot.ofs)} OF`,bar:bar(lot.uds,ped.uds),r:div(lot.uds,ped.uds),rt:"de lo pedido",falta:falta(lot.falta,"sin lote","#/loteo")},
+   {n:"4",go:"#/pcp",t:"PCP · programado",v:n0(pro.uds),s:`${n0(pro.ofs)} OF`,bar:bar(pro.uds,lot.uds),r:div(pro.uds,lot.uds),rt:"de lo loteado",falta:falta(pro.falta,"sin programar","#/pcp")},
+   {n:"5",go:"#/dispensado",t:"Dispensado",v:n0(dis.uds),s:`${n0(dis.ofs)} OF`,bar:bar(dis.uds,lot.uds),r:div(dis.uds,lot.uds),rt:"de lo loteado",falta:falta(dis.falta,"sin dispensar","#/dispensado")}];
   const der=[
-   {n:"6",go:"#/produccion",t:"Producción",v:n0(eng.uds),s:`engastado de lo loteado · hoy ${n0(fx.real_hoy)}`,bar:bar(eng.uds,lot.uds),falta:falta(eng.falta,"por engastar","#/produccion"),cls:"hl",
-    extra:`<div class="mr"><span>En PT ${n0(pt.uds)}</span><span>${pc(pt.pct)}</span></div>`},
-   {n:"Herramienta",go:"/pcp",t:"Programación PCP",v:"Registrar",s:"digitalizar lo que programa PCP",cls:"tool"},
+   {n:"6",go:"#/produccion",t:"Producción",v:n0(fx.real_acum),s:`engaste desde 01/11 · ayer ${n0(fx.real_ayer)} · hoy ${n0(fx.real_hoy)}`,bar:fx.meta_acum?bar(fx.real_acum,fx.meta_acum):"",cls:"hl",
+    r:fx.vs_meta_fecha,rt:"de lo debido (engaste)",extra:`<div class="mr"><span>En PT ${n0(fpt.real_acum)}</span><span>${fpt.vs_meta_fecha!=null?pc(fpt.vs_meta_fecha)+" de lo debido":""}</span></div>`},
+   {n:"Registro",go:"/pcp",t:"Programación PCP",v:pcpTot?n0(pcpTot):"Registrar",s:pcpTot?"programado para hoy (manda en el plan)":"PCP aún no registró el programa de hoy",cls:"tool"},
    {n:"Vista",go:"#/flujo",t:"Flujo E2E",v:n0(pt.uds),s:`en PT de lo loteado · ${pc(pt.pct)}`,bar:bar(pt.uds,lot.uds),cls:"tool"},
-   {n:"Herramienta",go:"#chat",t:"Asistente de IA",v:"Preguntar",s:"engaste, loteo, claves, pedidos…",cls:"tool"}];
+   {n:"Asistente",go:"#chat",t:"Pregúntale a Wilson",v:"Preguntar",s:"también en Teams y WhatsApp",cls:"tool"}];
   return metaCard()+(ce.ok?`<div><section class="grp"><h2>Del requisito al dispensado <small>${esc(PN[P])} · pedidos en curso desde ${dm(ce.desde)} · clic en una caja</small></h2>
     <div class="mods m5">${izq.map(modulo).join("")}</div></section>
    <section class="grp"><h2>Producción y herramientas</h2><div class="mods m4">${der.map(modulo).join("")}</div></section></div>`
-   :`<section class="card empty">${esc(ce.error||"Sin datos del ciclo de pedidos")}</section>`)}
+   :`<section class="card empty">${esc(ce.error||"Sin datos del ciclo de pedidos")}</section>`)
+  +`<section class="card"><h2>Números diarios por proyecto <small>ayer contra su meta del día y hoy en curso · clic en una fila para ver el área</small></h2>
+    ${matrizProyectos(["ENGASTE","ACONDICIONADO","ESTERILIZADO","CC","PT"],["ayer","hoy"])}
+    <p class="note">Proyecto con la regla de Satélite: México = pedido en la lista 86 · Exportación = OF que empieza con PE · Nacional = el resto. Meta del día = plan del Excel 01.Original repartido por día.</p></section>`}
 
 /* ---------------- REQUISITOS ---------------- */
 function vRequisitos(q){const M=D.meta||{},mx=CE().mexico,vista=q.get("v")||"3m";
@@ -374,10 +460,11 @@ function encajadoXL(){const fs=((D.seguimiento||{}).filas||[]).filter(f=>f.orden
   const f=fs[0]||null;if(!f)return null;const xs=(f.diario||[]).filter(x=>x.real&&x.excel!=null);
   const ac=xs.filter(x=>x.fecha>="2026-11-01").reduce((a,x)=>a+(+x.excel||0),0),ult=xs[xs.length-1]||{};
   return{fila:f,dias:xs,acum:ac,ultimo:ult}}
-function vProduccion(){const pr=prj(P)||{},don=pr.donde||[],mxd=Math.max(...don.map(x=>x.uds),1),fl=FL(),ej=encajadoXL();
-  const caja=(go,t,id,extra)=>{const x=flj(id,P),e=etp(P,id);
+function vProduccion(){const ej=encajadoXL();
+  const caja=(go,t,id,extra)=>{const x=flj(id,P),e=etp(P,id),pr=periodos(),ay=rango(id,P,pr.ayer[0],pr.ayer[1]);
     return{go:`#/${go}`,n:"Producción",t,v:n0(x.real_acum),s:`desde 01/11 · ayer ${n0(x.real_ayer)} · hoy ${n0(x.real_hoy)}`,cls:"blue",
-      bar:x.meta_acum?bar(x.real_acum,x.meta_acum):"",extra:`<div class="mr"><span>${x.meta_acum?`${pc(x.vs_meta_fecha)} de lo debido`:(extra||"")}</span><span>${x.personas_ayer?`${n0(x.personas_ayer)} pers.`:""}</span></div>`,
+      bar:x.meta_acum?bar(x.real_acum,x.meta_acum):"",r:x.meta_acum?x.vs_meta_fecha:undefined,rt:"de lo debido",
+      extra:`<div class="mr"><span>${ay.m?`ayer ${pc(div(ay.v||0,ay.m))} de su meta`:(extra||"")}</span><span>${x.personas_ayer?`${n0(x.personas_ayer)} pers.`:""}</span></div>`,
       falta:e.falta?`<button class="chip" data-go="#/${go}?pend=1">falta ${n0(e.falta)}</button>`:""}};
   const cajas=[caja("engaste","Engaste","ENGASTE"),caja("acondicionado","Acondicionado","ACONDICIONADO","incluye ensachetado"),caja("esterilizado","Esterilizar","ESTERILIZADO"),
    {go:"#/encajado",n:"Producción",t:"Encajado",v:ej?n0(ej.acum):"—",s:ej?`Excel 13.Encajado · último ${dm(ej.ultimo.fecha)}: ${n0(ej.ultimo.excel)}`:"Excel 13.Encajado (SharePoint)",cls:"blue"},
@@ -389,57 +476,77 @@ function vProduccion(){const pr=prj(P)||{},don=pr.donde||[],mxd=Math.max(...don.
    <div class="grid g4">${kpi("Ritmo por día",n0(c.ritmo),`necesario ${n0(c.necesario_dia)}`,c.ritmo<c.necesario_dia?"bad":"good")}
    ${kpi("Engastadores hoy",n0(c.engastadores_hoy),`necesarios ${n0(c.engastadores_necesarios)}`)}${kpi("Máquinas día / noche",`${n0(c.maquinas_usadas_t1)} / ${n0(c.maquinas_usadas_t2)}`,`de ${n0(c.maquinas_operativas)} operativas`)}
    ${kpi("Und por engastador",n0(c.und_engastador),`mejor semana ${n0(c.mejor_semana_und)}`)}</div></section>
-  <section class="card"><h2>Qué hay que hacer</h2>${ac.map(a=>`<p style="margin:0 0 8px"><b>${esc(a.quien||"")}</b><br><span class="mut">${esc(a.que||"")}</span></p>`).join("")||`<div class="empty">Sin acciones</div>`}</section></div>
-  <div class="grid g2"><section class="card"><h2>¿Dónde están hoy las OF? <small>etapa más avanzada de cada OF</small></h2>
-   ${don.map(x=>`<div class="hb"><span>${esc(x.nombre)}</span>${bar(x.uds,mxd)}<span><b>${n0(x.ofs)}</b> OF · ${n0(x.uds)}</span></div>`).join("")}</section>
-  <section class="card"><h2>Etapa × proyecto <small>acumulado desde ${dm(fl.desde)} · ayer · hoy</small></h2>
-   <div class="tw"><table><thead><tr><th>Etapa</th>${PROY.map(([,nm])=>`<th class="n">${nm}</th>`).join("")}</tr></thead><tbody>
-   ${(fl.etapas||[]).map(e=>`<tr><td>${esc(e.nombre)}</td>${PROY.map(([id])=>{const x=(e.proyectos||{})[id]||{};return`<td class="n">${n0(x.real_acum)}<br><span class="mut">ayer ${n0(x.real_ayer)} · hoy ${n0(x.real_hoy)}</span></td>`}).join("")}</tr>`).join("")}
-   </tbody></table></div></section></div>`}
+  <section class="card"><h2>Plan para cumplir <small>qué hay que hacer y quién</small></h2>${ac.map(a=>`<p style="margin:0 0 8px"><b>${esc(a.quien||"")}</b><br><span class="mut">${esc(a.que||"")}</span></p>`).join("")||`<div class="empty">Sin acciones</div>`}
+   <p class="note">${esc(((D.como_vamos||{}).veredicto||{}).mensaje||"")} Simulador de escenarios (personas, turnos, sábados): <a href="/legado/detalle">abrir</a>.</p></section></div>
+  <section class="card"><h2>Semana por área <small>${esc(PN[P])} · real contra la meta de cada día</small></h2>
+   ${matrizProyectos(["ENGASTE","ACONDICIONADO","ENSACHETADO","ESTERILIZADO","SECADO","CC","PT"],["semana"])}</section>`}
 
 /* ---------------- ENGASTE ---------------- */
-function serieDias(et){return((D.como_vamos||{}).dias||[]).map(d=>({x:dm(d.fecha),v:(d.etapas[et]||{}).v,plan:(d.etapas[et]||{}).debimos}))}
-function vEngaste(q){const x=flj("ENGASTE",P),c=(D.como_vamos||{}).capacidad||{},dd=(D.directorio||{}).dias||[],eh=D.engaste_hora||{};
+/* Plantilla única de cada caja: 1 KPIs con semáforo · 2 gráfico diario · 3 tabla día × proyecto · 4 ¿por qué falta? · 5 detalle · 6 fuente */
+function plantilla({id,eid,titulo,sub,kpisExtra="",porque="",detalle="",fuente=""}){
+  return`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}" class="${h===id?"on":""}">${RUTAS[h]}</a>`).join("")}</div>
+  <section class="card"><h2>${titulo} <small>${esc(PN[P])} · ${sub}</small></h2>${kpisEtapa(eid)}${kpisExtra}
+   <h3>${titulo} por día · ${esc(PN[P])}</h3>${barras(serieFl(eid))}</section>
+  <section class="card"><h2>Día × proyecto <small>real y meta del día; cada celda con su semáforo</small></h2>${tablaDiaProy(eid)}</section>
+  ${porque}${detalle}${fuente}`}
+/* Plan por hora de engaste: Programación PCP > Excel 05 (05.Engaste día / 05A noche, solo hoy) > capacidad de máquinas */
+function planHora(dia){const eh=D.engaste_hora||{},Q=eh.parametros||{},e=((((D.pcp_programa||{}).dias||{})[dia])||{}).ENGASTE;
+  const nT1=Math.max(1,(Q.dia_fin-Q.dia_ini)-(Q.almuerzo!=null&&Q.almuerzo!==""?1:0)),nT2=Math.max(1,((Q.noche_fin+24-Q.noche_ini)%24)-(Q.refrigerio_noche?1:0));
+  const uh=(Q.und_dia_redondo||2300)/(Q.horas_efectivas||8.5),mD=(Q.p1_total||0)-(Q.p1_inoperativas||0)+(Q.p2_total||0)-(Q.p2_inoperativas||0),mN=(Q.noche_p1||0)+(Q.noche_p2||0);
+  const w=new Date(dia+"T12:00").getDay(),lab=w===0?!!Q.domingo:w===6?!!Q.sabado:true;
+  let c1=lab?mD*uh*nT1:0,c2=lab?mN*uh*nT2:0,t1=c1,t2=c2,fuente="capacidad de máquinas (parámetros del plan por hora)";
+  const xl=(((D.areas||[]).find(a=>a.id==="engaste")||{}).excel||{}),n5=((D.seguimiento||{}).filas||[]).find(f=>f.orden==="05A"&&f.plan_hoy>0);
+  if(e&&e.total){const k=c1+c2||1;t1=e.total*(c1||1)/k;t2=e.total-t1;fuente=`Programación PCP (${n0(e.total)} para el día)`}
+  else if(dia===D.hoy&&xl.plan_hoy>0){t1=xl.plan_hoy;t2=n5?n5.plan_hoy:c2;fuente=`Excel ${xl.archivo||"05.Engaste día"}: turno 1 ${n0(t1)}`+(n5?` · turno 2 ${n0(t2)} (05A)`:" · turno 2 con capacidad de máquinas")}
+  const en=(h,a,b,p)=>(a<=b?h>=a&&h<b:h>=a||h<b)&&h!==p;
+  return{fuente,t1,t2,hora:h=>en(h,Q.dia_ini,Q.dia_fin,+Q.almuerzo)?t1/nT1:en(h,Q.noche_ini,Q.noche_fin,Q.refrigerio_noche?-1:-1)?t2/nT2:0}}
+function vEngaste(q){const c=(D.como_vamos||{}).capacidad||{},dd=(D.directorio||{}).dias||[],eh=D.engaste_hora||{};
   const dias=Object.keys(eh.dias||{}).sort(),dia=q.get("dia")||dias[dias.length-1];
-  const H=((eh.dias||{})[dia]||{}).horas||[],ser=[...new Set(H.flatMap(h=>Object.keys(h.real||{})))].sort();
+  const H=((eh.dias||{})[dia]||{}).horas||[],ser=[...new Set(H.flatMap(h=>Object.keys(h.real||{})))].sort(),ph=planHora(dia||D.hoy);
+  const orden=h=>(h-7+24)%24,Hs=[...H].sort((a,b)=>orden(a.hora)-orden(b.hora));let aR=0,aP=0;
   const ofs=ofsP().filter(o=>o.et==="ENGASTE"||(o.et==="DISPENSADO"));
-  return`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}" class="${h==="engaste"?"on":""}">${RUTAS[h]}</a>`).join("")}</div>
-  <section class="card"><h2>Engaste <small>${esc(PN[P])} · Satélite, engaste digitador (día 07:00–06:59)</small></h2>
-  <div class="grid g6">${kpi("Acumulado desde 01/11",n0(x.real_acum),x.meta_acum?`${pc(x.vs_meta_fecha)} de lo debido (${n0(x.meta_acum)})`:"")}
-   ${kpi("Ayer",n0(x.real_ayer),`${n0(x.personas_ayer)} personas`)}${kpi("Hoy (en curso)",n0(x.real_hoy),`${n0(x.personas_hoy)} personas`)}
-   ${kpi("Necesario por día",n0(x.meta_hoy||c.necesario_dia),`ritmo ${n0(c.ritmo)}`,c.ritmo<c.necesario_dia?"bad":"")}
-   ${kpi("Máquinas",`${n0(c.maquinas_usadas_t1)} / ${n0(c.maquinas_operativas)}`,`día · noche ${n0(c.maquinas_usadas_t2)}`)}
-   ${kpi("Eficiencia",pc(x.eficiencia),x.eficiencia_meta?`meta ${pc(x.eficiencia_meta)}`:"")}</div>
-  ${P!=="TOT"?`<p class="note">Los gráficos diarios, por hora y por turno son del total de la planta; el acumulado de arriba es de ${esc(PN[P])}.</p>`:""}
-  <h3>Engaste diario · real contra lo que debimos</h3>${barras(serieDias("engaste"))}</section>
-  <section class="card"><h2>Por turno y planta <small>cantidad, engastadores y máquinas por día</small></h2>
+  return plantilla({id:"engaste",eid:"ENGASTE",titulo:"Engaste",sub:"Satélite, engaste digitador (día 07:00–06:59)",
+   kpisExtra:`<div class="grid g4" style="margin-top:12px">${kpi("Necesario por día",n0(c.necesario_dia),`ritmo actual ${n0(c.ritmo)}`,c.ritmo<c.necesario_dia?"bad":"good")}
+    ${kpi("Engastadores hoy",n0(c.engastadores_hoy),`necesarios ${n0(c.engastadores_necesarios)}`)}${kpi("Máquinas día / noche",`${n0(c.maquinas_usadas_t1)} / ${n0(c.maquinas_usadas_t2)}`,`de ${n0(c.maquinas_operativas)} operativas`)}
+    ${kpi("Und por engastador",n0(c.und_engastador),`mejor semana ${n0(c.mejor_semana_und)}`)}</div>`,
+   porque:`<section class="card"><h2>¿Por qué falta? <small>OF dispensadas por engastar y OF en engaste · ${esc(PN[P])}</small></h2>
+    ${tablaOF("t-eng",ofs,[["Engastado",r=>n0(r.v.engaste),"n",r=>r.v.engaste],["Avance",r=>`<div style="min-width:90px">${bar(r.v.engaste,r.ped)}</div>`,"",r=>div(r.v.engaste,r.ped)]])}</section>`,
+   detalle:`<section class="card"><h2>Engaste por hora <small>probado por hora (TBDEngasteAvances) contra el plan por hora · total planta</small></h2>
+    <div class="tools"><select id="sel-dia">${dias.map(k=>`<option ${k===dia?"selected":""} value="${k}">${dm(k)}</option>`).join("")}</select><span class="mut">Plan del día: ${esc(ph.fuente)}</span></div>
+    <div class="tw"><table><thead><tr><th>Hora</th>${ser.map(s=>`<th class="n">${esc(s.replace(/_/g," "))}</th>`).join("")}<th class="n">Real</th><th class="n">Plan</th><th class="n">Acum. real</th><th class="n">Acum. plan</th><th class="n">Máquinas</th></tr></thead><tbody>
+    ${Hs.map(h=>{const t=ser.reduce((a,s)=>a+((h.real||{})[s]||0),0),m=Object.values(h.maquinas||{}).reduce((a,v)=>a+v,0),p=ph.hora(h.hora);aR+=t;aP+=p;
+      return`<tr><td>${String(h.hora).padStart(2,"0")}:00</td>${ser.map(s=>`<td class="n">${n0((h.real||{})[s])}</td>`).join("")}<td class="n cs sem-${sem(t,p)}"><b>${n0(t)}</b></td><td class="n">${n0(p)}</td>
+       <td class="n cs sem-${sem(aR,aP)}"><b>${n0(aR)}</b></td><td class="n">${n0(aP)}</td><td class="n">${n0(m)}</td></tr>`}).join("")||`<tr><td class="empty" colspan="9">Sin registros de ese día</td></tr>`}
+    </tbody></table></div><p class="note">Plan del día ${n0(ph.t1+ph.t2)} (turno 1 ${n0(ph.t1)} · turno 2 ${n0(ph.t2)}), repartido en las horas de cada turno. Manda el programa de PCP; si no hay, el Excel 05; si tampoco, la capacidad de las máquinas.</p></section>
+   <section class="card"><h2>Por turno y planta <small>cantidad, engastadores y máquinas por día · total planta</small></h2>
    <div class="tw"><table><thead><tr><th>Día</th><th class="n">Total</th><th class="n">Debimos</th>${["P1_T1","P2_T1","T2"].map(g=>`<th class="n">${g.replace("_"," ")}</th>`).join("")}<th class="n">Personas</th></tr></thead><tbody>
-   ${[...dd].reverse().map(d=>{const e=d.etapas.engaste||{},g=d.engaste||{};return`<tr><td>${dm(d.fecha)}${d.en_curso?" <span class='pill bl'>en curso</span>":""}</td><td class="n"><b>${n0(e.v)}</b></td><td class="n">${n0(e.plan)}</td>
+   ${[...dd].reverse().map(d=>{const e=d.etapas.engaste||{},g=d.engaste||{};return`<tr><td>${dm(d.fecha)}${d.en_curso?" <span class='pill bl'>en curso</span>":""}</td><td class="n cs sem-${d.en_curso?"gris":sem(e.v,e.plan)}"><b>${n0(e.v)}</b></td><td class="n">${n0(e.plan)}</td>
      ${["P1_T1","P2_T1","T2"].map(k=>{const t=g[k]||{};return`<td class="n">${n0(t.cantidad)}<br><span class="mut">${n0(t.engastadores)} pers · ${n0(t.maquinas)} máq</span></td>`}).join("")}<td class="n">${n0(e.personas)}</td></tr>`}).join("")}
-   </tbody></table></div></section>
-  <section class="card"><h2>Engaste por hora <small>probado por hora (TBDEngasteAvances), turno · máquina</small></h2>
-   <div class="tools"><select id="sel-dia">${dias.map(k=>`<option ${k===dia?"selected":""} value="${k}">${dm(k)}</option>`).join("")}</select></div>
-   <div class="tw"><table><thead><tr><th>Hora</th>${ser.map(s=>`<th class="n">${esc(s.replace(/_/g," "))}</th>`).join("")}<th class="n">Total</th><th class="n">Máquinas</th></tr></thead><tbody>
-   ${H.map(h=>{const t=ser.reduce((a,s)=>a+((h.real||{})[s]||0),0),m=Object.values(h.maquinas||{}).reduce((a,v)=>a+v,0);return`<tr><td>${String(h.hora).padStart(2,"0")}:00</td>${ser.map(s=>`<td class="n">${n0((h.real||{})[s])}</td>`).join("")}<td class="n"><b>${n0(t)}</b></td><td class="n">${n0(m)}</td></tr>`}).join("")||`<tr><td class="empty" colspan="9">Sin registros de ese día</td></tr>`}
-   </tbody></table></div></section>
-  <section class="card"><h2>OF dispensadas por engastar y OF en engaste (también las que ya terminaron y esperan acondicionado) <small>${esc(PN[P])}</small></h2>
-   ${tablaOF("t-eng",ofs,[["Engastado",r=>n0(r.v.engaste),"n",r=>r.v.engaste],["Avance",r=>`<div style="min-width:90px">${bar(r.v.engaste,r.ped)}</div>`,"",r=>div(r.v.engaste,r.ped)]])}</section>`}
+   </tbody></table></div></section>`,
+   fuente:fuenteCuadre(["ENGASTE"],/engaste/i,"Por hora = probado (TBDEngasteAvances); por día = digitado (TBMEngasteDigitador, Estado R), igual que Grafana.")})}
 
 /* ---------------- ACONDICIONADO, ESTERILIZADO, CALIDAD ---------------- */
-function vAreaGen(id,titulo,et,flIds,ofsFn,col,nota){const xs=ofsFn(ofsP());
-  return`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}" class="${h===id?"on":""}">${RUTAS[h]}</a>`).join("")}</div>
-  <section class="card"><h2>${titulo} <small>${esc(PN[P])}</small></h2>
-  <div class="grid g4">${flIds.map(([f,nm])=>{const x=flj(f,P);return kpi(nm+" · desde 01/11",n0(x.real_acum),`ayer ${n0(x.real_ayer)} · hoy ${n0(x.real_hoy)}${x.personas_ayer?` · ${n0(x.personas_ayer)} pers.`:""}`)}).join("")}
-   ${(()=>{const e=etp(P,col.toUpperCase()==="CC"?"CC":col.toUpperCase());return kpi("Pedidos en curso",n0(e.uds),e.falta?`falta ${n0(e.falta)} de lo loteado`:"")})()}</div>
-  ${et?`<h3>Diario · real contra lo que debimos (total planta)</h3>${barras(serieDias(et))}`:""}
-  ${nota?`<p class="note">${nota}</p>`:""}</section>
-  <section class="card"><h2>OF en esta etapa o esperándola</h2>${tablaOF("t-"+id,xs,[[titulo.split(" ")[0],r=>n0(r.v[col]),"n",r=>r.v[col]],["Avance",r=>`<div style="min-width:90px">${bar(r.v[col],r.ped)}</div>`,"",r=>div(r.v[col],r.ped)]])}</section>`}
-const vAcond=()=>vAreaGen("acondicionado","Acondicionado (enrollado, sobre neumático, ensachetado)","acondicionado",[["ACONDICIONADO","Acondicionado"],["ENSACHETADO","Ensachetado (mesas 101–103)"]],
-  xs=>xs.filter(o=>o.et==="ENGASTE"||o.et==="ACONDICIONADO"),"acondicionado","Ensachetado = mesas 101, 102 y 103 del acondicionado digitador. El detalle por blistera (manual / automática) necesita el maestro de mesas por tipo: pendiente con Satélite.");
-const vEster=()=>vAreaGen("esterilizado","Esterilizado y secado","esterilizado",[["ESTERILIZADO","Esterilizado"],["SECADO","Secado"]],
-  xs=>xs.filter(o=>o.et==="ACONDICIONADO"||o.et==="ESTERILIZADO"),"esterilizado","Esterilizado = ciclos de esterilización (programación PRO/EST/DET/FIN). Secado = programación de secado.");
-const vCalidad=()=>vAreaGen("calidad","Control de calidad",null,[["CC","Ingreso a control de calidad"],["PT","Liberado al almacén PT"]],
-  xs=>xs.filter(o=>o.et==="CC"||o.et==="ESTERILIZADO"),"cc","Control de calidad = ingreso a cuarentena (Kardex PRI a CONTRCALID); se libera al almacén con el CCI. Más de 14 días en cuarentena es alerta. Lo que Satélite muestra en «Reporte de transferencia PT» es lo que producción ya transfirió: entra al almacén cuando control de calidad lo libera.");
+/* Caja genérica con la plantilla: sub-etapa (ensachetado, secado…) como KPIs + gráfico propio en «detalle» */
+function vAreaGen({id,eid,titulo,sub,sec,ofsFn,col,nota,re}){const xs=ofsFn(ofsP()),e=etp(P,eid);
+  const sx=sec?flj(sec[0],P):null,pr=periodos(),say=sec?rango(sec[0],P,pr.ayer[0],pr.ayer[1]):null;
+  return plantilla({id,eid,titulo,sub,
+   kpisExtra:`<div class="grid g4" style="margin-top:12px">${kpi("Pedidos en curso en la etapa",n0(e.uds),e.falta?`falta ${n0(e.falta)} de lo loteado`:"")}
+     ${sec?kpi(sec[1]+" · desde 01/11",n0(sx.real_acum),`ayer ${n0(sx.real_ayer)} · hoy ${n0(sx.real_hoy)}`):""}
+     ${sec?kpi(sec[1]+" · ayer",n0(say.v),say.m?`meta ${n0(say.m)}`:(sx.personas_ayer?`${n0(sx.personas_ayer)} pers.`:"")):""}
+     ${kpi("Personas ayer",n0(flj(eid,P).personas_ayer),flj(eid,"TOT").meta_personas?`necesarias ${n0(flj(eid,"TOT").meta_personas)}`:"registraron producción")}</div>
+     ${nota?`<p class="note">${nota}</p>`:""}`,
+   porque:`<section class="card"><h2>¿Por qué falta? <small>OF en esta etapa o esperándola · días de espera</small></h2>${tablaOF("t-"+id,xs,[[titulo.split(" ")[0],r=>n0(r.v[col]),"n",r=>r.v[col]],["Avance",r=>`<div style="min-width:90px">${bar(r.v[col],r.ped)}</div>`,"",r=>div(r.v[col],r.ped)]])}</section>`,
+   detalle:sec?`<section class="card"><h2>${sec[1]} por día <small>${esc(PN[P])}</small></h2>${barras(serieFl(sec[0]))}</section>`:"",
+   fuente:fuenteCuadre(sec?[eid,sec[0]]:[eid],re)})}
+const vAcond=()=>vAreaGen({id:"acondicionado",eid:"ACONDICIONADO",titulo:"Acondicionado",sub:"enrollado, sobre neumático y ensachetado · Satélite, acondicionado digitador",
+  sec:["ENSACHETADO","Ensachetado (mesas 101–103)"],ofsFn:xs=>xs.filter(o=>o.et==="ENGASTE"||o.et==="ACONDICIONADO"),col:"acondicionado",re:/acondicion|enroll|sellad|ensachet/i,
+  nota:"Ensachetado = mesas 101, 102 y 103 del acondicionado digitador (ya está dentro de Acondicionado, no se suma aparte). El detalle por blistera (manual / automática) necesita el maestro de mesas por tipo: pendiente con Satélite."});
+const vEster=()=>vAreaGen({id:"esterilizado",eid:"ESTERILIZADO",titulo:"Esterilizado",sub:"ciclos de esterilización y secado",
+  sec:["SECADO","Secado"],ofsFn:xs=>xs.filter(o=>o.et==="ACONDICIONADO"||o.et==="ESTERILIZADO"),col:"esterilizado",re:/esteril|secad/i,
+  nota:"Esterilizado = carga de los ciclos (programación PRO/EST/DET/FIN). Secado = programación de secado."});
+const vCalidad=()=>vAreaGen({id:"calidad",eid:"CC",titulo:"Control de calidad",sub:"ingreso a cuarentena (Kardex PRI a CONTRCALID) y liberación (CCI)",
+  sec:["PT","Liberado al almacén PT (CCI)"],ofsFn:xs=>xs.filter(o=>o.et==="CC"||o.et==="ESTERILIZADO"),col:"cc",re:/calidad|cuarentena/i,
+  nota:"Más de 14 días en cuarentena es alerta. «Transferido» (reporte de transferencia PT de Satélite) es lo que producción ya pasó; «Entregado» es lo que control de calidad liberó al almacén (CCI). Por eso el transferido va unos días adelante."});
 function vEncajado(){const ej=encajadoXL();
   const nav=`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}" class="${h==="encajado"?"on":""}">${RUTAS[h]}</a>`).join("")}</div>`;
   if(!ej)return nav+`<section class="card empty">Aún no se leyó el Excel 13.Encajado de SharePoint (Seguimiento operativo › Proceso productivo).</section>`;
@@ -448,20 +555,21 @@ function vEncajado(){const ej=encajadoXL();
    <div class="grid g4">${kpi("Encajado desde 01/11",n0(ej.acum))}${kpi("Último día",n0(ej.ultimo.excel),dm(ej.ultimo.fecha))}
    ${kpi("Plan de hoy (Excel)",n0(f.plan_hoy))}${kpi("Entregado a almacén (Kardex)",n0(flj("PT","TOT").real_acum),"para comparar")}</div>
    <h3>Encajado por día</h3>${barras(ej.dias.filter(x=>x.fecha>="2026-11-01").map(x=>({x:dm(x.fecha),v:+x.excel||0})),{plan:false})}
-   <p class="note">Excel modificado ${esc(f.modificado||"")}. Estado del cruce con el sistema: ${esc(f.estado||"")} ${f.nota?"· "+esc(f.nota):""}</p></section>`}
+   <p class="note">Excel modificado ${esc(f.modificado||"")}. Estado del cruce con el sistema: ${esc(f.estado||"")} ${f.nota?"· "+esc(f.nota):""}</p></section>
+   ${fuenteCuadre([],/encaj/i,"Encajado = Excel 13.Encajado del área (SharePoint › Proceso productivo): Satélite no registra el encajado. Por eso no tiene proyecto ni meta diaria.")}`}
 
 /* ---------------- ALMACÉN ---------------- */
-function vAlmacen(){const M=D.meta||{},x=flj("PT",P),e=etp(P,"PT");
+function vAlmacen(){const M=D.meta||{},m=metaP(P),e=etp(P,"PT");
   const comps=(M.componentes||[]).filter(c=>P==="TOT"||(P==="MEX"&&c.id==="mexico")||(P==="NAC"&&c.id.endsWith("_nac"))||(P==="EXP"&&c.id.endsWith("_exp")));
   const peds=(CE().pedidos||[]).filter(enP).filter(p=>p.pt>0);
-  return`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}" class="${h==="almacen"?"on":""}">${RUTAS[h]}</a>`).join("")}</div>
-  <section class="card"><h2>Almacén de producto terminado <small>${esc(PN[P])} · Kardex NI/CCI a almacenes de PT</small></h2>
-  <div class="grid g4">${kpi("Entregado desde 01/11",n0(x.real_acum),`ayer ${n0(x.real_ayer)} · hoy ${n0(x.real_hoy)}`,"good")}
-   ${kpi("Meta",n0(metaP(P).meta),`entregado ${pc(metaP(P).pct)}`)}${kpi("Falta",n0(metaP(P).falta),"","bad")}${kpi("Pedidos en curso en PT",n0(e.uds),`${n0(e.ofs)} OF`)}</div>
-  <h3>Por proyecto y mes</h3><div class="comp">${comps.map(c=>`<div class="tile"><h4>${esc(c.nombre)}</h4><b>${n0(c.vamos)}</b> <small>de ${n0(c.meta)}</small>${bar(c.vamos,c.meta)}<small>${pc(c.pct)} · falta ${n0(c.falta)}</small></div>`).join("")}</div>
-  <h3>Entregado a almacén por día (total planta)</h3>${barras(serieDias("pt"))}</section>
-  <section class="card"><h2>Pedidos con entregas a PT</h2>${tabla("t-alm",[["Proyecto",r=>tag(r.proyecto)],["Pedido",r=>`<b>${esc(r.pedido)}</b>`],["Pedido (uds)",r=>n0(r.pedida),"n",r=>r.pedida],
-   ["En PT",r=>n0(r.pt),"n",r=>r.pt],["Avance",r=>`<div style="min-width:110px">${bar(r.pt,r.pedida)}</div>`,"",r=>div(r.pt,r.pedida)],["Requerida",r=>dm(r.fecha_requerida),"",r=>r.fecha_requerida||""]],peds)}</section>`}
+  return plantilla({id:"almacen",eid:"PT",titulo:"Almacén de PT",sub:"Kardex NI/CCI a almacenes de PT (liberado por control de calidad)",
+   kpisExtra:`<div class="grid g4" style="margin-top:12px">${kpi("Meta",n0(m.meta),`al ${dm(FECHA_META())}/${FECHA_META().slice(0,4)}`)}
+    <div class="kpi sem-${semR(flj("PT",P).vs_meta_fecha)}"><span>Entregado</span><b>${n0(m.vamos)}</b><small>${pc(m.pct)} de la meta</small></div>
+    ${kpi("Falta",n0(m.falta),"","bad")}${kpi("Pedidos en curso en PT",n0(e.uds),`${n0(e.ofs)} OF`)}</div>
+    <h3>Por proyecto y mes</h3><div class="comp">${comps.map(c=>`<div class="tile"><h4>${esc(c.nombre)}</h4><b>${n0(c.vamos)}</b> <small>de ${n0(c.meta)}</small>${bar(c.vamos,c.meta)}<small>${pc(c.pct)} · falta ${n0(c.falta)}</small></div>`).join("")}</div>`,
+   porque:`<section class="card"><h2>Pedidos con entregas a PT <small>avance de cada pedido</small></h2>${tabla("t-alm",[["Proyecto",r=>tag(r.proyecto)],["Pedido",r=>`<b>${esc(r.pedido)}</b>`],["Pedido (uds)",r=>n0(r.pedida),"n",r=>r.pedida],
+    ["En PT",r=>n0(r.pt),"n",r=>r.pt],["Avance",r=>`<div style="min-width:110px">${bar(r.pt,r.pedida)}</div>`,"",r=>div(r.pt,r.pedida)],["Requerida",r=>dm(r.fecha_requerida),"",r=>r.fecha_requerida||""]],peds)}</section>`,
+   fuente:fuenteCuadre(["CC","PT"],/encaj|terminad|almac/i,"Entregado = Kardex CCI (liberado). El «Reporte de transferencia PT» de Satélite cuenta antes, cuando producción transfiere: la diferencia es lo que está en cuarentena.")})}
 
 /* ---------------- FLUJO COMPLETO ---------------- */
 function vFlujo(){const pr=prj(P)||{},ets=pr.etapas||[],don=pr.donde||[],mxd=Math.max(...don.map(x=>x.uds),1);
@@ -472,12 +580,58 @@ function vFlujo(){const pr=prj(P)||{},ets=pr.etapas||[],don=pr.donde||[],mxd=Mat
   <p class="note">Detalle por OF, Excel y reglas: <a href="/ciclo">Ciclo de vida E2E →</a></p></section>
   <section class="card"><h2>Todas las OF</h2>${tablaOF("t-of",ofsP(),[["Etapa",r=>esc(r.et),"",r=>r.et],["Engastado",r=>n0(r.v.engaste),"n",r=>r.v.engaste],["En PT",r=>n0(r.v.pt),"n",r=>r.v.pt]])}</section>`}
 
+/* ---------------- VISTA DIRECTORIO (ejecutiva, imprimible) ---------------- */
+function vDirectorio(){const m=metaP(P),V=(D.como_vamos||{}).veredicto||{},A=D.alerta||{},pr=periodos(),fpt=flj("PT",P),s=semR(fpt.vs_meta_fecha);
+  const ets=["ENGASTE","ACONDICIONADO","ESTERILIZADO","CC","PT"],acc=V.acciones||[];
+  const quien=n=>{const a=acc.find(a=>new RegExp(n.split(" ")[0],"i").test(a.que||"")||new RegExp(n.split(" ")[0],"i").test(a.quien||""));return a?a.quien:"Jefatura de Planta"};
+  const riesgos=ets.map(id=>{const e=(FL().etapas||[]).find(x=>x.id===id)||{},x=flj(id,P),w=rango(id,P,pr.semana[0],pr.semana[1]);
+     return{id,nom:e.nombre||id,r:x.vs_meta_fecha,w,falta:x.meta_acum?Math.max(x.meta_acum-x.real_acum,0):null}}).filter(x=>x.r!=null).sort((a,b)=>a.r-b.r).slice(0,3);
+  return`<section class="card"><div class="dir-h"><h2>Vista Directorio <small>${esc(PN[P])} · datos al ${dm(D.hoy)} ${esc((D.vivo||{}).hora||"")}</small></h2>
+   <button class="noprint" onclick="window.print()">🖨 Imprimir / PDF</button></div>
+   <div class="bigsem sem-${s}" style="margin-top:10px"><div class="luz">${pc(m.pct)}</div><div>
+    <h3 style="margin:0">¿Llegamos a la meta del ${dm(FECHA_META())}/${FECHA_META().slice(0,4)}? ${ps(fpt.vs_meta_fecha,"de lo debido a hoy")}</h3>
+    <div class="big"><div><span>Meta</span><b>${n0(m.meta)}</b></div><div><span>Entregado</span><b>${n0(m.vamos)}</b></div><div class="f"><span>Falta</span><b>${n0(m.falta)}</b></div></div>
+    <p style="margin:0">${esc(V.mensaje||"")}</p>${A.titulo&&P==="TOT"?`<p class="note">${esc(A.titulo)} · ${esc(A.frase||"")}</p>`:""}</div></div></section>
+  <section class="card"><h2>¿Cómo fue ayer y la semana en cada área? <small>real contra la meta de cada día, por proyecto</small></h2>
+   ${matrizProyectos(ets,["ayer","semana"])}<p class="note">Verde ≥ 100 % de la meta · ámbar 90–99 % · rojo < 90 % · gris sin meta (control de calidad no tiene meta diaria).</p></section>
+  <div class="grid g2"><section class="card"><h2>Los 3 riesgos principales <small>áreas más atrasadas contra lo debido a hoy</small></h2>
+   ${riesgos.map((x,i)=>`<div class="riesgo"><i>${i+1}</i><div><b>${esc(x.nom)}</b> ${ps(x.r,"de lo debido")}<br><span class="mut">Faltan ${n0(x.falta)} para estar al día · últimos 7 días ${n0(x.w.v)} de ${n0(x.w.m)} · responsable: ${esc(quien(x.nom))}</span></div></div>`).join("")||`<div class="empty">Sin riesgos con meta</div>`}</section>
+  <section class="card"><h2>Decisiones que se necesitan</h2>
+   ${acc.slice(0,3).map((a,i)=>`<div class="riesgo"><i style="color:var(--blue)">${i+1}</i><div><b>${esc(a.quien||"")}</b><br><span class="mut">${esc(a.que||"")}</span></div></div>`).join("")||`<div class="empty">Sin decisiones pendientes</div>`}</section></div>
+  <p class="note noprint">Para explicarlo: 1) el semáforo grande dice si llegamos; 2) la tabla muestra dónde se atasca (rojo); 3) los riesgos dicen cuánto falta y quién responde; 4) las decisiones, qué se pide al Directorio. El detalle de cada número está en su caja de la Torre.</p>`}
+
+/* ---------------- GLOSARIO ---------------- */
+function vGlosario(){const G=[["Meta","Producto terminado a entregar a la fecha de la meta vigente (Excel 01.Original de PCP)."],
+  ["Entregado","Kardex NI/CCI a los almacenes de PT: lo que control de calidad ya liberó."],
+  ["Transferido","Reporte de transferencia PT de Satélite: lo que producción pasó, antes de la liberación de control de calidad."],
+  ["Lo debido / meta del día","Meta del Excel 01.Original repartida por día hábil; «% de lo debido» = real acumulado ÷ meta acumulada a la fecha."],
+  ["Semáforo","Verde ≥ 100 % de lo debido · ámbar 90–99 % · rojo < 90 % · gris sin meta. Siempre con su número al lado."],
+  ["Proyecto","México = pedido en la lista 86 de Satélite · Exportación = OF que empieza con PE · Nacional = el resto."],
+  ["Día de producción","07:00 a 06:59 del día siguiente (el turno noche cuenta en el día en que empezó)."],
+  ["Requerido","Lo que pide el cliente (México: RptMex_ClaveFinal; regulares: meta del mes)."],
+  ["Pedido","Pedidos de producción de suturas (ERP) desde el inicio del periodo y todos los de la lista México."],
+  ["Loteado (OF)","Línea de pedido con orden de fabricación (EP_ProgramacionLote)."],
+  ["Programado","OF en la división de programación de Satélite (TBDDividirProgramacion) o ya en una etapa posterior."],
+  ["Dispensado","OF con dispensación de materiales en Satélite (TBDDispensacionHistorica)."],
+  ["Engaste","Engaste digitador de Satélite (TBMEngasteDigitador, estado R), igual que Grafana. Por hora: probado (TBDEngasteAvances)."],
+  ["Acondicionado","Acondicionado digitador de Satélite (incluye ensachetado: mesas 101–103)."],
+  ["Esterilizado / secado","Carga de los ciclos de esterilización y programación de secado de Satélite."],
+  ["Control de calidad","Ingreso a cuarentena (Kardex PRI a CONTRCALID). Más de 14 días es alerta."],
+  ["Encajado","Excel 13.Encajado del área (Satélite no lo registra)."],
+  ["Plan por hora (engaste)","Programación PCP del día; si no hay, Excel 05.Engaste; si tampoco, capacidad de máquinas."],
+  ["Actualización","La Torre se recalcula sola cada 10 minutos (botón «Actualizar» para hacerlo al instante). Si producción no responde se muestra el último dato bueno con aviso."]];
+  return`<section class="card"><h2>Glosario <small>qué significa cada número y de dónde sale</small></h2><div class="glos">${G.map(([a,b])=>`<b>${esc(a)}</b><span>${esc(b)}</span>`).join("")}</div></section>`}
+
 /* ---------------- render ---------------- */
 const VISTAS={inicio:vInicio,requisitos:vRequisitos,pedidos:vPedidos,loteo:vLoteo,pcp:vPCP,dispensado:vDisp,produccion:vProduccion,
-  engaste:vEngaste,acondicionado:vAcond,esterilizado:vEster,encajado:vEncajado,calidad:vCalidad,almacen:vAlmacen,flujo:vFlujo};
+  engaste:vEngaste,acondicionado:vAcond,esterilizado:vEster,encajado:vEncajado,calidad:vCalidad,almacen:vAlmacen,flujo:vFlujo,
+  directorio:vDirectorio,glosario:vGlosario};
+const LIVIANAS=["inicio","directorio","glosario"];  // se dibujan con /api/resumen; el resto espera el detalle (/api/tablero)
 function render(nav){if(!D)return;const r=ruta(),q=new URLSearchParams(location.hash.split("?")[1]||"");
+  const qp=q.get("p");if(qp&&PN[qp]&&qp!==P){P=qp;try{sessionStorage.setItem("torre_p",P)}catch(e){}}
   Object.keys(TABLAS).forEach(k=>delete TABLAS[k]);
   seg();crumb(r);estado();
+  if(D.resumen&&!LIVIANAS.includes(r)){$("#app").innerHTML=`<div class="card empty">Cargando el detalle de ${esc(RUTAS[r]||r)}…</div>`;return}
   try{$("#app").innerHTML=(VISTAS[r]||vInicio)(q)}catch(e){console.error(e);$("#app").innerHTML=`<div class="card empty">No se pudo dibujar esta vista: ${esc(e.message)}</div>`}
   activarTablas();
   document.querySelectorAll("[data-filtro]").forEach(s=>s.onchange=()=>{const id=s.dataset.filtro,T=TABLAS[id];if(!T._base)T._base=T.filas;
@@ -493,16 +647,24 @@ window.addEventListener("hashchange",()=>render(true));
 
 async function cargar(nuevo){const b=$("#btn-act");b.disabled=true;const t0=Date.now();
   const reloj=nuevo?setInterval(()=>b.textContent=`⟳ Actualizando… ${Math.round((Date.now()-t0)/1000)} s`,1000):null;
-  try{const r=await fetch("/api/tablero"+(nuevo?"?nuevo=1":""));if(!r.ok)throw new Error(r.status);D=await r.json();render();b.textContent="⟳ Actualizar"}
+  try{if(!D&&!nuevo){try{const r0=await fetch("/api/resumen");if(r0.ok){D=await r0.json();render()}}catch(e){}}  // portada al instante
+    const r=await fetch("/api/tablero"+(nuevo?"?nuevo=1":""));if(!r.ok)throw new Error(r.status);D=await r.json();render();b.textContent="⟳ Actualizar"}
   catch(e){b.textContent="⟳ Reintentar";if(!D)$("#app").innerHTML=`<div class="card empty">No se pudo cargar la Torre (${esc(e.message)}).</div>`}
   finally{if(reloj)clearInterval(reloj);b.disabled=false}}
 $("#btn-act").onclick=()=>cargar(true);
+/* modo TV: pantalla completa y rota las cajas cada 30 s */
+const ROTA=["inicio","produccion","engaste","acondicionado","esterilizado","calidad","almacen","loteo"];let TV=null;
+function salirTV(){clearInterval(TV);TV=null;document.body.classList.remove("tv")}
+$("#btn-tv").onclick=()=>{if(TV){salirTV();if(document.fullscreenElement)document.exitFullscreen();return}
+  document.body.classList.add("tv");try{document.documentElement.requestFullscreen()}catch(e){}
+  let i=Math.max(0,ROTA.indexOf(ruta()));TV=setInterval(()=>{i=(i+1)%ROTA.length;location.hash="#/"+ROTA[i]},30000)};
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&TV)salirTV()});
 $("#btn-tema").onclick=()=>{const r=document.documentElement,o=r.dataset.theme==="dark"?"light":"dark";r.dataset.theme=o;try{localStorage.setItem("tema",o)}catch(e){}};
 try{const t=localStorage.getItem("tema");if(t)document.documentElement.dataset.theme=t}catch(e){}
 
 /* ---------------- asistente ---------------- */
-const SUG=["¿Cómo vamos?","¿Cuánto engastamos ayer?","¿Cuánto falta lotear de México y por qué?","Ciclo de exportación","Engaste de México","¿Qué materia prima falta?"];
-function abrirChat(){$("#panel").classList.add("on");$("#q").focus();if(!$("#msgs").children.length)msg("b","Hola, soy el asistente de la Torre. Respondo con los mismos números de esta pantalla. Prueba una de estas preguntas:")}
+const SUG=["¿Cómo vamos?","¿Cuánto engastamos ayer?","¿Cuánto falta lotear de México y por qué?","Acondicionado de México","¿Cuántas personas hay hoy?","¿Qué materia prima falta?","¿Qué hacemos para cumplir?"];
+function abrirChat(){$("#panel").classList.add("on");$("#q").focus();if(!$("#msgs").children.length)msg("b","Hola, soy Wilson. Respondo con los mismos números de la Torre (también en Teams y WhatsApp) y te digo en qué caja verlos. Prueba una de estas preguntas:")}
 function msg(t,x){const d=document.createElement("div");d.className="msg "+t;d.textContent=x.replace(/\*/g,"");$("#msgs").appendChild(d);$("#msgs").scrollTop=1e9;return d}
 $("#abrir").onclick=()=>$("#panel").classList.contains("on")?$("#panel").classList.remove("on"):abrirChat();
 $("#cerrar").onclick=()=>$("#panel").classList.remove("on");
@@ -510,7 +672,9 @@ $("#sug").innerHTML=SUG.map(s=>`<button type="button">${esc(s)}</button>`).join(
 $("#sug").onclick=e=>{const b=e.target.closest("button");if(b){$("#q").value=b.textContent;$("#fq").requestSubmit()}};
 $("#fq").onsubmit=async e=>{e.preventDefault();const q=$("#q").value.trim();if(!q)return;$("#q").value="";msg("u",q);const w=msg("b","…");
   try{const r=await fetch("/api/pregunta",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pregunta:q})});
-    const j=await r.json();w.textContent=(j.respuesta||j.detail||"Sin respuesta").replace(/\*/g,"")}catch(x){w.textContent="No pude consultar la Torre ahora."}};
+    const j=await r.json();w.textContent=(j.respuesta||j.detail||"Sin respuesta").replace(/\*/g,"");
+    if(j.enlace&&j.enlace!=="#/inicio"){const a=document.createElement("a");a.href=j.enlace;a.textContent=`\nVer en la Torre: ${RUTAS[j.enlace.replace(/^#\/|\?.*$/g,"")]||"caja"} →`;a.style.display="block";a.style.marginTop="6px";w.appendChild(a)}
+  }catch(x){w.textContent="No pude consultar a Wilson ahora."}};
 
 cargar(false);
 setInterval(()=>{if(document.visibilityState==="visible")cargar(false)},5*60*1000);  // refresca cada 5 min con la caché del servidor

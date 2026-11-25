@@ -17,7 +17,7 @@ El cuello de botella modelado es ENGASTE: 45 máquinas, 2 turnos (T1 07–17, HE
 - `cd src && python -m scm.run` → regenera `data/gold/gold_scm.xlsx` (incluye ciclo y asesor)
 - `cd src && python -m scm.reporte_torre` → Torre de control autocontenida (logo + datos)
 - `python -m pytest -q` → pruebas
-- App: `cd src && uvicorn scm.api:app --port 8080` → `/torre`, `/monitor`, `/captura`, `/api/asistente`
+- App: `cd src && uvicorn scm.api:app --port 8080` → `/` (Torre única; `/torre`, `/detalle`, `/directorio` redirigen), `/pcp`, `/api/resumen`, `/api/tablero` (ver docs/22)
 - El asistente (`scm/agente.py`) solo lee el Gold mediante herramientas; nunca escribe ni calcula.
 
 ## Skills útiles

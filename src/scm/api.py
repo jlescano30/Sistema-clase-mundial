@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -28,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "dashboard"
 
 app = FastAPI(title="Sistema de Producción Clase Mundial", version="0.2.0")
+app.add_middleware(GZipMiddleware, minimum_size=2000)  # /api/tablero pasa de ~1,7 MB a ~150 KB por la red
 gold = GoldStore()
 _captura: CaptureStore | None = None
 app.include_router(router_pcp)  # PCP en base de datos: /api/pcp/*
@@ -182,22 +184,31 @@ def actualizar_estado():
     return {**e, "log": str(e.get("log", ""))[-3000:]}
 
 
+# Una sola Torre: las páginas anteriores redirigen a la Torre de control (su código sigue en el repo hasta aprobar
+# su retiro: torre.html, directorio_vivo.html, index.html). Las versiones viejas quedan en /legado/* por si se necesitan.
 @app.get("/torre")
 def pagina_torre():
-    return FileResponse(WEB / "torre.html")
+    return RedirectResponse("/", status_code=307)
 
 
 @app.get("/directorio")
 def pagina_directorio_vivo():
-    """Directorio en vivo: los mismos números del tablero, en cuadros para la Gerencia."""
-    return FileResponse(WEB / "directorio_vivo.html")
+    """El Directorio ahora es la «Vista Directorio» dentro de la Torre."""
+    return RedirectResponse("/#/directorio", status_code=307)
 
 
 @app.get("/directorio/plan")
 def pagina_directorio():
-    f = ROOT / "data" / "gold" / "directorio.html"  # autocontenido: lo regenera cada actualización
-    if not f.exists():
-        raise HTTPException(404, "Aún no se generó: POST /api/actualizar o python -m scm.directorio")
+    return RedirectResponse("/#/directorio", status_code=307)
+
+
+@app.get("/legado/{pagina}", include_in_schema=False)
+def pagina_legado(pagina: str):
+    """Páginas anteriores, solo para consulta mientras se aprueba su retiro."""
+    f = {"torre": WEB / "torre.html", "directorio": WEB / "directorio_vivo.html", "menu": WEB / "index.html",
+         "detalle": WEB / "tablero.html", "plan": ROOT / "data" / "gold" / "directorio.html"}.get(pagina)
+    if not f or not f.exists():
+        raise HTTPException(404, "Página no disponible")
     return FileResponse(f)
 
 
@@ -224,8 +235,8 @@ def pagina_tablero():
 
 @app.get("/detalle")
 def pagina_detalle():
-    """Torre detallada anterior: simulador, backlog, seguimiento de los Excel, hora por hora, etc."""
-    return FileResponse(WEB / "tablero.html")
+    """La vista detallada anterior: su contenido ya está en las cajas de la Torre (queda en /legado/detalle)."""
+    return RedirectResponse("/", status_code=307)
 
 
 _TABLERO: dict = {}  # último cálculo del tablero (lo reutilizan el asistente y las alertas sin volver a consultar)
@@ -361,6 +372,35 @@ def api_alerta():
     return alertas.alerta(tablero_actual())
 
 
+# Lo que la portada y la Vista Directorio NO usan (tablas por OF, por línea y por hora): va solo en /api/tablero.
+_PESADO = ("areas", "ciclo", "seguimiento", "backlog_pedidos", "engaste_hora")
+_PESADO_DIR = ("simulador", "dias")
+_PESADO_CE = ("ofs", "sin_lote", "pedidos", "faltantes")
+
+
+def resumen(d: dict) -> dict:
+    """El tablero sin las tablas de detalle (< 200 KB): portada, Vista Directorio y semáforos. Mismos números."""
+    r = {k: v for k, v in d.items() if k not in _PESADO}
+    dr = dict(r.get("directorio") or {})
+    for k in _PESADO_DIR:
+        dr.pop(k, None)
+    ce = dict(dr.get("ciclo_e2e") or {})
+    for k in _PESADO_CE:
+        ce.pop(k, None)
+    if isinstance(ce.get("mexico"), dict):
+        ce["mexico"] = {k: v for k, v in ce["mexico"].items() if k != "lista"}
+    dr["ciclo_e2e"] = ce
+    r["directorio"] = dr
+    r["resumen"] = True
+    return r
+
+
+@app.get("/api/resumen")
+def api_resumen():
+    """Portada de la Torre: el último cálculo sin el detalle por OF (abre al instante; el detalle llega con /api/tablero)."""
+    return resumen(tablero_actual())
+
+
 @app.get("/api/tablero")
 def api_tablero(nuevo: bool = False):
     """Meta 05/01: vamos / falta, alerta, flujo, debimos vs hicimos por área, backlog, personas, parte y simulación.
@@ -472,8 +512,8 @@ def pagina_control():
 
 @app.get("/menu")
 def pagina_menu():
-    """Menú anterior de la app (antes estaba en /)."""
-    return FileResponse(WEB / "index.html")
+    """Menú anterior: redirige a la Torre (queda en /legado/menu)."""
+    return RedirectResponse("/", status_code=307)
 
 
 @app.post("/api/pregunta")
@@ -481,7 +521,7 @@ def api_pregunta(p: Pregunta):
     """Asistente de la Torre en la web (solo lectura, mismas respuestas que Wilson en Teams/WhatsApp; sin clave)."""
     from scm import wilson
     texto, intencion, modo = wilson.responder(p.pregunta[:500], tablero_actual(), dict(gold.tablas()))
-    return {"respuesta": texto, "intencion": intencion, "modo": modo}
+    return {"respuesta": texto, "intencion": intencion, "modo": modo, "enlace": wilson.enlace(p.pregunta[:500])}
 
 
 @app.get("/captura")

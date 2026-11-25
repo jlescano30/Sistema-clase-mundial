@@ -421,6 +421,27 @@ def intencion(pregunta: str) -> tuple[str, str | None]:
     return "ia", None
 
 
+_CAJA = {"engaste": "engaste", "acondicionado": "acondicionado", "ensachetado": "acondicionado", "esterilizado": "esterilizado",
+         "secado": "esterilizado", "pt": "almacen", "cc": "calidad", "programado": "pcp"}
+
+
+def enlace(pregunta: str) -> str:
+    """Caja de la Torre donde se ve lo que respondió Wilson (ruta con #, p. ej. «#/engaste»)."""
+    it, arg = intencion(pregunta)
+    if it in ("area", "area_proyecto"):
+        etapa, _, proy = str(arg).partition("|")
+        return f"#/{_CAJA.get(etapa, 'produccion')}" + (f"?p={proy}" if proy and proy != "TOT" else "")
+    return {"loteo": "#/loteo", "clave": "#/pedidos", "ciclo": "#/flujo", "flujo": "#/produccion", "personas": "#/produccion",
+            "maquinas": "#/engaste", "componentes": "#/almacen", "cumplir": "#/directorio",
+            "sugerencias": "#/directorio"}.get(it, "#/inicio")
+
+
+def ver_en_torre(pregunta: str) -> str:
+    """Línea final para Teams/WhatsApp: «Ver en la Torre: <url>» (solo si SCM_TORRE_URL está definido)."""
+    base = os.environ.get("SCM_TORRE_URL", "").rstrip("/")
+    return f"\n\nVer en la Torre: {base}/{enlace(pregunta)}" if base else ""
+
+
 def responder(pregunta: str, d: dict | None, g: dict | None = None) -> tuple[str, str, str]:
     """(texto, intención, modo). d = /api/tablero (tablero_actual)."""
     it, arg = intencion(pregunta)
@@ -483,7 +504,7 @@ def atender(canal: str, usuario: str, pregunta: str, d_fn, g_fn=None) -> str | N
     d = d_fn() if it not in ("menu", "lideres") else None
     texto, it, modo = responder(pregunta, d, g_fn() if (g_fn and it == "ia") else None)
     auditar(canal, usuario, pregunta, it, modo, int((time.time() - t0) * 1000))
-    return texto
+    return texto + (ver_en_torre(pregunta) if it not in ("menu", "lideres") else "")
 
 
 def para_teams(texto: str) -> str:

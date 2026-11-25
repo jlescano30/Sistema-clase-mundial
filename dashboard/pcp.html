@@ -92,15 +92,16 @@ details.cfg{margin:6px 0 0;font-size:12.5px;color:var(--muted)}details.cfg input
 <main>
 <header class="topbar">
   <img class="logo" src="/static/assets/logo_largo.png" alt="Unilene">
-  <div class="tb"><h1>Registro de Producción y PCP</h1><p>Reemplaza el registro en «UNIFICADO PCP.xlsm» · datos en base de datos</p></div>
-  <div class="tbtn"><a href="/torre">Torre de control →</a><button id="theme" type="button" aria-label="Cambiar tema">◐</button></div>
+  <div class="tb"><h1>Programación PCP</h1><p>Solo lo que ningún sistema registra: programa del día, metas, máquinas paradas y backlog. Lo que ya está en Satélite o el ERP no se digita.</p></div>
+  <div class="tbtn"><a href="/">← Torre de control</a><button id="theme" type="button" aria-label="Cambiar tema">◐</button></div>
 </header>
 
 <nav class="tabs" role="tablist">
-  <button role="tab" aria-selected="true" data-tab="reg">Registro del turno</button>
-  <button role="tab" aria-selected="false" data-tab="asi">Asistencia</button>
-  <button role="tab" aria-selected="false" data-tab="bkl">Backlog PCP</button>
   <button role="tab" aria-selected="false" data-tab="prg">Programa del día</button>
+  <button role="tab" aria-selected="false" data-tab="bkl">Backlog PCP</button>
+  <!-- Ocultas hasta que PCP las pida (lo registra Satélite): se ven con /pcp?todo=1 -->
+  <button role="tab" aria-selected="false" data-tab="reg" data-oculta hidden>Registro del turno</button>
+  <button role="tab" aria-selected="false" data-tab="asi" data-oculta hidden>Asistencia</button>
   <button role="tab" aria-selected="false" data-tab="maq">Máquinas</button>
   <button role="tab" aria-selected="false" data-tab="dh">Debimos vs hicimos</button>
 </nav>
@@ -188,7 +189,10 @@ details.cfg{margin:6px 0 0;font-size:12.5px;color:var(--muted)}details.cfg input
     <div class="form"><label>Fecha<input type="date" id="prg-fecha"></label></div>
     <p class="note">Por canal, por familia y total del día con horas programadas, horas instaladas y máquinas (antes: hoja PROGRAMACIÓN).</p>
     <div class="tw"><table id="tb-prg"></table></div>
-    <div class="actions"><button id="b-prg-edit" type="button">Editar programa (PCP)</button></div>
+    <p class="note">El programa de ENGASTE manda en la Torre para el plan por hora de Engaste (si no hay, se usa el Excel 05; si tampoco, la capacidad de máquinas). La Torre muestra el total programado de hoy en su caja «Programación PCP».</p>
+    <div class="actions"><button id="b-prg-edit" type="button">Editar programa (PCP)</button>
+      <button id="b-prg-anular" type="button" title="Borrado lógico: queda quién y cuándo lo anuló; deja de contar en la Torre">Anular programa de esta fecha</button></div>
+    <div id="m-prg-a"></div>
   </div>
   <div class="card" id="prg-edit" hidden>
     <h2>Editar programa</h2>
@@ -386,9 +390,15 @@ $("#b-prg").onclick=async()=>{
     else tot[i.dataset.t]=["cantidad","maquinas"].includes(i.dataset.t)?Math.round(n):n});
   if(Object.keys(tot).length>2)filas.push(tot);
   if(!filas.length){aviso("#m-prg","Escriba al menos un valor.",false);return}
+  const sc=filas.filter(f=>f.canal_codigo).reduce((a,f)=>a+(f.cantidad||0),0);
+  if(tot.cantidad!=null&&sc>0&&sc!==tot.cantidad){aviso("#m-prg",`El total programado (${tot.cantidad.toLocaleString("es-PE")}) no es la suma de los canales (${sc.toLocaleString("es-PE")}). Corrija uno de los dos.`,false);return}
   try{await post("/api/pcp/programa",filas);aviso("#m-prg","Programa guardado ✓",true);cargaPrograma()}catch(e){aviso("#m-prg",e.message,false)}
 };
 $("#prg-fecha").onchange=cargaPrograma;
+$("#b-prg-anular").onclick=async()=>{const fecha=$("#prg-fecha").value;
+  if(!PRG.length){aviso("#m-prg-a","No hay programa vigente para esa fecha.",false);return}
+  if(!confirm(`¿Anular TODO el programa del ${fecha}?\n\nNo se borra: queda en la base con su usuario y hora, y deja de contar en la Torre. Se puede volver a registrar.`))return;
+  try{const r=await post("/api/pcp/programa/anular",{fecha});aviso("#m-prg-a",`${r.anuladas} fila(s) anuladas ✓`,true);cargaPrograma()}catch(e){aviso("#m-prg-a",e.message,false)}};
 
 /* ---------- Máquinas ---------- */
 async function cargaMaquinas(){
@@ -434,7 +444,9 @@ const CARGA={reg:listarReg,asi:listarAsi,bkl:cargaBacklog,prg:cargaPrograma,maq:
   $("#prg-fecha").value=hoy;$("#maq-fecha").value=hoy;$("#dh-hasta").value=hoy;$("#dh-desde").value=addDias(hoy,-13);
   try{const u=JSON.parse(ls.get("pcp_reg")||"{}");if(u.t)fr.turno_codigo.value=fa.turno_codigo.value=u.t;if(u.a)fr.area_codigo.value=fa.area_codigo.value=u.a}catch(e){}
   await listarReg();sugerir();
-  const t=ls.get("pcp_tab");if(t&&t!=="reg")$(`.tabs button[data-tab="${t}"]`)?.click();
+  if(new URLSearchParams(location.search).has("todo"))$$("[data-oculta]").forEach(b=>b.hidden=false);
+  const t=ls.get("pcp_tab"),bt=t&&$(`.tabs button[data-tab="${t}"]`);
+  (bt&&!bt.hidden?bt:$(`.tabs button[data-tab="prg"]`)).click();
 })();
 </script>
 </body>

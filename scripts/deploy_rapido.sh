@@ -185,8 +185,8 @@ base="http://localhost:$PUERTO"
 for i in $(seq 1 15); do curl -fsS -m 5 "$base/api/health" >/dev/null 2>&1 && break; sleep 2; done
 curl -fsS -m 10 "$base/api/health" >/dev/null || rollback "/api/health no responde"
 ok "/api/health"
-html=$(curl -fsS -m 20 "$base/torre") || rollback "/torre no responde"
-echo "$html" | grep -q "Torre de Control" && ok "/torre devuelve la página ($(( ${#html} / 1024 )) KB)" || rollback "/torre no devuelve la Torre"
+html=$(curl -fsS -m 20 "$base/") || rollback "/ (Torre) no responde"
+echo "$html" | grep -q "Torre de Control" && ok "/ devuelve la página ($(( ${#html} / 1024 )) KB)" || rollback "/ no devuelve la Torre"
 if [ -f data/gold/gold_scm.xlsx ]; then
   curl -fsS -m 60 "$base/api/torre" -o /tmp/scm_torre.json || rollback "/api/torre no responde"
   resumen=$(docker run --rm -i --entrypoint python "$IMG" -c '
@@ -212,7 +212,7 @@ docker compose logs --since 3m api 2>&1 | grep -q "Traceback" && warn "Hay 'Trac
 echo "$nuevo" > "$(git rev-parse --git-dir)/last-good-deploy"
 ip=$(hostname -I | awk '{print $1}')
 printf '\n\033[1;32m✔ Despliegue %s listo en %s s (%s advertencia/s)\033[0m\n' "${nuevo:0:7}" "$(( $(date +%s) - T0 ))" "$WARN"
-echo "   Torre:     http://$ip:$PUERTO/torre"
+echo "   Torre:     http://$ip:$PUERTO/"
 echo "   HTML:      $DATOS_DIR/Torre_Control_Diaria.html"
 echo "   Logs:      docker compose -f $APP_DIR/docker-compose.yml logs -f api job"
 echo "   Rollback:  docker tag $IMG_RB $IMG && docker compose up -d --no-build"

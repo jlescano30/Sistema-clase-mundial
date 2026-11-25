@@ -65,7 +65,11 @@ def test_directorio_cuadra_y_reparte(monkeypatch):
     assert t["engaste"]["hecho"] == 210 and t["engaste"]["plan"] == 200
 
 
-def test_directorio_seguro_no_rompe():
+def test_directorio_seguro_no_rompe(monkeypatch):
+    from scm import metas, proceso_productivo as pp
+    monkeypatch.setattr(pp, "obtener", lambda *a, **k: {"archivos": []})      # sin SharePoint ni Excel reales (tardaba 2+ min)
+    monkeypatch.setattr(pp, "carpeta", lambda *a, **k: None)
+    monkeypatch.setattr(metas, "plan_diario", lambda *a, **k: {"procesos": [], "fuente": "sintético"})
     r = tablero._directorio_seguro([], {}, HOY, [])
     assert "dias" in r
 

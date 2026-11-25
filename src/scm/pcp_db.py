@@ -106,6 +106,8 @@ programa_dia = Table("programa_dia", md, Column("id", Integer, primary_key=True,
                      _fk("canal_codigo", String(10), "canal.codigo"), _fk("familia_codigo", String(20), "familia.codigo"),
                      Column("cantidad", Integer), Column("horas_programadas", DEC), Column("horas_instaladas", DEC),
                      Column("maquinas", SmallInteger), *_auditoria(),
+                     # anular = borrado lógico (nunca físico): la fila queda para auditoría y deja de contar
+                     Column("anulado_por", String(120)), Column("anulado_en", DateTime),
                      CheckConstraint("canal_codigo IS NULL OR familia_codigo IS NULL", name="ck_programa_dim"),
                      CheckConstraint("cantidad >= 0", name="ck_programa_cant"),
                      UniqueConstraint("fecha", "etapa_codigo", "canal_codigo", "familia_codigo", name="uq_programa_dia"))
@@ -256,12 +258,36 @@ def motor(url: str | None = None) -> Engine:
             dbapi.execute("PRAGMA foreign_keys = ON")
         eng = eng.execution_options(schema_translate_map={ESQUEMA: None})
         md.create_all(eng)  # en SQL Server las crea el DBA con sql/pcp/01_esquema_pcp.sql
+        with eng.begin() as cn:  # BD creada antes de «anular»: agrega las columnas (solo agrega, nunca borra)
+            cols = {r[1] for r in cn.exec_driver_sql("PRAGMA table_info(programa_dia)")}
+            for c, tipo in (("anulado_por", "VARCHAR(120)"), ("anulado_en", "DATETIME")):
+                if c not in cols:
+                    cn.exec_driver_sql(f"ALTER TABLE programa_dia ADD COLUMN {c} {tipo}")
         with eng.connect() as cn:
             vacio = cn.execute(select(func.count()).select_from(canal)).scalar() == 0
         if vacio:
             sembrar_catalogos(eng)
+    else:  # SQL Server: si el DBA aún no corrió sql/pcp/04_programa_anular.sql, se lee sin esas columnas
+        from sqlalchemy import inspect
+        try:
+            cols = {c["name"] for c in inspect(eng).get_columns("programa_dia", schema=ESQUEMA)}
+            if "anulado_en" not in cols:
+                _SIN_ANULAR.add(id(eng))
+        except Exception:
+            _SIN_ANULAR.add(id(eng))
     _motores[url] = eng
     return eng
+
+
+_SIN_ANULAR: set[int] = set()   # engines cuya tabla programa_dia aún no tiene anulado_por / anulado_en
+
+
+def _con_anular(eng: Engine) -> bool:
+    return id(eng) not in _SIN_ANULAR
+
+
+def _cols_programa(eng: Engine) -> list:
+    return [c for c in programa_dia.c if _con_anular(eng) or c.name not in ("anulado_por", "anulado_en")]
 
 
 def _ahora() -> dt.datetime:
@@ -293,7 +319,7 @@ def _filas(res) -> list[dict]:
 def _upsert(cn, t: Table, claves: dict, valores: dict, usuario: str = "sistema"):
     """UPDATE si existe la fila del grano (NULL = NULL en la clave), si no INSERT. Devuelve la PK (id si la hay)."""
     cond = and_(*[t.c[k].is_(None) if v is None else t.c[k] == v for k, v in claves.items()])
-    fila = cn.execute(select(t).where(cond)).mappings().first()
+    fila = cn.execute(select(*t.primary_key.columns).where(cond)).mappings().first()  # solo la PK: no depende de columnas nuevas
     if fila is not None:
         if valores:
             cn.execute(update(t).where(cond).values(**valores, modificado_en=_ahora()))
@@ -421,14 +447,38 @@ def registrar_backlog_foto(fecha_corte, detalle: list[dict], estados: list[dict]
 def registrar_programa(filas: list[dict], usuario: str = "sistema", eng: Engine | None = None) -> int:
     """Filas: fecha, etapa_codigo, canal_codigo|None, familia_codigo|None, cantidad, horas_programadas, horas_instaladas, maquinas."""
     n = 0
-    with (eng or motor()).begin() as cn:
+    eng = eng or motor()
+    with eng.begin() as cn:
         for f in filas:
             claves = {"fecha": _fecha(f["fecha"]), "etapa_codigo": f["etapa_codigo"], "canal_codigo": f.get("canal_codigo"),
                       "familia_codigo": f.get("familia_codigo")}
             valores = {k: f[k] for k in ("cantidad", "horas_programadas", "horas_instaladas", "maquinas") if f.get(k) is not None}
+            if _con_anular(eng):  # volver a registrar una fila anulada la reactiva
+                valores.update(anulado_por=None, anulado_en=None)
             _upsert(cn, programa_dia, claves, valores, usuario)
             n += 1
     return n
+
+
+def anular_programa(fecha, etapa_codigo: str | None = None, canal_codigo: str | None = None,
+                    familia_codigo: str | None = None, usuario: str = "sistema", eng: Engine | None = None) -> int:
+    """Borrado LÓGICO del programa de una fecha (toda la fecha, una etapa o una celda etapa+canal/familia).
+    La fila queda en la base con quién y cuándo la anuló; deja de contar en la Torre y en el debimos sugerido."""
+    eng = eng or motor()
+    if not _con_anular(eng):
+        raise ValueError("La tabla pcp.programa_dia aún no tiene las columnas para anular: el DBA debe correr "
+                         "sql/pcp/04_programa_anular.sql")
+    p = programa_dia.c
+    cond = [p.fecha == _fecha(fecha), p.anulado_en.is_(None)]
+    if etapa_codigo:
+        cond.append(p.etapa_codigo == etapa_codigo)
+        if canal_codigo or familia_codigo:
+            cond += [p.canal_codigo == canal_codigo if canal_codigo else p.canal_codigo.is_(None),
+                     p.familia_codigo == familia_codigo if familia_codigo else p.familia_codigo.is_(None)]
+    with eng.begin() as cn:
+        res = cn.execute(update(programa_dia).where(and_(*cond)).values(anulado_por=usuario, anulado_en=_ahora(),
+                                                                        modificado_en=_ahora()))
+        return res.rowcount or 0
 
 
 def registrar_meta_dia(fecha, area_codigo: str, cantidad: int, usuario: str = "sistema", eng: Engine | None = None,
@@ -481,10 +531,12 @@ def debimos_sugerido(fecha, turno_codigo: str, area_codigo: str, eng: Engine | N
             return {"debimos": round(m * k), "fuente": "META_DIA", "base_dia": m, "factor_turno": k}
         et = cn.execute(select(area.c.etapa_codigo).where(area.c.codigo == area_codigo)).scalar()
         p = programa_dia.c
+        vivo = [p.anulado_en.is_(None)] if _con_anular(eng or motor()) else []
         tot = cn.execute(select(p.cantidad).where(p.fecha == f, p.etapa_codigo == et, p.canal_codigo.is_(None),
-                                                  p.familia_codigo.is_(None))).scalar()
+                                                  p.familia_codigo.is_(None), *vivo)).scalar()
         if tot is None:
-            tot = cn.execute(select(func.sum(p.cantidad)).where(p.fecha == f, p.etapa_codigo == et, p.canal_codigo.is_not(None))).scalar()
+            tot = cn.execute(select(func.sum(p.cantidad)).where(p.fecha == f, p.etapa_codigo == et,
+                                                                p.canal_codigo.is_not(None), *vivo)).scalar()
     if tot:
         return {"debimos": round(tot * k), "fuente": "PROGRAMA_DIA", "base_dia": tot, "factor_turno": k}
     return {"debimos": 0, "fuente": "SIN_META", "base_dia": None, "factor_turno": k}
@@ -642,9 +694,13 @@ def listar_asistencia(fecha=None, eng: Engine | None = None) -> list[dict]:
         return _filas(cn.execute(q.limit(1000)))
 
 
-def programa(desde=None, hasta=None, etapa_codigo: str | None = None, eng: Engine | None = None) -> list[dict]:
+def programa(desde=None, hasta=None, etapa_codigo: str | None = None, eng: Engine | None = None,
+             incluir_anulados: bool = False) -> list[dict]:
     p = programa_dia.c
-    q = select(programa_dia).order_by(p.fecha, p.etapa_codigo, p.canal_codigo, p.familia_codigo)
+    eng = eng or motor()
+    q = select(*_cols_programa(eng)).order_by(p.fecha, p.etapa_codigo, p.canal_codigo, p.familia_codigo)
+    if _con_anular(eng) and not incluir_anulados:
+        q = q.where(p.anulado_en.is_(None))
     if desde:
         q = q.where(p.fecha >= _fecha(desde))
     if hasta:

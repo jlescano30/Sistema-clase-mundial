@@ -79,6 +79,29 @@ def _num(v) -> float | None:
         return None
 
 
+def _pcp_programa(hoy: dt.date, dias: int = 14) -> dict:
+    """Programa del día que registra PCP en /pcp (vigente, sin anulados): {fecha: {etapa: {total, canales{...}}}}.
+    Manda sobre el Excel 05 y la capacidad de máquinas para el plan del día. Nunca tumba el tablero."""
+    try:
+        from scm import pcp_db
+        filas = pcp_db.programa(hoy - dt.timedelta(days=dias), hoy + dt.timedelta(days=1))
+    except Exception as ex:
+        return {"ok": False, "error": str(ex)[:200], "dias": {}}
+    out: dict = {}
+    for f in filas:
+        if f.get("cantidad") is None or f.get("familia_codigo"):
+            continue
+        e = out.setdefault(str(f["fecha"])[:10], {}).setdefault(f["etapa_codigo"], {"total": None, "canales": {}})
+        if f.get("canal_codigo"):
+            e["canales"][f["canal_codigo"]] = f["cantidad"]
+        else:
+            e["total"] = f["cantidad"]
+    for et in (e for d in out.values() for e in d.values()):
+        if et["total"] is None and et["canales"]:
+            et["total"] = sum(et["canales"].values())
+    return {"ok": True, "dias": out, "fuente": "Programación PCP (/pcp, tabla programa_dia vigente)"}
+
+
 def _foto_pcp() -> dict:
     try:
         return json.loads(parte.FOTO_PCP.read_text(encoding="utf-8"))
@@ -1132,6 +1155,18 @@ FLUJO_ETAPAS = [  # (id, nombre, fuente, área del tablero con la meta)
     ("PT", "Almacén PT (entregado)", "Kardex · NI / CCI hacia almacenes de PT", "pt"),
 ]
 PROYECTOS_FLUJO = [("TOT", "Total"), ("MEX", "México"), ("EXP", "Exportación"), ("NAC", "Nacional")]
+# Semáforo único de la Torre (real / lo debido): verde ≥ 100 %, ámbar 90–99 %, rojo < 90 %, gris = sin dato.
+SEMAFORO = {"verde": 1.0, "ambar": 0.9}
+
+
+def semaforo(real, debido) -> str:
+    """'verde' | 'ambar' | 'rojo' | 'gris' con la misma regla que pinta la Torre."""
+    if real is None or not debido:
+        return "gris"
+    r = real / debido
+    return "verde" if r >= SEMAFORO["verde"] else "ambar" if r >= SEMAFORO["ambar"] else "rojo"
+
+
 SEG_FLUJO = {"TOT": ["total"], "MEX": ["mexico"], "EXP": ["nov_exp", "dic_exp"], "NAC": ["nov_nac", "dic_nac"]}
 
 
@@ -1173,6 +1208,17 @@ def _flujo(areas: list, viv: dict, hoy: dt.date) -> dict:
                 fila["meta_hoy"] = round(sum(hd)) if hd else None
                 fila["avance"] = (fila["real_acum"] / fila["meta"]) if fila["meta"] else None
                 fila["vs_meta_fecha"] = (fila["real_acum"] / fila["meta_acum"]) if fila["meta_acum"] else None
+            # serie diaria (una sola fuente para el gráfico y la tabla día × proyecto de cada caja): [fecha, real, meta]
+            deb = {}
+            for x in segs:
+                for f in x.get("dias", []):
+                    deb[f["fecha"]] = deb.get(f["fecha"], 0) + (f.get("debimos") or 0)
+            dias_fl, d = [], FLUJO_DESDE
+            while d <= hoy:
+                v = s.get(d)
+                dias_fl.append([str(d), round(v[0]) if v else None, round(deb[str(d)]) if deb.get(str(d)) else None])
+                d += dt.timedelta(days=1)
+            fila["dias"] = dias_fl
             if pid == "TOT" and a:
                 fila["meta_personas"] = a.get("personas_necesarias")
                 fila["eficiencia"] = a.get("eficiencia_acum")
@@ -1181,7 +1227,7 @@ def _flujo(areas: list, viv: dict, hoy: dt.date) -> dict:
                 fila["asistencia_hoy"], fila["asistencia_ayer"] = asis.get(str(hoy)), asis.get(str(ayer))
             filas[pid] = fila
         etapas.append({"id": eid, "nombre": nombre, "fuente": fuente, "proyectos": filas})
-    return {"desde": str(FLUJO_DESDE), "hoy": str(hoy), "ayer": str(ayer), "etapas": etapas,
+    return {"desde": str(FLUJO_DESDE), "hoy": str(hoy), "ayer": str(ayer), "etapas": etapas, "semaforo": SEMAFORO,
             "proyectos": [{"id": p, "nombre": n} for p, n in PROYECTOS_FLUJO],
             "regla": "Proyecto como en los reportes de Satélite: México = pedido en TBDConfiguracion 86; Exportación = OF que "
                      "empieza con PE; Nacional = el resto. Meta por proyecto del Excel 01.Original (Resumen); en engaste se "
@@ -1429,7 +1475,7 @@ def datos(g: dict, generado: str = "") -> dict:
             "componentes": comp}, "alerta": alerta, "areas": areas, "backlog": backlog, "asistencia": asist, "parte": ph,
             "simulacion": sim, "recomendaciones": recs,
             "vivo": {"ok": viv["ok"], "hora": viv["hora"], "error": viv["error"]}, "anomalias": viv["anomalias"],
-            "seguimiento": seguimiento, "engaste_hora": _engaste_hora(viv, hoy), "ciclo": _ciclo(viv, g),
+            "seguimiento": seguimiento, "engaste_hora": _engaste_hora(viv, hoy), "pcp_programa": _pcp_programa(hoy), "ciclo": _ciclo(viv, g),
             "metas_fuente": mt["fuente"], "avisos": viv.get("avisos", []), "como_vamos": cv,
             "backlog_pedidos": _backlog_pedidos(viv, hoy, META.get("mexico")),
             "directorio": {**_directorio_seguro(areas, viv, hoy, comp), "flujo": _flujo_seguro(areas, viv, hoy),
