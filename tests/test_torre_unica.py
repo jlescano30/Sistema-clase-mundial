@@ -31,8 +31,9 @@ def test_flujo_serie_diaria_por_proyecto(monkeypatch):
     out = tablero._flujo(areas, {"flujo": fl}, D(2026, 11, 3))
     e = next(x for x in out["etapas"] if x["id"] == "ENGASTE")
     assert out["semaforo"] == tablero.SEMAFORO
-    assert e["proyectos"]["TOT"]["dias"] == [["2026-11-01", 150, 100], ["2026-11-02", None, None], ["2026-11-03", 90, 100]]
-    assert e["proyectos"]["MEX"]["dias"][0] == ["2026-11-01", 100, None]      # sin meta de México en el sintético
+    assert e["proyectos"]["TOT"]["dias"] == [["2026-11-01", 150, 100, 5], ["2026-11-02", None, None, None],
+                                             ["2026-11-03", 90, 100, 4]]           # [fecha, real, meta, personas]
+    assert e["proyectos"]["MEX"]["dias"][0] == ["2026-11-01", 100, None, 3]   # sin meta de México en el sintético
     assert e["proyectos"]["TOT"]["real_acum"] == 240                           # misma serie que el acumulado
 
 

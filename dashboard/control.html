@@ -144,7 +144,8 @@ td.cs{background:var(--sem-bg)}td.cs b{color:var(--sem)}td.cs small{display:bloc
 .mod .ps{align-self:flex-start}
 .mod.on{outline:3px solid var(--brand);outline-offset:-1px}.mods.mini .mod{padding:10px 12px 9px}.mods.mini .mv{font-size:21px}
 svg.ch .lr{fill:none;stroke:var(--blue);stroke-width:2.5}svg.ch .lm{fill:none;stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}svg.ch .ar{fill:rgba(26,86,196,.10)}
-svg.ch text.lb{font-size:11px;font-weight:800}
+tr.fut td{color:var(--muted);background:var(--surface-2)}
+svg.ch text.lb{font-size:11px;font-weight:800}svg.ch text.pl{font-size:10px;font-weight:700;fill:var(--ink-2)}
 .semleg{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center}
 details.fc{margin-top:0}details.fc ul{margin:8px 0;padding-left:18px;font-size:12.5px;color:var(--ink-2)}
 .glos{display:grid;grid-template-columns:200px minmax(0,1fr);gap:4px 12px;font-size:12.5px}.glos b{color:var(--brand-dark)}
@@ -263,10 +264,11 @@ const nk=v=>v==null?"":Math.abs(v)>=1e6?(v/1e6).toFixed(2).replace(/\.?0+$/,"")+
 /* Gráfico diario: barra con el NÚMERO encima, color por semáforo, meta del día = línea roja punteada con su valor */
 function barras(series,{alto=250,plan=true}={}){ // series [{x,f,v,plan,curso}]
   if(!series.length||!series.some(s=>s.v!=null))return`<div class="empty">Sin datos para este periodo (el área no registró producción o no hay conexión).</div>`;
+  const hp=series.some(s=>s.p),HT=alto+(hp?14:0);
   const W=Math.max(series.length*48,360),H=alto,top=30,base=H-24,mx=Math.max(...series.map(s=>Math.max(s.v||0,plan?s.plan||0:0)),1)*1.1;
   const y=v=>base-(v/mx)*(base-top),bw=(W-8)/series.length;let g="",path="",prevP=null,hoyP=null,lastL=-9;
   series.forEach((s,i)=>{const x=4+i*bw,cx=x+bw/2,st=plan&&s.plan&&!s.curso?sem(s.v,s.plan):"gris",v=s.v||0,yv=y(v);
-    const tip=`${s.x}${s.curso?" (en curso)":""}: real ${n0(s.v)}`+(plan&&s.plan?` · meta ${n0(s.plan)} · diferencia ${(v-s.plan>=0?"+":"")+n0(v-s.plan)} · ${pc(v/s.plan)}`:"");
+    const tip=`${s.x}${s.curso?" (en curso)":""}: real ${n0(s.v)}`+(plan&&s.plan?` · meta ${n0(s.plan)} · diferencia ${(v-s.plan>=0?"+":"")+n0(v-s.plan)} · ${pc(v/s.plan)}`:"")+(s.p?` · ${n0(s.p)} personas registraron`:"");
     g+=`<rect x="${(x+bw*.16).toFixed(1)}" y="${yv.toFixed(1)}" width="${(bw*.68).toFixed(1)}" height="${(base-yv).toFixed(1)}" rx="3" fill="${COLS[st]}" opacity="${s.curso?.5:1}"/>`;
     if(plan&&s.plan){const yp=y(s.plan);path+=(prevP===null?"M":"L")+`${x.toFixed(1)} ${yp.toFixed(1)} H${(x+bw).toFixed(1)} `;
       const ult=i===series.length-1;
@@ -276,15 +278,16 @@ function barras(series,{alto=250,plan=true}={}){ // series [{x,f,v,plan,curso}]
     if(s.v!=null){const cerca=plan&&s.plan&&Math.abs(y(s.plan)-yv)<14,dentro=cerca&&base-yv>30;
       g+=`<text class="vl${dentro?" in":""}" x="${cx.toFixed(1)}" y="${(dentro?yv+13:yv-4).toFixed(1)}" text-anchor="middle">${nk(s.v)}</text>`}
     g+=`<text x="${cx.toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(s.x)}</text>`;
-    g+=`<rect class="hov" x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}"><title>${esc(tip)}</title></rect>`});
+    if(hp&&s.p)g+=`<text class="pl" x="${cx.toFixed(1)}" y="${H+6}" text-anchor="middle">${n0(s.p)} p</text>`;
+    g+=`<rect class="hov" x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${HT}"><title>${esc(tip)}</title></rect>`});
   if(path)g=`<path d="${path}" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 4"/>`+g;
   g+=`<line x1="4" x2="${W-4}" y1="${base}" y2="${base}" stroke="var(--grid)"/>`;
-  return`<div style="overflow-x:auto"><svg class="ch" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(Math.min(W,1100)*.7)}px">${g}</svg></div>
+  return`<div style="overflow-x:auto"><svg class="ch" viewBox="0 0 ${W} ${HT}" style="min-width:${Math.round(Math.min(W,1100)*.7)}px">${g}</svg></div>
   <div class="leg semleg"><span>Barra = real del día${plan?": <b style='color:var(--good)'>verde</b> ≥ 100 % de la meta · <b style='color:var(--warn)'>ámbar</b> 90–99 % · <b style='color:var(--bad)'>rojo</b> < 90 %":""}</span>
-   ${plan?`<span><i style="background:var(--bad);height:2px"></i>línea roja punteada = meta del día${hoyP?` (última: <b>${n0(hoyP)}</b>)`:""}</span>`:""}<span>pasa el mouse para ver real, meta, diferencia y %</span></div>`}
+   ${plan?`<span><i style="background:var(--bad);height:2px"></i>línea roja punteada = meta del día: lo que faltaba ÷ días que quedaban hasta el 31/12${hoyP?` (última: <b>${n0(hoyP)}</b>)`:""}</span>`:""}${hp?`<span><b>«48 p»</b> debajo del día = personas que registraron producción ese día</span>`:""}<span>pasa el mouse para ver real, meta, diferencia y %</span></div>`}
 /* Serie diaria de una etapa por proyecto (backend: flujo.etapas[].proyectos[p].dias = [fecha, real, meta]) */
 function serieFl(eid,pid=P,dias=31){return(flj(eid,pid).dias||[]).filter(([f,v,m])=>v!=null||m).slice(-dias)
-  .map(([f,v,m])=>({f,x:dm(f),v,plan:m,curso:f===D.hoy}))}
+  .map(([f,v,m,p])=>({f,x:dm(f),v,plan:m,p,curso:f===D.hoy}))}
 const ETR={PROGRAMADO:"pcp",ENGASTE:"engaste",ACONDICIONADO:"acondicionado",ENSACHETADO:"acondicionado",ESTERILIZADO:"esterilizado",SECADO:"esterilizado",CC:"calidad",PT:"almacen"};
 function lunes(f){const d=new Date(f+"T12:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10)}
 /* suma real y meta de una etapa·proyecto en un rango de días cerrados */
@@ -371,7 +374,7 @@ function vInicio(){const m=metaP(P),req=etp(P,"REQUERIDO"),ped=etp(P,"PEDIDO"),l
    :`<section class="card empty">${esc(ce.error||"Sin datos del ciclo de pedidos")}</section>`)
   +`<section class="card"><h2>Números diarios por proyecto <small>ayer contra su meta del día y hoy en curso · clic en una fila para ver el área</small></h2>
     ${matrizProyectos(["ENGASTE","ACONDICIONADO","ESTERILIZADO","CC","PT"],["ayer","hoy"])}
-    <p class="note">Proyecto con la regla de Satélite: México = pedido en la lista 86 · Exportación = OF que empieza con PE · Nacional = el resto. Meta del día = plan del Excel 01.Original repartido por día.</p></section>`}
+    <p class="note">Proyecto con la regla de Satélite: México = pedido en la lista 86 · Exportación = OF que empieza con PE · Nacional = el resto. Meta del día = lo que faltaba de la meta (Excel 01.Original) ÷ los días que quedaban hasta el cierre de producción, el 31/12 (del 01 al 05/01 quedan 5 días para revisar).</p></section>`}
 
 /* ---------------- REQUISITOS ---------------- */
 function vRequisitos(q){const M=D.meta||{},mx=CE().mexico,vista=q.get("v")||"3m";
@@ -500,16 +503,17 @@ function curvaAcum(rows,{alto=250,unidad="día"}={}){let ar=0,am=0;
   <div class="leg semleg"><span><i style="background:var(--blue);height:3px"></i>real acumulado <b>${n0(pr.r)}</b> al ${esc(pr.x)}</span>
    ${hayM?`<span><i style="background:var(--bad);height:2px"></i>meta acumulada <b>${n0(pr.m)}</b></span><span class="ps sem-${s}">brecha ${(pr.r-pr.m>=0?"+":"")+n0(pr.r-pr.m)} · ${pc(div(pr.r,pr.m))}</span>`:""}<span>pasa el mouse por cada punto</span></div>`}
 /* Filas diarias de una etapa desde el 01/11 hasta hoy (misma serie del gráfico diario) */
-const filasAcum=(eid,pid=P)=>(flj(eid,pid).dias||[]).filter(([f])=>f<=D.hoy).map(([f,v,m])=>({f,x:dm(f),v,m,curso:f===D.hoy}));
+const filasAcum=(eid,pid=P)=>(flj(eid,pid).dias||[]).filter(([f])=>f<=D.hoy).map(([f,v,m,p])=>({f,x:dm(f),v,m,p,curso:f===D.hoy}));
 /* Tabla día por día con acumulado y brecha (lo que tenía la Torre detalle) */
 function tablaAcum(eid){let ar=0,am=0;const fs=filasAcum(eid).map(r=>{ar+=r.v||0;am+=r.m||0;return{...r,ar,am}}).filter(r=>r.v!=null||r.m).reverse();
-  return`<div class="tw" style="max-height:420px;overflow:auto"><table><thead><tr><th>Día</th><th class="n">Meta del día</th><th class="n">Real del día</th><th class="n">% del día</th><th class="n">Meta acumulada</th><th class="n">Real acumulado</th><th class="n">% acumulado</th><th class="n">Brecha acumulada</th></tr></thead><tbody>
+  return`<div class="tw" style="max-height:420px;overflow:auto"><table><thead><tr><th>Día</th><th class="n">Meta del día</th><th class="n">Real del día</th><th class="n">% del día</th><th class="n">Meta acumulada</th><th class="n">Real acumulado</th><th class="n">% acumulado</th><th class="n">Brecha acumulada</th><th class="n">Personas</th><th class="n">Und / persona</th></tr></thead><tbody>
   ${fs.map(r=>`<tr><td>${r.x}${r.curso?" <span class='pill bl'>en curso</span>":""}</td><td class="n">${n0(r.m)}</td><td class="n cs sem-${r.curso?"gris":sem(r.v,r.m)}"><b>${n0(r.v)}</b></td><td class="n">${r.m?pc(div(r.v||0,r.m)):"—"}</td>
-   <td class="n">${n0(r.am)}</td><td class="n cs sem-${sem(r.ar,r.am)}"><b>${n0(r.ar)}</b></td><td class="n">${r.am?pc(div(r.ar,r.am)):"—"}</td><td class="n" style="color:${r.ar-r.am<0?"var(--bad)":"var(--good)"}">${r.am?(r.ar-r.am>=0?"+":"")+n0(r.ar-r.am):"—"}</td></tr>`).join("")||`<tr><td class="empty" colspan="8">Sin datos</td></tr>`}</tbody></table></div>`}
+   <td class="n">${n0(r.am)}</td><td class="n cs sem-${sem(r.ar,r.am)}"><b>${n0(r.ar)}</b></td><td class="n">${r.am?pc(div(r.ar,r.am)):"—"}</td><td class="n" style="color:${r.ar-r.am<0?"var(--bad)":"var(--good)"}">${r.am?(r.ar-r.am>=0?"+":"")+n0(r.ar-r.am):"—"}</td><td class="n">${n0(r.p)}</td><td class="n">${r.p&&r.v?n0(r.v/r.p):"—"}</td></tr>`).join("")||`<tr><td class="empty" colspan="10">Sin datos</td></tr>`}</tbody></table></div>`}
 function vProduccion(){const cajas=cajasProd();
   const c=(D.como_vamos||{}).capacidad||{},ac=(((D.como_vamos||{}).veredicto||{}).acciones||[]).slice(0,3);
   return`<section class="grp prod"><h2>Producción <small>${esc(PN[P])} · todo lo loteado y programado, acumulado desde el 01/11 · clic en una caja para el detalle</small></h2>
    <div class="mods m6">${cajas.map(modulo).join("")}</div></section>
+  ${backlogProceso()}
   <div class="grid g2"><section class="card" data-go="#/engaste" style="cursor:pointer"><h2>Engaste: el cuello de botella</h2><p class="lead">Ritmo real contra lo que hace falta por día (total planta).</p>
    <div class="grid g4">${kpi("Ritmo por día",n0(c.ritmo),`necesario ${n0(c.necesario_dia)}`,c.ritmo<c.necesario_dia?"bad":"good")}
    ${kpi("Engastadores hoy",n0(c.engastadores_hoy),`necesarios ${n0(c.engastadores_necesarios)}`)}${kpi("Máquinas día / noche",`${n0(c.maquinas_usadas_t1)} / ${n0(c.maquinas_usadas_t2)}`,`de ${n0(c.maquinas_operativas)} operativas`)}
@@ -521,7 +525,7 @@ function vProduccion(){const cajas=cajasProd();
 
 /* ---------------- ENGASTE ---------------- */
 /* Plantilla única de cada caja: 1 KPIs con semáforo · 2 gráfico diario · 3 tabla día × proyecto · 4 ¿por qué falta? · 5 detalle · 6 fuente */
-function plantilla({id,eid,titulo,sub,kpisExtra="",arriba="",porque="",detalle="",fuente=""}){
+function plantilla({id,eid,titulo,sub,kpisExtra="",arriba="",lider=[],porque="",detalle="",fuente=""}){
   return`<div class="nav2">${HIJAS_PROD.map(h=>`<a href="#/${h}" class="${h===id?"on":""}">${RUTAS[h]}</a>`).join("")}</div>
   ${franjaProceso(id)}
   <section class="card"><h2>${titulo} <small>${esc(PN[P])} · ${sub}</small></h2>${kpisEtapa(eid)}${kpisExtra}
@@ -529,6 +533,7 @@ function plantilla({id,eid,titulo,sub,kpisExtra="",arriba="",porque="",detalle="
   <section class="card"><h2>${titulo} acumulado desde el 01/11 <small>${esc(PN[P])} · real acumulado contra la meta acumulada de cada día</small></h2>${curvaAcum(filasAcum(eid))}
    <details open style="margin-top:10px"><summary><b>Día por día con acumulado y brecha</b></summary>${tablaAcum(eid)}</details></section>
   ${arriba}
+  ${lider.map(liderArea).join("")}
   <section class="card"><h2>Día × proyecto <small>real y meta del día; cada celda con su semáforo</small></h2>${tablaDiaProy(eid)}</section>
   ${porque}${detalle}${fuente}`}
 /* Plan por hora de engaste: Programación PCP > Excel 05 (05.Engaste día / 05A noche, solo hoy) > capacidad de máquinas */
@@ -552,7 +557,7 @@ function vEngaste(q){const c=(D.como_vamos||{}).capacidad||{},dd=(D.directorio||
   const h24=Array.from({length:24},(_,i)=>(i+7)%24).map(h=>{const r=H.find(x=>x.hora===h),t=r?Object.values(r.real||{}).reduce((a,v)=>a+(v||0),0):null,fut=enCurso&&orden(h)>ahora;
     return{x:String(h).padStart(2,"0")+"h",v:fut?null:(t??0),plan:ph.hora(h),m:ph.hora(h),fut,curso:enCurso&&orden(h)===ahora}});
   const tr=(a,b)=>h24.slice(a,b).reduce((s,x)=>s+(x.v||0),0),t1r=tr(0,12),t2r=tr(12,24);
-  return plantilla({id:"engaste",eid:"ENGASTE",titulo:"Engaste",sub:"Satélite, engaste digitador (día 07:00–06:59)",
+  return plantilla({id:"engaste",eid:"ENGASTE",titulo:"Engaste",sub:"Satélite, engaste digitador (día 07:00–06:59)",lider:["engaste"],
    kpisExtra:`<div class="grid g4" style="margin-top:12px">${kpi("Necesario por día",n0(c.necesario_dia),`ritmo actual ${n0(c.ritmo)}`,c.ritmo<c.necesario_dia?"bad":"good")}
     ${kpi("Engastadores hoy",n0(c.engastadores_hoy),`necesarios ${n0(c.engastadores_necesarios)}`)}${kpi("Máquinas día / noche",`${n0(c.maquinas_usadas_t1)} / ${n0(c.maquinas_usadas_t2)}`,`de ${n0(c.maquinas_operativas)} operativas`)}
     ${kpi("Und por engastador",n0(c.und_engastador),`mejor semana ${n0(c.mejor_semana_und)}`)}</div>`,
@@ -580,9 +585,9 @@ function vEngaste(q){const c=(D.como_vamos||{}).capacidad||{},dd=(D.directorio||
 
 /* ---------------- ACONDICIONADO, ESTERILIZADO, CALIDAD ---------------- */
 /* Caja genérica con la plantilla: sub-etapa (ensachetado, secado…) como KPIs + gráfico propio en «detalle» */
-function vAreaGen({id,eid,titulo,sub,sec,ofsFn,col,nota,re}){const xs=ofsFn(ofsP()),e=etp(P,eid);
+function vAreaGen({id,eid,titulo,sub,sec,ofsFn,col,nota,re,lider=[]}){const xs=ofsFn(ofsP()),e=etp(P,eid);
   const sx=sec?flj(sec[0],P):null,pr=periodos(),say=sec?rango(sec[0],P,pr.ayer[0],pr.ayer[1]):null;
-  return plantilla({id,eid,titulo,sub,
+  return plantilla({id,eid,titulo,sub,lider,
    kpisExtra:`<div class="grid g4" style="margin-top:12px">${kpi("Pedidos en curso en la etapa",n0(e.uds),e.falta?`falta ${n0(e.falta)} de lo loteado`:"")}
      ${sec?kpi(sec[1]+" · desde 01/11",n0(sx.real_acum),`ayer ${n0(sx.real_ayer)} · hoy ${n0(sx.real_hoy)}`):""}
      ${sec?kpi(sec[1]+" · ayer",n0(say.v),say.m?`meta ${n0(say.m)}`:(sx.personas_ayer?`${n0(sx.personas_ayer)} pers.`:"")):""}
@@ -592,10 +597,10 @@ function vAreaGen({id,eid,titulo,sub,sec,ofsFn,col,nota,re}){const xs=ofsFn(ofsP
    detalle:sec?`<section class="card"><h2>${sec[1]} por día <small>${esc(PN[P])}</small></h2>${barras(serieFl(sec[0]))}</section>`:"",
    fuente:fuenteCuadre(sec?[eid,sec[0]]:[eid],re)})}
 const vAcond=()=>vAreaGen({id:"acondicionado",eid:"ACONDICIONADO",titulo:"Acondicionado",sub:"enrollado, sobre neumático y ensachetado · Satélite, acondicionado digitador",
-  sec:["ENSACHETADO","Ensachetado (mesas 101–103)"],ofsFn:xs=>xs.filter(o=>o.et==="ENGASTE"||o.et==="ACONDICIONADO"),col:"acondicionado",re:/acondicion|enroll|sellad|ensachet/i,
+  sec:["ENSACHETADO","Ensachetado (mesas 101–103)"],lider:["acondicionado"],ofsFn:xs=>xs.filter(o=>o.et==="ENGASTE"||o.et==="ACONDICIONADO"),col:"acondicionado",re:/acondicion|enroll|sellad|ensachet/i,
   nota:"Ensachetado = mesas 101, 102 y 103 del acondicionado digitador (ya está dentro de Acondicionado, no se suma aparte). El detalle por blistera (manual / automática) necesita el maestro de mesas por tipo: pendiente con Satélite."});
 const vEster=()=>vAreaGen({id:"esterilizado",eid:"ESTERILIZADO",titulo:"Esterilizado",sub:"ciclos de esterilización y secado",
-  sec:["SECADO","Secado"],ofsFn:xs=>xs.filter(o=>o.et==="ACONDICIONADO"||o.et==="ESTERILIZADO"),col:"esterilizado",re:/esteril|secad/i,
+  sec:["SECADO","Secado"],lider:["esterilizado","secado"],ofsFn:xs=>xs.filter(o=>o.et==="ACONDICIONADO"||o.et==="ESTERILIZADO"),col:"esterilizado",re:/esteril|secad/i,
   nota:"Esterilizado = carga de los ciclos (programación PRO/EST/DET/FIN). Secado = programación de secado."});
 const vCalidad=()=>vAreaGen({id:"calidad",eid:"CC",titulo:"Control de calidad",sub:"ingreso a cuarentena (Kardex PRI a CONTRCALID) y liberación (CCI)",
   sec:["PT","Liberado al almacén PT (CCI)"],ofsFn:xs=>xs.filter(o=>o.et==="CC"||o.et==="ESTERILIZADO"),col:"cc",re:/calidad|cuarentena/i,
@@ -610,13 +615,14 @@ function vEncajado(){const ej=encajadoXL();
    <h3>Encajado por día</h3>${barras(ej.dias.filter(x=>x.fecha>="2026-11-01").map(x=>({x:dm(x.fecha),v:+x.excel||0})),{plan:false})}
    <h3>Encajado acumulado desde el 01/11</h3>${curvaAcum(ej.dias.filter(x=>x.fecha>="2026-11-01").map(x=>({x:dm(x.fecha),v:+x.excel||0})))}
    <p class="note">Excel modificado ${esc(f.modificado||"")}. Estado del cruce con el sistema: ${esc(f.estado||"")} ${f.nota?"· "+esc(f.nota):""}</p></section>
+   ${liderArea("pt")}
    ${fuenteCuadre([],/encaj/i,"Encajado = Excel 13.Encajado del área (SharePoint › Proceso productivo): Satélite no registra el encajado. Por eso no tiene proyecto ni meta diaria.")}`}
 
 /* ---------------- ALMACÉN ---------------- */
 function vAlmacen(){const M=D.meta||{},m=metaP(P),e=etp(P,"PT");
   const comps=(M.componentes||[]).filter(c=>P==="TOT"||(P==="MEX"&&c.id==="mexico")||(P==="NAC"&&c.id.endsWith("_nac"))||(P==="EXP"&&c.id.endsWith("_exp")));
   const peds=(CE().pedidos||[]).filter(enP).filter(p=>p.pt>0);
-  return plantilla({id:"almacen",eid:"PT",titulo:"Almacén de PT",sub:"Kardex NI/CCI a almacenes de PT (liberado por control de calidad)",
+  return plantilla({id:"almacen",eid:"PT",titulo:"Almacén de PT",sub:"Kardex NI/CCI a almacenes de PT (liberado por control de calidad)",lider:["pt"],
    kpisExtra:`<div class="grid g4" style="margin-top:12px">${kpi("Meta",n0(m.meta),`al ${dm(FECHA_META())}/${FECHA_META().slice(0,4)}`)}
     <div class="kpi sem-${semR(flj("PT",P).vs_meta_fecha)}"><span>Entregado</span><b>${n0(m.vamos)}</b><small>${pc(m.pct)} de la meta</small></div>
     ${kpi("Falta",n0(m.falta),"","bad")}${kpi("Pedidos en curso en PT",n0(e.uds),`${n0(e.ofs)} OF`)}</div>
@@ -634,6 +640,81 @@ function vFlujo(){const pr=prj(P)||{},ets=pr.etapas||[],don=pr.donde||[],mxd=Mat
   <p class="note">Detalle por OF, Excel y reglas: <a href="/ciclo">Ciclo de vida E2E →</a></p></section>
   <section class="card"><h2>Todas las OF</h2>${tablaOF("t-of",ofsP(),[["Etapa",r=>esc(r.et),"",r=>r.et],["Engastado",r=>n0(r.v.engaste),"n",r=>r.v.engaste],["En PT",r=>n0(r.v.pt),"n",r=>r.v.pt]])}</section>`}
 
+/* ---------------- LÍDER DEL ÁREA (lo que tenía la Torre detalle) ----------------
+   Backend: D.areas[] (tablero.py). Meta de cada día = lo que faltaba al empezar el día ÷ los días (con su peso: lun–vie 1,
+   sáb 0.25, dom 0.20) que quedaban hasta el cierre de producción, el 31/12, igual para todas las etapas (01–05/01 = revisión). */
+const DSEM=["dom","lun","mar","mié","jue","vie","sáb"],f1=v=>v==null?"—":(+v).toLocaleString("es-PE",{maximumFractionDigits:2});
+function segArea(){return P==="TOT"?"total":P==="MEX"?"mexico":(D.hoy<"2026-12-01"?"nov_":"dic_")+(P==="NAC"?"nac":"exp")}
+function liderArea(aid){const a=(D.areas||[]).find(x=>x.id===aid);if(!a)return"";
+  const S=(a.segmentos||{})[segArea()],tot=P==="TOT"||!S;
+  const Z=tot?{...((a.segmentos||{}).total||{}),meta:a.meta,hecho:a.hecho,falta:a.falta,inicio:a.inicio,fin:a.fin,dias:a.dias,ultimo:a.ultimo,
+    hoy_debe:a.hoy_debe,dias_restantes:a.dias_restantes,peso_restante:a.peso_restante,base_dia:a.base_dia}:S;
+  const dd=Z.dias||[],u=Z.ultimo,pas=dd.filter(f=>!f.en_curso),fut=dd.filter(f=>f.en_curso);
+  // personas que registraron producción ese día (Satélite, distintas) por proyecto; la asistencia (marcaron) solo existe en total
+  const pp=Object.fromEntries((flj(a.etapa,P).dias||[]).map(r=>[r[0],r[3]]));
+  const SB=tot?(a.subs||[]).filter(n=>dd.some(f=>f.sub&&f.sub[n]!=null)):[];
+  const st=r=>r==null?"—":`<span class="ps sem-${semR(r)}">${pc(r)}</span>`;
+  const fil=dd.map((f,i)=>{const w=new Date(f.fecha+"T12:00").getDay();return`<tr class="${f.futuro?"fut":""}"><td>${DSEM[w]} ${dm(f.fecha)}${f.en_curso&&!f.futuro?" <span class='pill bl'>hoy</span>":""}</td>
+    <td class="n">${f1(f.peso)}</td><td class="n"><b>${n0(f.debimos)}</b></td>
+    <td class="n cs sem-${f.futuro||f.en_curso?"gris":sem(f.hicimos,f.debimos)}"><b>${f.futuro?"—":n0(f.hicimos)}</b></td><td class="n">${f.futuro?"—":n0(f.acum)}</td><td>${f.futuro?"—":st(f.pct)}</td>
+    ${SB.map(n=>`<td class="n mut">${n0((f.sub||{})[n])}</td>`).join("")}
+    ${tot?`<td class="n">${n0(f.personas)}</td>`:""}<td class="n">${f.futuro?"—":n0(pp[f.fecha])}</td>
+    ${tot?`<td class="n">${n0(f.und_persona)}</td><td>${f.eficiencia!=null?`<span class="ps sem-${f.eficiencia>=a.eficiencia_meta?"verde":f.eficiencia>=a.eficiencia_meta-.1?"ambar":"rojo"}">${pc(f.eficiencia)}</span>`:"—"}</td>`:""}
+    <td class="n" style="color:${f.brecha<0?"var(--bad)":"var(--good)"}">${f.brecha==null?"—":n0(f.brecha)}</td></tr>`}).join("");
+  const nc=8+SB.length+(tot?3:0),sd=x=>x.reduce((t,f)=>t+(f.debimos||0),0),sh=pas.reduce((t,f)=>t+(f.hicimos||0),0);
+  const xl=tot&&a.excel?`<p class="note">Excel ${esc(a.excel.archivo)}: plan de hoy <b>${n0(a.excel.plan_hoy)}</b>${Object.entries(a.excel.cabecera||{}).filter(([k])=>/meta|pendiente|und/.test(k)).map(([k,v])=>` · ${esc(k)} <b>${n0(v)}</b>`).join("")}</p>`:"";
+  const subT=SB.filter(n=>!/^Listado/.test(n));
+  return`<section class="card"><h2>Líder de ${esc(a.nombre.toLowerCase())} <small>${tot?"total planta":esc(S.nombre)} · cuánto hay que hacer cada día para llegar · lo que tenía la Torre detalle</small></h2>
+   <div class="grid g4">${kpi("Hoy debes hacer",n0(Z.hoy_debe),`= falta ${n0(Z.falta)} ÷ ${f1(Z.peso_restante)} días que quedan hasta el ${dm(Z.fin)}`,"bad")}
+    <div class="kpi sem-${u?sem(u.hicimos,u.debimos):"gris"}"><span>Ayer hiciste</span><b>${u?n0(u.hicimos):"—"}</b><small>debías ${u?n0(u.debimos):"—"}${u&&u.debimos?` · ${pc(div(u.hicimos||0,u.debimos))}`:""}</small></div>
+    ${tot?kpi("Personas ayer",`${n0(u&&u.personas)}${a.personas_necesarias?` <small style="display:inline">/ ${n0(a.personas_necesarias)} nec.</small>`:""}`,`marcaron en el área · ${n0(u&&pp[u.fecha])} registraron producción`)
+         :kpi("Personas ayer",n0(u&&pp[u.fecha]),"registraron producción en este proyecto")}
+    ${tot?kpi("Eficiencia ayer",u&&u.eficiencia!=null?pc(u.eficiencia):"—",`acumulada ${pc(a.eficiencia_acum)} · meta ${pc(a.eficiencia_meta)}`):kpi("Avance",pc(div(Z.hecho,Z.meta)),`${n0(Z.hecho)} de ${n0(Z.meta)}`)}</div>
+   <p class="note">Meta ${n0(Z.meta)} · hecho ${n0(Z.hecho)} · falta <b>${n0(Z.falta)}</b> · del ${dm(Z.inicio)} al ${dm(Z.fin)} · quedan ${n0(Z.dias_restantes)} días (peso ${f1(Z.peso_restante)}) · un día lun–vie = <b>${n0(Z.base_dia)}</b>.
+    Todas las etapas cierran el ${dm(Z.fin)}: del 01/01 al ${dm(FECHA_META())} quedan 5 días para revisar y liberar. Peso del día: lun–vie 1 · sáb 0.25 · dom 0.20 (o el del Excel 05).${a.engaste_china&&tot?` Meta sin los ${n0(a.engaste_china)} que llegan engastados de China.`:""}</p>
+   ${xl}${subT.length?`<p class="note">Desde el 02/11: ${subT.map(n=>`${esc(n)} <b>${n0((a.sub_total||{})[n])}</b>`).join(" · ")}</p>`:""}
+   ${tot&&a.cola?`<p class="note">En cola ahora: <b>${n0(a.cola.cantidad)}</b> und en ${n0(a.cola.contenedores)} ${a.etapa==="SECADO"?"bolsas":"contenedores"} (pantalla de Satélite).</p>`:""}
+   <details open style="margin-top:8px"><summary><b>Día por día: meta del día (lo que faltaba ÷ días que quedaban hasta el ${dm(Z.fin)}), lo hecho y las personas</b></summary>
+   <div class="tw" style="max-height:460px;overflow:auto"><table><thead><tr><th>Día</th><th class="n" title="lun–vie 1 · sáb 0.25 · dom 0.20">Peso</th>
+    <th class="n" title="Lo que faltaba al empezar ese día ÷ los días (con su peso) que quedaban hasta el cierre de producción">Meta del día</th>
+    <th class="n">Hicimos</th><th class="n">Acumulado</th><th>% del día</th>${SB.map(n=>`<th class="n">${esc(n)}</th>`).join("")}
+    ${tot?`<th class="n" title="Asistencia: personas del área que marcaron en el reloj">Personas (asistencia)</th>`:""}<th class="n" title="Personas distintas que registraron producción en Satélite ese día">Personas con producción</th>
+    ${tot?`<th class="n">Und / persona</th><th title="${esc(a.eficiencia_fuente||"")}">Eficiencia</th>`:""}<th class="n">Brecha del día</th></tr></thead>
+   <tbody>${fil||`<tr><td class="empty" colspan="${nc}">Sin datos</td></tr>`}
+    <tr><td colspan="2"><b>Hasta ayer</b></td><td class="n"><b>${n0(sd(pas))}</b></td><td class="n"><b>${n0(sh)}</b></td><td colspan="${nc-4}"></td></tr>
+    <tr><td colspan="2"><b>Desde hoy</b></td><td class="n"><b>${n0(sd(fut))}</b></td><td colspan="${nc-3}" class="mut">= falta ${n0(Z.falta)} (meta ${n0(Z.meta)} − hecho ${n0(Z.hecho)})</td></tr></tbody></table></div></details>
+   <p class="note">Fuente: ${esc(a.fuente||"")}${tot?` · Eficiencia (meta ${pc(a.eficiencia_meta)}): ${esc(a.eficiencia_fuente||"")}`:""}</p></section>`}
+
+/* ---------------- BACKLOG DE TODO EL PROCESO: dónde están las unidades que faltan ----------------
+   Antes de planta: meta sin pedido, pedido sin lote, sin programar, sin dispensar.
+   En planta, por OF: lo que pasó la etapa anterior y aún no pasa la siguiente (lo que una OF hizo de más no compensa otra). */
+function backlogProceso(){const xs=ofsP(),pr=periodos(),m=metaP(P),ped=etp(P,"PEDIDO"),lot=etp(P,"LOTEADO"),V=(o,k)=>+((o.v||{})[k]||0);
+  const pend=fn=>{let u=0,n=0,v7=0;xs.forEach(o=>{const x=fn(o);if(x>0){u+=x;n++;if(o.dias>7)v7++}});return{u,n,v7}};
+  const rit=id=>{const r=rango(id,P,pr.semana[0],pr.semana[1]);return r.v?r.v/7:null};
+  const F=[{t:"Sin pedido",d:"meta que aún no tiene pedido de producción",u:Math.max((m.meta||0)-(ped.uds||0),0),go:"#/requisitos",q:"Comercial",pre:1},
+    {t:"Pedido sin lote",d:`pedido sin OF${lot.lineas_sin_lote?` · ${n0(lot.lineas_sin_lote)} líneas`:""}`,u:lot.falta||0,go:"#/loteo",q:"Planeamiento",pre:1},
+    {t:"Loteado sin programar",d:"OF creada que PCP no programó",...pend(o=>o.et==="LOTEADO"&&!o.prog?o.ped:0),go:"#/pcp",q:"PCP",pre:1},
+    {t:"Programado sin dispensar",d:"OF programada sin materia prima entregada",...pend(o=>o.et==="PROGRAMADO"||(o.et==="LOTEADO"&&o.prog)?o.ped:0),go:"#/dispensado",q:"Almacén de MP",pre:1},
+    {t:"Por engastar",d:"dispensado que falta engastar",...pend(o=>o.disp?o.ped-V(o,"engaste"):0),r:rit("ENGASTE"),go:"#/engaste",q:"Engaste"},
+    {t:"Por acondicionar",d:"engastado que falta acondicionar",...pend(o=>V(o,"engaste")-V(o,"acondicionado")),r:rit("ACONDICIONADO"),go:"#/acondicionado",q:"Acondicionado"},
+    {t:"Por esterilizar",d:"acondicionado que falta esterilizar",...pend(o=>V(o,"acondicionado")-V(o,"esterilizado")),r:rit("ESTERILIZADO"),go:"#/esterilizado",q:"Esterilizado"},
+    {t:"Por ingresar a control de calidad",d:"esterilizado que no ingresó a cuarentena",...pend(o=>V(o,"esterilizado")-V(o,"cc")),r:rit("CC"),go:"#/calidad",q:"Encajado / Producción"},
+    {t:"En cuarentena",d:"ingresó a calidad y falta liberarlo a PT",...pend(o=>V(o,"cc")-V(o,"pt")),r:rit("PT"),go:"#/almacen",q:"Control de calidad"}];
+  const pl=F.filter(f=>!f.pre),tp=pl.reduce((t,f)=>t+f.u,0),ta=F.filter(f=>f.pre).reduce((t,f)=>t+f.u,0),mx=Math.max(...F.map(f=>f.u),1);
+  const dvf=f=>f.r?f.u/f.r:null,peor=pl.filter(f=>f.r).sort((a,b)=>dvf(b)-dvf(a))[0];
+  const fila=f=>{const dv=dvf(f);return`<tr${f===peor?' style="outline:2px solid var(--bad);outline-offset:-2px"':""}><td><a href="${f.go}"><b>${esc(f.t)}</b></a><br><span class="mut">${esc(f.d)}</span></td>
+    <td class="n"><b>${n0(f.u)}</b></td><td style="min-width:120px">${bar(f.u,mx)}</td><td class="n">${f.n!=null?n0(f.n):"—"}</td>
+    <td class="n">${f.v7?`<span class="al">${n0(f.v7)}</span>`:f.n!=null?"0":"—"}</td><td class="n">${f.r?n0(f.r):"—"}</td>
+    <td class="n">${dv!=null?`<b style="color:${dv>7?"var(--bad)":"var(--ink)"}">${f1(Math.round(dv*10)/10)}</b>`:"—"}</td><td>${esc(f.q)}</td></tr>`};
+  const cab=t=>`<tr><th colspan="8" style="background:var(--surface-3)">${t}</th></tr>`;
+  return`<section class="card"><h2>Backlog de todo el proceso <small>${esc(PN[P])} · dónde están hoy las unidades que faltan · clic en una etapa para ver sus OF</small></h2>
+   <div class="grid g4">${kpi("Antes de planta",n0(ta),"sin pedido + sin lote + sin programar + sin dispensar",ta?"bad":"")}${kpi("En planta (en proceso)",n0(tp),"entre engaste y la liberación a PT")}
+    ${peor?kpi("Cuello de botella",esc(peor.t),`${n0(peor.u)} und · ${f1(Math.round(dvf(peor)*10)/10)} días al ritmo de los últimos 7 días`,"bad"):""}${kpi("Entregado a PT",n0(m.vamos),`falta ${n0(m.falta)} de la meta`)}</div>
+   <div class="tw" style="margin-top:10px"><table><thead><tr><th>Dónde espera</th><th class="n">Unidades</th><th></th><th class="n">OF</th><th class="n" title="OF que llevan más de 7 días en su etapa">OF &gt; 7 días</th>
+    <th class="n" title="Promedio diario de los últimos 7 días de la etapa que lo debe procesar">Ritmo por día</th><th class="n" title="Unidades ÷ ritmo por día">Días para vaciarlo</th><th>Responsable</th></tr></thead>
+   <tbody>${cab("Antes de planta")}${F.filter(f=>f.pre).map(fila).join("")}${cab("En planta")}${pl.map(fila).join("")}</tbody></table></div>
+   <p class="note">En planta se cuenta por OF lo que ya pasó la etapa anterior y aún no pasa la siguiente; lo que una OF hizo de más no compensa a otra. «Días para vaciarlo» = unidades ÷ ritmo diario de los últimos 7 días; el recuadro rojo marca la etapa que más tarda en vaciarse (cuello de botella). Fuente: ciclo de vida E2E por OF (Satélite + Kardex).</p></section>`}
+
 /* ---------------- VISTA DIRECTORIO (ejecutiva, imprimible) ---------------- */
 function vDirectorio(){const m=metaP(P),V=(D.como_vamos||{}).veredicto||{},A=D.alerta||{},pr=periodos(),fpt=flj("PT",P),s=semR(fpt.vs_meta_fecha);
   const ets=["ENGASTE","ACONDICIONADO","ESTERILIZADO","CC","PT"],acc=V.acciones||[];
@@ -648,6 +729,7 @@ function vDirectorio(){const m=metaP(P),V=(D.como_vamos||{}).veredicto||{},A=D.a
     <p style="margin:0">${esc(V.mensaje||"")}</p>${A.titulo&&P==="TOT"?`<p class="note">${esc(A.titulo)} · ${esc(A.frase||"")}</p>`:""}</div></div></section>
   <section class="card"><h2>¿Cómo fue ayer y la semana en cada área? <small>real contra la meta de cada día, por proyecto</small></h2>
    ${matrizProyectos(ets,["ayer","semana"])}<p class="note">Verde ≥ 100 % de la meta · ámbar 90–99 % · rojo < 90 % · gris sin meta (control de calidad no tiene meta diaria).</p></section>
+  ${backlogProceso()}
   <div class="grid g2"><section class="card"><h2>Los 3 riesgos principales <small>áreas más atrasadas contra lo debido a hoy</small></h2>
    ${riesgos.map((x,i)=>`<div class="riesgo"><i>${i+1}</i><div><b>${esc(x.nom)}</b> ${ps(x.r,"de lo debido")}<br><span class="mut">Faltan ${n0(x.falta)} para estar al día · últimos 7 días ${n0(x.w.v)} de ${n0(x.w.m)} · responsable: ${esc(quien(x.nom))}</span></div></div>`).join("")||`<div class="empty">Sin riesgos con meta</div>`}</section>
   <section class="card"><h2>Decisiones que se necesitan</h2>
@@ -658,7 +740,7 @@ function vDirectorio(){const m=metaP(P),V=(D.como_vamos||{}).veredicto||{},A=D.a
 function vGlosario(){const G=[["Meta","Producto terminado a entregar a la fecha de la meta vigente (Excel 01.Original de PCP)."],
   ["Entregado","Kardex NI/CCI a los almacenes de PT: lo que control de calidad ya liberó."],
   ["Transferido","Reporte de transferencia PT de Satélite: lo que producción pasó, antes de la liberación de control de calidad."],
-  ["Lo debido / meta del día","Meta del Excel 01.Original repartida por día hábil; «% de lo debido» = real acumulado ÷ meta acumulada a la fecha."],
+  ["Lo debido / meta del día","Meta del día = lo que faltaba de la meta (Excel 01.Original) al empezar el día ÷ los días que quedaban hasta el 31/12, con su peso (lun–vie 1, sáb 0.25, dom 0.20). Todas las etapas cierran el 31/12; del 01 al 05/01 quedan 5 días para revisar y liberar. «% de lo debido» = real acumulado ÷ suma de las metas de cada día a la fecha."],
   ["Semáforo","Verde ≥ 100 % de lo debido · ámbar 90–99 % · rojo < 90 % · gris sin meta. Siempre con su número al lado."],
   ["Proyecto","México = pedido en la lista 86 de Satélite · Exportación = OF que empieza con PE · Nacional = el resto."],
   ["Día de producción","07:00 a 06:59 del día siguiente (el turno noche cuenta en el día en que empezó)."],

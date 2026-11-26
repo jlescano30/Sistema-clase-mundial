@@ -24,6 +24,7 @@ from scm import capacidad, monitor
 
 INICIO = dt.date(2026, 11, 2)       # arranque del plan México (lunes)
 FIN_PT = dt.date(2027, 1, 4)        # último día de producto terminado (entrega 05/01)
+CIERRE_PROD = dt.date(2026, 12, 31)  # todas las etapas cierran el 31/12: del 01 al 05/01 quedan 5 días para revisar y liberar
 LEAD_ENGASTE = 8                    # días calendario entre engaste y PT (probado, acondicionado, esterilizado, encajado); igual que el Directorio
 FOTO_PCP = Path(__file__).resolve().parents[2] / "config" / "directorio_pcp.json"
 DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
@@ -130,9 +131,9 @@ def construir(g: dict, hoy: dt.date) -> dict[str, pd.DataFrame]:
     f["acum_semana_engaste"] = f.engaste.fillna(0).where(cerr, 0).groupby(f.semana).cumsum()
     f["acum_semana_meta"] = f.meta_dia.where(cerr, 0).groupby(f.semana).cumsum()
 
-    # requerido desde hoy: engaste debe terminar LEAD_ENGASTE días antes del último día de PT
-    resto_pt = dias_lv(hoy, FIN_PT, meta)
-    fin_eng = FIN_PT - dt.timedelta(days=LEAD_ENGASTE)
+    # requerido desde hoy: todo el proceso (engaste ... PT) cierra el 31/12; quedan 5 días de revisión antes del 05/01
+    resto_pt = dias_lv(hoy, CIERRE_PROD, meta)
+    fin_eng = CIERRE_PROD
     resto_eng = dias_lv(hoy, fin_eng, meta)
     total = float(meta.meta_dia.sum()) or monitor.META_TOTAL
     mx_total = float(meta.meta_licitacion.sum())
@@ -187,7 +188,7 @@ def mensaje(f: pd.DataFrame, hoy: dt.date, g: dict, c: dict) -> dict:
            f"brecha {_n(float(f[f.estado == 'CERRADO'].meta_dia.sum()) - c['hecho_eng'])}. "
            f"Faltan engastar {_n(c['falta_eng'])} (México {_n(c['mx_total'] - c['hecho_mx'])} + regulares de noviembre "
            f"{_n(c['falta_rn'])} + diciembre {_n(c['reg_dic'])}). "
-           f"Para llegar a {_n(c['total'])} al {FIN_PT:%d/%m} hay que engastar {_n(c['req_eng'])} por día hábil "
+           f"Para llegar a {_n(c['total'])} al {CIERRE_PROD:%d/%m} hay que engastar {_n(c['req_eng'])} por día hábil "
            f"durante {c['dias_eng']} días (hasta el {c['fin_eng']:%d/%m}); hoy el ritmo es {_n(ritmo)} por día.")
 
     rec = []
@@ -215,7 +216,7 @@ def mensaje(f: pd.DataFrame, hoy: dt.date, g: dict, c: dict) -> dict:
             rec.append(f"Cuello de botella aguas abajo: {str(cu.concepto).replace('Personas en ', '')} cubre "
                        f"{_num(cu.cobertura) * 100:.0f} % de la meta; faltan {int(_num(cu.faltan))} personas presentes por día.")
     if c["req_pt"]:
-        rec.append(f"Producto terminado: faltan {_n(c['total'] - c['hecho_pt'])}; hay que encajar {_n(c['req_pt'])} por día hábil hasta el {FIN_PT:%d/%m}.")
+        rec.append(f"Producto terminado: faltan {_n(c['total'] - c['hecho_pt'])}; hay que encajar {_n(c['req_pt'])} por día hábil hasta el {CIERRE_PROD:%d/%m}.")
     hoy_f = f[f.fecha == hoy]
     if len(hoy_f) and _num(hoy_f.engaste.iloc[0]) > 0:
         rec.append(f"Hoy va {_n(hoy_f.engaste.iloc[0])} (dato en curso: el día de Satélite cierra a las 06:59 de mañana).")

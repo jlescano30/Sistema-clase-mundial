@@ -36,6 +36,6 @@ def test_parte_ayer_semana_y_requerido():
     assert h.engaste_ayer == 100_000 and pd.Timestamp(h.fecha_ayer).date() == dt.date(2026, 11, 5)
     assert h.engaste_semana == 400_000 and h.mexico_acumulado == 40_000
     assert f.iloc[3].brecha_acum_engaste == round(4 * 235_688.4 - 400_000, 0) or abs(f.iloc[3].brecha_acum_engaste - (4 * 235_688.4 - 400_000)) < 5
-    assert h.dias_habiles_engaste == 33  # del 06/11 al 27/12 (8 días antes del 04/01), L-V sin feriados
+    assert h.dias_habiles_engaste == 37  # del 06/11 al 31/12 (cierre de producción; 01–05/01 = revisión), L-V sin feriados
     assert "faltaron" in h.mensaje and h.recomendaciones
     assert h.requerido_engaste_dia > h.ritmo_engaste_5d

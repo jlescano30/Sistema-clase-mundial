@@ -186,10 +186,13 @@ def test_plan_por_peso_del_dia_cuadra_con_la_meta():
     assert abs(sum(pl["debimos"][d] for d in pl["futuro"]) - 790_000) < 1e-6
     lun, sab = pl["debimos"][D(2026, 11, 16)], pl["debimos"][D(2026, 11, 21)]
     assert abs(sab / lun - 0.25) < 1e-9
-    assert abs(sum(pl["debimos"][d] for d in pl["dias"] if d < D(2026, 11, 10)) / 1_000_000
-               - sum(pl["peso"][d] for d in pl["dias"] if d < D(2026, 11, 10)) / sum(pl["peso"].values())) < 1e-9
-    i, f = tablero._ventana(8, D(2026, 12, 1), D(2027, 1, 4))   # diciembre: engaste 8 días antes del PT
-    assert (i, f) == (D(2026, 11, 23), D(2026, 12, 27))
+    # meta de cada día pasado = lo que faltaba al empezar el día ÷ los pesos que quedaban hasta el cierre
+    W = sum(pl["peso"].values())
+    assert abs(pl["debimos"][D(2026, 11, 2)] - 1_000_000 / W) < 1e-6
+    assert abs(pl["debimos"][D(2026, 11, 3)] - 900_000 / (W - 1)) < 1e-6          # ya se hicieron 100,000 el 02/11
+    # todas las etapas cierran el 31/12 (5 días de revisión antes del 05/01)
+    assert tablero._ventana_cierre(D(2026, 11, 2), D(2027, 1, 4)) == (D(2026, 11, 2), D(2026, 12, 31))
+    assert tablero._ventana_cierre(D(2026, 12, 1), D(2027, 1, 4)) == (D(2026, 12, 1), D(2026, 12, 31))
 
 
 def test_of_sin_pcp_toma_segmento_del_erp():

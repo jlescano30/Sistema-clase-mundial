@@ -435,17 +435,30 @@ def _ventana(lead: int, ini: dt.date, fin_pt: dt.date) -> tuple[dt.date, dt.date
     return max(parte.INICIO, i if ini > parte.INICIO else parte.INICIO), fin_pt - dt.timedelta(days=lead)
 
 
+def _ventana_cierre(ini: dt.date, fin: dt.date) -> tuple[dt.date, dt.date]:
+    """Todas las etapas (engaste, acondicionado, esterilizado, secado, encajado) trabajan hasta el cierre de producción
+    (31/12): del 01 al 05/01 quedan 5 días para revisar y liberar antes de la entrega."""
+    return max(parte.INICIO, ini), min(fin, parte.CIERRE_PROD)
+
+
 def _plan(meta: float, real: dict, ini: dt.date, fin: dt.date, hoy: dt.date, pesos: dict) -> dict:
-    """Reparte la meta por peso del día. Pasado: meta × peso ÷ Σ pesos de la ventana. Desde hoy: falta × peso ÷ Σ pesos
-    que quedan (falta = meta − hecho hasta ayer), así hecho + lo que queda por hacer = meta."""
+    """Meta de cada día = lo que faltaba al empezar ese día ÷ los días (con su peso) que quedaban hasta el cierre.
+    Así la meta de cada día pasado es la que tocaba ese día con el atraso que había; desde hoy, falta × peso ÷ Σ pesos
+    que quedan (falta = meta − hecho hasta ayer), y hecho + lo que queda por hacer = meta."""
     dias = [ini + dt.timedelta(days=k) for k in range((fin - ini).days + 1)] if fin >= ini else []
     w = {d: _peso(d, pesos) for d in dias}
-    W = sum(w.values())
     hecho = sum(v for d, v in real.items() if ini <= d < hoy and d <= fin)
     fut = [d for d in dias if d >= hoy]
     wf = sum(w[d] for d in fut)
     falta = max(0.0, meta - hecho)
-    deb = {d: (meta * w[d] / W if W else 0.0) if d < hoy else (falta * w[d] / wf if wf else 0.0) for d in dias}
+    deb, antes, resto = {}, 0.0, sum(w.values())
+    for d in dias:
+        if d < hoy:
+            deb[d] = max(0.0, meta - antes) * w[d] / resto if resto else 0.0
+            antes += real.get(d) or 0.0
+            resto -= w[d]
+        else:
+            deb[d] = falta * w[d] / wf if wf else 0.0
     return {"dias": dias, "peso": w, "debimos": deb, "hecho": hecho, "falta": falta, "futuro": fut, "peso_restante": wf,
             "base_dia": (falta / wf) if wf else None}
 
@@ -1208,7 +1221,8 @@ def _flujo(areas: list, viv: dict, hoy: dt.date) -> dict:
                 fila["meta_hoy"] = round(sum(hd)) if hd else None
                 fila["avance"] = (fila["real_acum"] / fila["meta"]) if fila["meta"] else None
                 fila["vs_meta_fecha"] = (fila["real_acum"] / fila["meta_acum"]) if fila["meta_acum"] else None
-            # serie diaria (una sola fuente para el gráfico y la tabla día × proyecto de cada caja): [fecha, real, meta]
+            # serie diaria (una sola fuente para el gráfico y la tabla día × proyecto de cada caja):
+            # [fecha, real, meta, personas]; personas = personas distintas que registraron producción ese día (sin nombres)
             deb = {}
             for x in segs:
                 for f in x.get("dias", []):
@@ -1216,7 +1230,8 @@ def _flujo(areas: list, viv: dict, hoy: dt.date) -> dict:
             dias_fl, d = [], FLUJO_DESDE
             while d <= hoy:
                 v = s.get(d)
-                dias_fl.append([str(d), round(v[0]) if v else None, round(deb[str(d)]) if deb.get(str(d)) else None])
+                dias_fl.append([str(d), round(v[0]) if v else None, round(deb[str(d)]) if deb.get(str(d)) else None,
+                                (v[1] or None) if v else None])
                 d += dt.timedelta(days=1)
             fila["dias"] = dias_fl
             if pid == "TOT" and a:
@@ -1350,7 +1365,7 @@ def datos(g: dict, generado: str = "") -> dict:
                 if _num(x.hicimos) and not r.get(d):
                     r[d] = float(x.hicimos)
         std = upd.get(a["proceso"])
-        ini, fin = _ventana(a["lead"], parte.INICIO, parte.FIN_PT)
+        ini, fin = _ventana_cierre(parte.INICIO, parte.CIERRE_PROD)   # todas las etapas hasta el 31/12
         # engaste: lo que llega engastado de China (01.Original, 2,350,000, todo de México) no se engasta en Perú
         china = float(mt.get("engaste_china") or 0) if a["id"] == "engaste" else 0.0
         meta_a = META["total"] - china
@@ -1393,7 +1408,7 @@ def datos(g: dict, generado: str = "") -> dict:
         # combo México / nacional / exportación: mismo cálculo con la meta y el avance (por OF) de cada segmento
         segs = {"total": _resumen_plan("Total (todo)" + (" − engaste China" if china else ""), meta_a, pl, r, hoy)}
         for sid, nombre, s_segs, s_ini, s_fin in SEGMENTOS:
-            si, sf = _ventana(a["lead"], s_ini, s_fin)
+            si, sf = _ventana_cierre(s_ini, s_fin)
             rs2 = {}
             for k in s_segs:
                 for d, v in seg_real.get(a["etapa"], {}).get(k, {}).items():
