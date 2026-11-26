@@ -55,7 +55,8 @@ MENU = ("Soy *Wilson*, de la Torre de Control. Pregúntame, por ejemplo:\n"
         "• ¿Qué hacemos para cumplir? / dame sugerencias\n"
         "• Ciclo de México (pedido → lote → PCP → dispensado → … → PT)\n"
         "• ¿Cuánto falta lotear de México y por qué? / ¿qué materia prima falta?\n"
-        "• Clave 060.841.0882 (todo el ciclo de una clave)")
+        "• Clave 060.841.0882 (todo el ciclo de una clave)\n"
+        "Respondo corto. Para ver todo, empieza con «detalle», por ejemplo: detalle engaste.")
 RX_CLAVE = re.compile(r"\b(\d{3}\.\d{3}\.\d{4})\b|\bclave\s+([0-9.]{3,12})")
 # etapa del flujo por proyecto (Directorio › «Flujo de producción por proyecto»)
 FLUJO = {"engaste": "ENGASTE", "acondicionado": "ACONDICIONADO", "esterilizado": "ESTERILIZADO", "secado": "SECADO", "pt": "PT",
@@ -158,6 +159,130 @@ def _claves_proceso(nombre: str) -> tuple:
         if any(c.strip() in t for c in cl):
             return tuple(c for c in cl)
     return tuple(w for w in t.split() if len(w) > 3)
+
+
+# ------------------------------------------------------------------ respuesta corta (por defecto) o detalle
+DETALLE = (" detalle", "desglose", "completo", " todo ", "por turno", "por planta", "explica", " mas info", " amplia")
+
+
+def _detalle(q: str) -> bool:
+    """El usuario pide el detalle completo (turnos, plantas, proyectos, fuente)."""
+    return any(k in q for k in DETALLE)
+
+
+def _periodo(q: str) -> str | None:
+    """Qué periodo pregunta: ayer, hoy, semana o acumulado; None = no lo dice (se responde ayer + acumulado)."""
+    if any(k in q for k in (" ayer", "anoche", "ultimo dia", "dia anterior")):
+        return "ayer"
+    if any(k in q for k in (" hoy", "ahora", "en curso", "hasta el momento", "esta manana", "este turno")):
+        return "hoy"
+    if any(k in q for k in ("semana", "7 dias", "siete dias")):
+        return "semana"
+    if any(k in q for k in ("acumul", "llevamos", "vamos", "total", "desde el", "en lo que va", " mes")):
+        return "acum"
+    return None
+
+
+def _pie(nombre: str) -> str:
+    return f"\n_Escribe «detalle {nombre.split(' (')[0].lower()}» para ver turnos, proyectos y ritmo._"
+
+
+def _productividad(d: dict, area: str) -> str:
+    """Unidades por persona: unidades del día ÷ personas que registraron producción (Satélite). Periodos: Σ und ÷ Σ personas."""
+    nombre = AREAS[area][0]
+    e = _etapa_flujo(d, FLUJO.get(area))
+    hoy = d.get("hoy")
+    rows = [r for r in (((e or {}).get("proyectos") or {}).get("TOT") or {}).get("dias", [])
+            if len(r) > 3 and r[1] and r[3] and r[0] < hoy]
+    if not rows:
+        return f"No tengo personas registradas en {nombre.lower()} para calcular la productividad."
+    ay = rows[-1]
+    lv = [r for r in rows if dt.date.fromisoformat(r[0]).weekday() < 5][-5:]
+    p5 = sum(r[1] for r in lv) / sum(r[3] for r in lv) if lv else None
+    return (f"Productividad de {nombre.split(' (')[0].lower()} ayer ({_dm(ay[0])}): *{_n(ay[1] / ay[3])}* und por persona "
+            f"({_n(ay[1])} ÷ {ay[3]} personas)." + (f" Promedio de los últimos 5 días lun–vie: {_n(p5)}." if p5 else "")
+            + _pie(nombre))
+
+
+def _corta_area(d: dict, area: str, q: str) -> str:
+    """Respuesta precisa a lo que se preguntó (1–2 líneas) con los mismos números del tablero."""
+    if "productiv" in q or "por persona" in q:
+        return _productividad(d, area)
+    nombre = AREAS[area][0]
+    a = next((x for x in d.get("areas", []) if x.get("id") == area), {}) or {}
+    dias, hoy = _dias_area(d, area), d.get("hoy")
+    cerr = [f for f in dias if f["fecha"] < hoy and f.get("hicimos") is not None]
+    ayer, hoyf = (cerr[-1] if cerr else None), next((f for f in dias if f["fecha"] == hoy), None)
+    acum, meta = sum(f.get("hicimos") or 0 for f in dias), a.get("meta")
+    D = (d.get("directorio") or {}).get("dias") or []
+    per = _periodo(q)
+    lin = []
+    if per in ("ayer", None) and ayer:
+        e = (next((x for x in D if x["fecha"] == ayer["fecha"]), {}).get("etapas") or {}).get(area, {})
+        deb = ayer.get("debimos") or e.get("plan")
+        lin.append(f"{nombre} ayer ({_dm(ayer['fecha'])}): *{_n(ayer['hicimos'])}*"
+                   + (f" de una meta de {_n(deb)} ({_p(ayer['hicimos'] / deb)})" if deb else "")
+                   + (f", con {e['personas']} personas" if e.get("personas") else "") + ".")
+    if per == "hoy":
+        lin.append(f"{nombre} hoy ({_dm(hoy)}): *{_n((hoyf or {}).get('hicimos') or 0)}* hasta ahora"
+                   + (f"; la meta del día es {_n(a['hoy_debe'])}" if a.get("hoy_debe") else "") + ".")
+    if per == "semana":
+        u7 = cerr[-7:]
+        h7, d7 = sum(f["hicimos"] or 0 for f in u7), sum(f.get("debimos") or 0 for f in u7)
+        if u7:
+            lin.append(f"{nombre} últimos 7 días ({_dm(u7[0]['fecha'])}–{_dm(u7[-1]['fecha'])}): *{_n(h7)}*"
+                       + (f" de {_n(d7)} ({_p(h7 / d7)})" if d7 else "") + ".")
+    if per in ("acum", None):
+        falta = max(0, (meta or 0) - acum) if meta else None
+        lin.append(f"Desde el 02/11 llevamos *{_n(acum)}*" + (f" de {_n(meta)} ({_p(acum / meta)})" if meta else "")
+                   + (f"; faltan {_n(falta)}: hay que hacer {_n(a['base_dia'])} por día lun–vie hasta el {_dm(a.get('fin'))}"
+                      if falta and a.get("base_dia") else "") + ".")
+    return ("\n".join(lin) or f"No tengo datos de {nombre.lower()} para ese periodo.") + _pie(nombre)
+
+
+def _corta_area_proyecto(d: dict, etapa: str, proy: str, q: str) -> str:
+    e = _etapa_flujo(d, FLUJO.get(etapa))
+    if not e:
+        return "No tengo el flujo por proyecto en este momento (sin conexión a Satélite)."
+    f, per, nom = (e.get("proyectos") or {}).get(proy) or {}, _periodo(q), f"{e['nombre']} · {NOM_PROY[proy]}"
+    dias = {x[0]: x for x in f.get("dias") or []}
+    ay = (_flujo(d).get("ayer"))
+    lin = []
+    if per in ("ayer", None):
+        m = (dias.get(ay) or [None, None, None])[2]
+        lin.append(f"{nom} ayer: *{_n(f.get('real_ayer'))}*" + (f" de una meta de {_n(m)}" if m else "")
+                   + (f", con {f['personas_ayer']} personas" if f.get("personas_ayer") else "") + ".")
+    if per == "hoy":
+        lin.append(f"{nom} hoy: *{_n(f.get('real_hoy') or 0)}* hasta ahora" + (f"; meta del día {_n(f['meta_hoy'])}" if f.get("meta_hoy") else "") + ".")
+    if per in ("acum", "semana", None):
+        lin.append(f"{nom} desde el {_dm(_flujo(d).get('desde'))}: *{_n(f.get('real_acum'))}*"
+                   + (f" de {_n(f['meta'])} ({_p(f.get('avance'))})" if f.get("meta") else "")
+                   + (f"; vamos al {_p(f['vs_meta_fecha'])} de lo que tocaba a la fecha" if f.get("vs_meta_fecha") is not None else "") + ".")
+    return "\n".join(lin) + f"\n_Escribe «detalle {e['nombre'].lower()} {NOM_PROY[proy].lower()}» para ver más._"
+
+
+def _corta_personas(d: dict) -> str:
+    D = (d.get("directorio") or {}).get("dias") or []
+    f = next((x for x in reversed(D) if any((e or {}).get("personas") for e in x.get("etapas", {}).values())), None)
+    if not f:
+        return "No tengo la asistencia de hoy (sin conexión a Satélite)."
+    nom = dict((k, v[0].split(" (")[0]) for k, v in AREAS.items())
+    return (f"Personas que marcaron el {_dm(f['fecha'])}: "
+            + " · ".join(f"{nom[k]} *{e['personas']}*" for k, e in f["etapas"].items() if e.get("personas"))
+            + ".\n_Escribe «detalle personas» para ver turnos y quiénes registraron producción._")
+
+
+def _corta_cumplir(d: dict) -> str | None:
+    v = ((d.get("como_vamos") or {}).get("veredicto")) or {}
+    m = d.get("meta") or {}
+    if not v.get("mensaje") or not m.get("total"):
+        return None
+    eng = next((a for a in d.get("areas", []) if a.get("id") == "engaste"), {}) or {}
+    return ((f"*Sí vamos a cumplir.* " if v.get("cumple") else "*Al ritmo actual no llegamos.* ")
+            + f"Entregado a PT {_n(m.get('entregado'))} de {_n(m['total'])} ({_p(m.get('entregado', 0) / m['total'])}). "
+            + (f"Engaste debe hacer {_n(eng['base_dia'])} por día lun–vie hasta el {_dm(eng.get('fin'))} y el ritmo es {_n(eng.get('ritmo'))}."
+               if eng.get("base_dia") and eng.get("ritmo") else v["mensaje"])
+            + "\n_Escribe «detalle cómo vamos» para ver las acciones y quién responde._")
 
 
 # ------------------------------------------------------------------ respuestas exactas sobre el tablero
@@ -394,7 +519,7 @@ def intencion(pregunta: str) -> tuple[str, str | None]:
     if any(k in q for k in (" maquina", "inoperativ", "parada")):
         return "maquinas", None
     if any(k in q for k in ("persona", "asistenc", "operari", "trabajador", "cuantos hay", "gente")) and \
-            not any(k in q for k in ("necesit", "falta", "requier")):
+            not any(k in q for k in ("necesit", "falta", "requier", "productiv", "por persona")):
         return "personas", None
     m = RX_CLAVE.search(q)
     if m:
@@ -418,6 +543,8 @@ def intencion(pregunta: str) -> tuple[str, str | None]:
     for a, (_, cl) in AREAS.items():
         if any(k in q for k in cl):
             return "area", a
+    if "productiv" in q or "por persona" in q:
+        return "area", "engaste"   # sin etapa: el cuello de botella
     if any(k in q for k in CUMPLIR):
         return "cumplir", None
     return "ia", None
@@ -454,14 +581,15 @@ def responder(pregunta: str, d: dict | None, g: dict | None = None) -> tuple[str
         return _resp_lideres(q, responsables()), it, "reglas"
     if not d:
         return "La Torre no tiene conexión con Satélite en este momento. Intenta en unos minutos.", it, "reglas"
+    det = _detalle(q)   # por defecto la respuesta corta; «detalle …» trae todo
     if it == "area":
-        return _resp_area(d, arg, q), it, "reglas"
+        return (_resp_area(d, arg, q) if det else _corta_area(d, arg, q)), it, "reglas"
     if it == "componentes":
         return _resp_componentes(d, q), it, "reglas"
     if it == "personas":
-        return _resp_personas(d), it, "reglas"
+        return (_resp_personas(d) if det else _corta_personas(d)), it, "reglas"
     if it == "area_proyecto":
-        return _resp_area_proyecto(d, *arg.split("|")), it, "reglas"
+        return (_resp_area_proyecto(d, *arg.split("|")) if det else _corta_area_proyecto(d, *arg.split("|"), q)), it, "reglas"
     if it == "flujo":
         return _resp_flujo(d), it, "reglas"
     if it == "ciclo":
@@ -476,7 +604,7 @@ def responder(pregunta: str, d: dict | None, g: dict | None = None) -> tuple[str
         return _resp_maquinas(d), it, "reglas"
     from scm import agente
     if it == "cumplir":
-        t = agente.texto_como_vamos(d)
+        t = agente.texto_como_vamos(d) if det else (_corta_cumplir(d) or agente.texto_como_vamos(d))
         if t:
             return t, it, "reglas"
     # pregunta abierta: asistente de la Torre (IA con herramientas o reglas), sin nombres de personas

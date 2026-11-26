@@ -36,8 +36,12 @@ def test_intenciones():
 
 def test_respuestas_con_los_numeros_del_tablero(monkeypatch):
     monkeypatch.setattr(wilson, "responsables", lambda: RESP)
-    t, it, modo = wilson.responder("¿Cuántos engastes vamos?", D)
-    assert modo == "reglas" and "*110*" in t and "Planta 1 · turno 1: 60" in t and "58 personas" in t
+    t, it, modo = wilson.responder("¿Cuántos engastes vamos?", D)        # corto: solo el acumulado
+    assert modo == "reglas" and "*110*" in t and "Planta 1" not in t and "detalle engaste" in t and len(t.splitlines()) <= 3
+    t, _, _ = wilson.responder("¿cuánto se engastó ayer?", D)            # corto: solo ayer
+    assert "ayer (19/11): *100*" in t and "58 personas" in t and "llevamos" not in t
+    t, _, _ = wilson.responder("detalle de engaste", D)                   # detalle: todo
+    assert "*110*" in t and "Planta 1 · turno 1: 60" in t and "58 personas" in t
     t, _, _ = wilson.responder("quien es el responsable de engaste noche", D)
     assert "John Trujillo" in t and "Luis" not in t
     t, _, _ = wilson.responder("líder de engaste", D)
@@ -114,7 +118,9 @@ def test_flujo_por_proyecto():
     assert it("resumen del flujo")[0] == "flujo" and it("dame sugerencias")[0] == "sugerencias"
     assert it("¿Cuánto PT llevamos de México?") == ("componentes", "mexico")
     t, _, _ = wilson.responder("cuanto engaste de mexico", d)
-    assert "*600* de 2,000" in t and "30" in t and "Exportación 300" in t
+    assert "*600* de 2,000" in t and "30 personas" in t and "Exportación 300" not in t
+    t, _, _ = wilson.responder("detalle engaste de mexico", d)
+    assert "*600* de 2,000" in t and "Exportación 300" in t
     t, _, _ = wilson.responder("resumen del flujo", d)
     assert "*1,000*" in t and "600 / 300 / 100" in t
 
@@ -145,3 +151,17 @@ def test_conector_socket_sin_sdk(monkeypatch):
     assert ws.tenant_valido("unilene") and not ws.tenant_valido("otro") and ws.tenant_valido(None)
     monkeypatch.delenv("CLIENT_ID", raising=False)
     assert ws.probar() == 2                                                                             # faltan variables
+
+
+def test_productividad_por_persona():
+    """Productividad = unidades del día ÷ personas que registraron; varios días = Σ und ÷ Σ personas."""
+    d = dict(D)
+    d["directorio"] = dict(D["directorio"], flujo={"desde": "2026-11-01", "etapas": [
+        {"id": "ENGASTE", "nombre": "Engaste", "proyectos": {"TOT": {"dias": [
+            ["2026-11-17", 100_000, 180_000, 50], ["2026-11-18", 90_000, 180_000, 45], ["2026-11-19", 120_000, 180_000, 48],
+            ["2026-11-20", 5_000, 200_000, 10]]}}}]})
+    assert wilson.intencion("¿cuál es la productividad?") == ("area", "engaste")
+    assert wilson.intencion("productividad por persona de acondicionado") == ("area", "acondicionado")
+    t, _, _ = wilson.responder("¿cuál es la productividad de engaste?", d)
+    assert "*2,500* und por persona" in t and "120,000 ÷ 48" in t          # ayer 19/11 (hoy 20/11 en curso no cuenta)
+    assert "2,168" in t                                                    # (100+90+120) mil ÷ (50+45+48)

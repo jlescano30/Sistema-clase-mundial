@@ -268,7 +268,7 @@ function barras(series,{alto=250,plan=true}={}){ // series [{x,f,v,plan,curso}]
   const W=Math.max(series.length*48,360),H=alto,top=30,base=H-24,mx=Math.max(...series.map(s=>Math.max(s.v||0,plan?s.plan||0:0)),1)*1.1;
   const y=v=>base-(v/mx)*(base-top),bw=(W-8)/series.length;let g="",path="",prevP=null,hoyP=null,lastL=-9;
   series.forEach((s,i)=>{const x=4+i*bw,cx=x+bw/2,st=plan&&s.plan&&!s.curso?sem(s.v,s.plan):"gris",v=s.v||0,yv=y(v);
-    const tip=`${s.x}${s.curso?" (en curso)":""}: real ${n0(s.v)}`+(plan&&s.plan?` · meta ${n0(s.plan)} · diferencia ${(v-s.plan>=0?"+":"")+n0(v-s.plan)} · ${pc(v/s.plan)}`:"")+(s.p?` · ${n0(s.p)} personas registraron`:"");
+    const tip=`${s.x}${s.curso?" (en curso)":""}: real ${n0(s.v)}`+(plan&&s.plan?` · meta ${n0(s.plan)} · diferencia ${(v-s.plan>=0?"+":"")+n0(v-s.plan)} · ${pc(v/s.plan)}`:"")+(s.p?` · ${n0(s.p)} personas · ${n0(v/s.p)} und por persona`:"");
     g+=`<rect x="${(x+bw*.16).toFixed(1)}" y="${yv.toFixed(1)}" width="${(bw*.68).toFixed(1)}" height="${(base-yv).toFixed(1)}" rx="3" fill="${COLS[st]}" opacity="${s.curso?.5:1}"/>`;
     if(plan&&s.plan){const yp=y(s.plan);path+=(prevP===null?"M":"L")+`${x.toFixed(1)} ${yp.toFixed(1)} H${(x+bw).toFixed(1)} `;
       const ult=i===series.length-1;
@@ -523,6 +523,31 @@ function vProduccion(){const cajas=cajasProd();
   <section class="card"><h2>Semana por área <small>${esc(PN[P])} · real contra la meta de cada día</small></h2>
    ${matrizProyectos(["ENGASTE","ACONDICIONADO","ENSACHETADO","ESTERILIZADO","SECADO","CC","PT"],["semana"])}</section>`}
 
+/* ---------------- PRODUCTIVIDAD: unidades del día ÷ personas de ese día ----------------
+   Personas = las que registraron producción en Satélite (engaste, acondicionado, ensachetado). Donde Satélite no registra
+   personas (esterilizado, secado) se usa la asistencia del área (marcaron). Periodos: Σ unidades ÷ Σ personas (nunca promedio de %). */
+function prodDias(eid,pid=P){let fuente="personas que registraron producción en Satélite";
+  let rows=(flj(eid,pid).dias||[]).filter(r=>r[0]<=D.hoy).map(([f,v,m,p])=>({f,v,m,p}));
+  if(!rows.some(r=>r.p)&&pid==="TOT"){const a=(D.areas||[]).find(x=>x.id==={ESTERILIZADO:"esterilizado",SECADO:"secado"}[eid]);
+    if(a){const mp=Object.fromEntries((a.dias||[]).map(x=>[x.fecha,x.personas]));rows=rows.map(r=>({...r,p:mp[r.f]}));fuente="asistencia del área (personas que marcaron)"}}
+  return{rows:rows.filter(r=>r.v!=null&&r.p).map(r=>({...r,u:r.v/r.p})),fuente}}
+const prodDe=xs=>{const v=xs.reduce((t,r)=>t+r.v,0),p=xs.reduce((t,r)=>t+r.p,0);return p?v/p:null};
+function productividad(eid,titulo){const{rows,fuente}=prodDias(eid),cerr=rows.filter(r=>r.f<D.hoy);
+  if(!cerr.length)return`<section class="card"><h2>Productividad de ${esc(titulo.toLowerCase())} <small>unidades por persona y día</small></h2><div class="empty">Satélite no registra personas en esta etapa${P!=="TOT"?" para este proyecto":""}: no se puede calcular la productividad.</div></section>`;
+  const ay=cerr[cerr.length-1],u7=cerr.slice(-7),lv=cerr.filter(r=>{const w=new Date(r.f+"T12:00").getDay();return w>0&&w<6}),u5=lv.slice(-5);
+  const p7=prodDe(u7),p5=prodDe(u5),mej=lv.reduce((a,r)=>!a||r.u>a.u?r:a,null),x=flj(eid,P),mh=x.meta_hoy;
+  const necProd=mh&&ay.p?mh/ay.p:null,necPers=mh&&p5?Math.ceil(mh/p5):null,hoy=rows.find(r=>r.f===D.hoy);
+  const sc=v=>v==null?"":v>=p5*1.0?"good":v<p5*.85?"bad":"";
+  return`<section class="card"><h2>Productividad de ${esc(titulo.toLowerCase())} <small>${esc(PN[P])} · unidades del día ÷ personas de ese día · ${esc(fuente)}</small></h2>
+   <div class="grid g6">${kpi("Ayer",n0(ay.u)+" <small style='display:inline'>und/pers.</small>",`${n0(ay.v)} ÷ ${n0(ay.p)} personas (${dm(ay.f)})`,sc(ay.u))}
+    ${hoy?kpi("Hoy en curso",n0(hoy.u),`${n0(hoy.v)} ÷ ${n0(hoy.p)} personas · el día no termina`):kpi("Hoy en curso","—","sin registro aún")}
+    ${kpi("Últimos 7 días",n0(p7),"Σ unidades ÷ Σ personas")}${kpi("Promedio lun–vie (5 días)",n0(p5),"base para calcular personas")}
+    ${kpi("Mejor día lun–vie",mej?n0(mej.u):"—",mej?`${dm(mej.f)} · ${n0(mej.v)} ÷ ${n0(mej.p)} personas`:"")}
+    ${mh?kpi("Para la meta de hoy",necPers?`${n0(necPers)} <small style='display:inline'>personas</small>`:"—",`meta ${n0(mh)} ÷ ${n0(p5)} und/pers. · o ${n0(necProd)} und/pers. con las ${n0(ay.p)} personas de ayer`,necPers&&necPers>ay.p?"bad":"good"):kpi("Meta de hoy","—","sin meta del día")}</div>
+   <h3>Unidades por persona cada día <small class="mut">(debajo de cada día, las personas)</small></h3>
+   ${barras(cerr.slice(-31).map(r=>({x:dm(r.f),v:Math.round(r.u),p:r.p})),{plan:false})}
+   <p class="note">Productividad = unidades del día ÷ personas de ese día. Para varios días se suma todo y se divide (Σ unidades ÷ Σ personas), no se promedian los días. Sábado y domingo trabajan menos personas y horas: compara lun–vie con lun–vie. «Para la meta de hoy» = meta del día (lo que falta ÷ días hasta el 31/12) ÷ productividad promedio lun–vie.</p></section>`}
+
 /* ---------------- ENGASTE ---------------- */
 /* Plantilla única de cada caja: 1 KPIs con semáforo · 2 gráfico diario · 3 tabla día × proyecto · 4 ¿por qué falta? · 5 detalle · 6 fuente */
 function plantilla({id,eid,titulo,sub,kpisExtra="",arriba="",lider=[],porque="",detalle="",fuente=""}){
@@ -530,6 +555,7 @@ function plantilla({id,eid,titulo,sub,kpisExtra="",arriba="",lider=[],porque="",
   ${franjaProceso(id)}
   <section class="card"><h2>${titulo} <small>${esc(PN[P])} · ${sub}</small></h2>${kpisEtapa(eid)}${kpisExtra}
    <h3>${titulo} por día · ${esc(PN[P])}</h3>${barras(serieFl(eid))}</section>
+  ${eid==="CC"||eid==="PT"?"":productividad(eid,titulo)}
   <section class="card"><h2>${titulo} acumulado desde el 01/11 <small>${esc(PN[P])} · real acumulado contra la meta acumulada de cada día</small></h2>${curvaAcum(filasAcum(eid))}
    <details open style="margin-top:10px"><summary><b>Día por día con acumulado y brecha</b></summary>${tablaAcum(eid)}</details></section>
   ${arriba}
@@ -594,7 +620,7 @@ function vAreaGen({id,eid,titulo,sub,sec,ofsFn,col,nota,re,lider=[]}){const xs=o
      ${kpi("Personas ayer",n0(flj(eid,P).personas_ayer),flj(eid,"TOT").meta_personas?`necesarias ${n0(flj(eid,"TOT").meta_personas)}`:"registraron producción")}</div>
      ${nota?`<p class="note">${nota}</p>`:""}`,
    porque:`<section class="card"><h2>¿Por qué falta? <small>OF en esta etapa o esperándola · días de espera</small></h2>${tablaOF("t-"+id,xs,[[titulo.split(" ")[0],r=>n0(r.v[col]),"n",r=>r.v[col]],["Avance",r=>`<div style="min-width:90px">${bar(r.v[col],r.ped)}</div>`,"",r=>div(r.v[col],r.ped)]])}</section>`,
-   detalle:sec?`<section class="card"><h2>${sec[1]} por día <small>${esc(PN[P])}</small></h2>${barras(serieFl(sec[0]))}</section>`:"",
+   detalle:sec?`<section class="card"><h2>${sec[1]} por día <small>${esc(PN[P])}</small></h2>${barras(serieFl(sec[0]))}</section>${sec[0]==="PT"?"":productividad(sec[0],sec[1].split(" (")[0])}`:"",
    fuente:fuenteCuadre(sec?[eid,sec[0]]:[eid],re)})}
 const vAcond=()=>vAreaGen({id:"acondicionado",eid:"ACONDICIONADO",titulo:"Acondicionado",sub:"enrollado, sobre neumático y ensachetado · Satélite, acondicionado digitador",
   sec:["ENSACHETADO","Ensachetado (mesas 101–103)"],lider:["acondicionado"],ofsFn:xs=>xs.filter(o=>o.et==="ENGASTE"||o.et==="ACONDICIONADO"),col:"acondicionado",re:/acondicion|enroll|sellad|ensachet/i,
