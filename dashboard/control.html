@@ -145,6 +145,9 @@ td.cs{background:var(--sem-bg)}td.cs b{color:var(--sem)}td.cs small{display:bloc
 .mod.on{outline:3px solid var(--brand);outline-offset:-1px}.mods.mini .mod{padding:10px 12px 9px}.mods.mini .mv{font-size:21px}
 svg.ch .lr{fill:none;stroke:var(--blue);stroke-width:2.5}svg.ch .lm{fill:none;stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}svg.ch .ar{fill:rgba(26,86,196,.10)}
 tr.fut td{color:var(--muted);background:var(--surface-2)}
+:root{--finde:#8b5cf6}svg.ch .fd{fill:rgba(139,92,246,.07)}svg.ch text.fdt{fill:var(--finde);font-weight:700}
+svg.ch text.pu{font-size:10px;font-weight:800;fill:var(--blue)}svg.ch text.pu.fdt{fill:var(--finde)}
+.leg i.fdl{background:rgba(139,92,246,.25);border:1px solid var(--finde)}
 svg.ch text.lb{font-size:11px;font-weight:800}svg.ch text.pl{font-size:10px;font-weight:700;fill:var(--ink-2)}
 .semleg{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center}
 details.fc{margin-top:0}details.fc ul{margin:8px 0;padding-left:18px;font-size:12.5px;color:var(--ink-2)}
@@ -262,14 +265,17 @@ const ps=(r,txt)=>{const s=semR(r);return`<span class="ps sem-${s}" title="Semá
 const COLS={verde:"var(--good)",ambar:"var(--warn)",rojo:"var(--bad)",gris:"var(--s1)"};
 const nk=v=>v==null?"":Math.abs(v)>=1e6?(v/1e6).toFixed(2).replace(/\.?0+$/,"")+" M":Math.round(v).toLocaleString("es-PE");
 /* Gráfico diario: barra con el NÚMERO encima, color por semáforo, meta del día = línea roja punteada con su valor */
-function barras(series,{alto=250,plan=true}={}){ // series [{x,f,v,plan,curso}]
+const esFinde=f=>!!f&&[0,6].includes(new Date(f+"T12:00").getDay());
+function barras(series,{alto=250,plan=true,finde=false,prod=true}={}){ // series [{x,f,v,plan,curso,p}] · p = personas del día
   if(!series.length||!series.some(s=>s.v!=null))return`<div class="empty">Sin datos para este periodo (el área no registró producción o no hay conexión).</div>`;
-  const hp=series.some(s=>s.p),HT=alto+(hp?14:0);
+  const hp=series.some(s=>s.p),hu=hp&&prod,HT=alto+(hp?14:0)+(hu?14:0);
   const W=Math.max(series.length*48,360),H=alto,top=30,base=H-24,mx=Math.max(...series.map(s=>Math.max(s.v||0,plan?s.plan||0:0)),1)*1.1;
   const y=v=>base-(v/mx)*(base-top),bw=(W-8)/series.length;let g="",path="",prevP=null,hoyP=null,lastL=-9;
   series.forEach((s,i)=>{const x=4+i*bw,cx=x+bw/2,st=plan&&s.plan&&!s.curso?sem(s.v,s.plan):"gris",v=s.v||0,yv=y(v);
     const tip=`${s.x}${s.curso?" (en curso)":""}: real ${n0(s.v)}`+(plan&&s.plan?` · meta ${n0(s.plan)} · diferencia ${(v-s.plan>=0?"+":"")+n0(v-s.plan)} · ${pc(v/s.plan)}`:"")+(s.p?` · ${n0(s.p)} personas · ${n0(v/s.p)} und por persona`:"");
-    g+=`<rect x="${(x+bw*.16).toFixed(1)}" y="${yv.toFixed(1)}" width="${(bw*.68).toFixed(1)}" height="${(base-yv).toFixed(1)}" rx="3" fill="${COLS[st]}" opacity="${s.curso?.5:1}"/>`;
+    const we=esFinde(s.f);if(we)g+=`<rect x="${x.toFixed(1)}" y="${top-6}" width="${bw.toFixed(1)}" height="${(HT-top+6).toFixed(1)}" class="fd"/>`;
+    const fill=finde?(we?"var(--finde)":"var(--blue)"):COLS[st];
+    g+=`<rect x="${(x+bw*.16).toFixed(1)}" y="${yv.toFixed(1)}" width="${(bw*.68).toFixed(1)}" height="${(base-yv).toFixed(1)}" rx="3" fill="${fill}" opacity="${s.curso?.5:1}"/>`;
     if(plan&&s.plan){const yp=y(s.plan);path+=(prevP===null?"M":"L")+`${x.toFixed(1)} ${yp.toFixed(1)} H${(x+bw).toFixed(1)} `;
       const ult=i===series.length-1;
       if((prevP!==s.plan&&i-lastL>=3)||(ult&&prevP!==s.plan)){g+=`<text class="ml" x="${(ult?x+bw-2:x+2).toFixed(1)}" y="${(yp-4).toFixed(1)}" text-anchor="${ult?"end":"start"}">meta ${nk(s.plan)}</text>`;lastL=i}
@@ -277,14 +283,15 @@ function barras(series,{alto=250,plan=true}={}){ // series [{x,f,v,plan,curso}]
     else{prevP=null}
     if(s.v!=null){const cerca=plan&&s.plan&&Math.abs(y(s.plan)-yv)<14,dentro=cerca&&base-yv>30;
       g+=`<text class="vl${dentro?" in":""}" x="${cx.toFixed(1)}" y="${(dentro?yv+13:yv-4).toFixed(1)}" text-anchor="middle">${nk(s.v)}</text>`}
-    g+=`<text x="${cx.toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(s.x)}</text>`;
+    g+=`<text${we?' class="fdt"':""} x="${cx.toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(s.x)}</text>`;
     if(hp&&s.p)g+=`<text class="pl" x="${cx.toFixed(1)}" y="${H+6}" text-anchor="middle">${n0(s.p)} p</text>`;
+    if(hu&&s.p&&s.v)g+=`<text class="pu${we?" fdt":""}" x="${cx.toFixed(1)}" y="${H+20}" text-anchor="middle">${nk(s.v/s.p)}</text>`;
     g+=`<rect class="hov" x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${HT}"><title>${esc(tip)}</title></rect>`});
   if(path)g=`<path d="${path}" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 4"/>`+g;
   g+=`<line x1="4" x2="${W-4}" y1="${base}" y2="${base}" stroke="var(--grid)"/>`;
   return`<div style="overflow-x:auto"><svg class="ch" viewBox="0 0 ${W} ${HT}" style="min-width:${Math.round(Math.min(W,1100)*.7)}px">${g}</svg></div>
   <div class="leg semleg"><span>Barra = real del día${plan?": <b style='color:var(--good)'>verde</b> ≥ 100 % de la meta · <b style='color:var(--warn)'>ámbar</b> 90–99 % · <b style='color:var(--bad)'>rojo</b> < 90 %":""}</span>
-   ${plan?`<span><i style="background:var(--bad);height:2px"></i>línea roja punteada = meta del día: lo que faltaba ÷ días que quedaban hasta el 31/12${hoyP?` (última: <b>${n0(hoyP)}</b>)`:""}</span>`:""}${hp?`<span><b>«48 p»</b> debajo del día = personas que registraron producción ese día</span>`:""}<span>pasa el mouse para ver real, meta, diferencia y %</span></div>`}
+   ${plan?`<span><i style="background:var(--bad);height:2px"></i>línea roja punteada = meta del día: lo que faltaba ÷ días que quedaban hasta el 31/12${hoyP?` (última: <b>${n0(hoyP)}</b>)`:""}</span>`:""}${hp?`<span><b>«48 p»</b> debajo del día = personas que registraron producción ese día${hu?" · <b style='color:var(--blue)'>número azul</b> = productividad: real del día ÷ personas (und por persona)":""}</span>`:""}<span><i class="fdl"></i>sábado y domingo (fondo y fecha en morado)</span><span>pasa el mouse para ver real, meta, diferencia y %</span></div>`}
 /* Serie diaria de una etapa por proyecto (backend: flujo.etapas[].proyectos[p].dias = [fecha, real, meta]) */
 function serieFl(eid,pid=P,dias=31){return(flj(eid,pid).dias||[]).filter(([f,v,m])=>v!=null||m).slice(-dias)
   .map(([f,v,m,p])=>({f,x:dm(f),v,plan:m,p,curso:f===D.hoy}))}
@@ -545,7 +552,8 @@ function productividad(eid,titulo){const{rows,fuente}=prodDias(eid),cerr=rows.fi
     ${kpi("Mejor día lun–vie",mej?n0(mej.u):"—",mej?`${dm(mej.f)} · ${n0(mej.v)} ÷ ${n0(mej.p)} personas`:"")}
     ${mh?kpi("Para la meta de hoy",necPers?`${n0(necPers)} <small style='display:inline'>personas</small>`:"—",`meta ${n0(mh)} ÷ ${n0(p5)} und/pers. · o ${n0(necProd)} und/pers. con las ${n0(ay.p)} personas de ayer`,necPers&&necPers>ay.p?"bad":"good"):kpi("Meta de hoy","—","sin meta del día")}</div>
    <h3>Unidades por persona cada día <small class="mut">(debajo de cada día, las personas)</small></h3>
-   ${barras(cerr.slice(-31).map(r=>({x:dm(r.f),v:Math.round(r.u),p:r.p})),{plan:false})}
+   ${barras(cerr.slice(-31).map(r=>({x:dm(r.f),f:r.f,v:Math.round(r.u),p:r.p})),{plan:false,finde:true,prod:false})}
+   <div class="leg"><span><i style="background:var(--blue)"></i>lunes a viernes</span><span><i style="background:var(--finde)"></i>sábado y domingo</span></div>
    <p class="note">Productividad = unidades del día ÷ personas de ese día. Para varios días se suma todo y se divide (Σ unidades ÷ Σ personas), no se promedian los días. Sábado y domingo trabajan menos personas y horas: compara lun–vie con lun–vie. «Para la meta de hoy» = meta del día (lo que falta ÷ días hasta el 31/12) ÷ productividad promedio lun–vie.</p></section>`}
 
 /* ---------------- ENGASTE ---------------- */
